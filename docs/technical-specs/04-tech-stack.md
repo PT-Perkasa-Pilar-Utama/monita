@@ -22,7 +22,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 | Password hash | argon2 0.6 | Default Argon2id parameters. |
 | Random tokens | getrandom 0.4 | Tokens and offsets, from the OS. |
 | Hashing | sha2 0.11 | API key, invite, session and ref ID hashes. |
-| Two-factor | sha1_smol 1.0, qrcode 0.14 (`svg` only) | The RFC 6238 code uses HMAC-SHA-1. The setup QR is an SVG. |
+| Two-factor | sha1_smol 1.0, qrcode 0.15 (`std` and `svg` only) | The RFC 6238 code uses HMAC-SHA-1. The setup QR is an SVG. |
 | Ping checks | socket2 0.6 | The unprivileged ICMP datagram socket (Q24). |
 | Compression | flate2 1.1 | gzip for JSON answers (`platform::compress`). |
 | File modes | libc 0.2 (Unix only) | `O_NOFOLLOW` and `lchown` in the data folder (SEC-18). |
@@ -44,7 +44,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 
 | Component | Technology | Justification |
 | --- | --- | --- |
-| Database | SQLite through rusqlite 0.41, SQLite compiled in (`bundled`) | The most tested database engine; one file, no server. Standard SQLite features only (decision Q47). |
+| Database | SQLite through rusqlite 0.43, SQLite compiled in (`bundled`) | The most tested database engine; one file, no server. Standard SQLite features only (decision Q47). |
 | Migrations | `platform::migrate`, numbered `.sql` files embedded with `include_str!` | No sqlx. See [06 section 6.6](06-data-model.md#66-migrations-and-seeding). |
 
 ## 4.5 Testing and CI
@@ -52,7 +52,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 | Component | Technology | Justification |
 | --- | --- | --- |
 | Unit and integration | `cargo test` | Tests use a temp-file database (`tempfile`) and fake adapters. nextest saves seconds at this size, so it is not used. |
-| E2E | Playwright 1.64 on Bun, system Chrome | Drives the real debug binary on port 18080. Resets state through `/admin/reset-state`. |
+| E2E | Playwright 1.65 on Bun, system Chrome | Drives the real debug binary on port 18080. Resets state through `/admin/reset-state`. |
 | Lint and format | clippy (`-D warnings`), rustfmt | Pre-commit and CI. |
 | Supply chain | cargo-deny | Licenses and advisories. |
 | Task runner | `Makefile` | `check-fast`, `check` (local gate), `release-check` (adds the LTO build), `e2e`, `e2e-full`, `release`. 4 rustc jobs at `nice 10` by default. |
