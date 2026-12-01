@@ -26,7 +26,7 @@ This file restates rules tersely. The docs win on any conflict; fix this file wh
 | Static files | `static/theme.js` (sets the theme before paint), `static/favicon.svg`, `static/fonts/`, embedded by rust-embed |
 | Database | SQLite through rusqlite 0.43 (`bundled`), behind `platform::sql`; standard SQLite features only (decision Q47) |
 | Outbound (later sprints) | reqwest 0.13 rustls, lettre 0.11 |
-| Tests | `cargo test` (temp-file DB), Playwright 1.64 on Bun with system Chrome |
+| Tests | `cargo test` (temp-file DB), Playwright 1.65 on Bun with system Chrome |
 
 ```text
 src/lib.rs            module tree        src/cli/      serve, migrate, setup, service, whereis, admin
