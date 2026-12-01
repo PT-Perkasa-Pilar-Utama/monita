@@ -24,7 +24,7 @@ This file restates rules tersely. The docs win on any conflict; fix this file wh
 | HTTP | axum 0.8, tokio 1.53 |
 | Frontend | React 19, TypeScript, Tailwind 4 and shadcn/ui (new-york, Radix, Phosphor icons) in `web/`, built from Beaverflow's components with Monita's tokens. Every page is this app. `make web` builds it with Bun into `web/dist`, which rust-embed puts in the binary. It calls JSON under `/api/ui/`. Decision: `docs/decisions/2026-10-17-react-ui-migration.md`. |
 | Static files | `static/theme.js` (sets the theme before paint), `static/favicon.svg`, `static/fonts/`, embedded by rust-embed |
-| Database | SQLite through rusqlite 0.41 (`bundled`), behind `platform::sql`; standard SQLite features only (decision Q47) |
+| Database | SQLite through rusqlite 0.43 (`bundled`), behind `platform::sql`; standard SQLite features only (decision Q47) |
 | Outbound (later sprints) | reqwest 0.13 rustls, lettre 0.11 |
 | Tests | `cargo test` (temp-file DB), Playwright 1.64 on Bun with system Chrome |
 
