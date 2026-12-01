@@ -1,6 +1,8 @@
 # Monthly update pull requests for crates, the web and e2e packages, and the actions pinned by
-# commit SHA. Minor and patch updates arrive as one grouped PR per ecosystem; a major update
-# gets its own PR, because it can need code changes.
+# commit SHA. All crate updates arrive in one PR, majors included, because Dependabot counts
+# 0.41 to 0.42 as major and most months would bring several PRs. So one breaking crate can hold
+# back the others. All action updates arrive in one PR too. For the web and e2e packages, minor
+# and patch updates share one PR; a major update gets its own, because it can need code changes.
 version: 2
 updates:
   - package-ecosystem: "cargo"
@@ -8,8 +10,8 @@ updates:
     schedule:
       interval: "monthly"
     groups:
-      minor-and-patch:
-        update-types: ["minor", "patch"]
+      crates:
+        patterns: ["*"]
   - package-ecosystem: "bun"
     directories: ["/web", "/e2e"]
     schedule:
