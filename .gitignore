@@ -15,4 +15,4 @@
 /web/dist
 /web/dist-demo
 /web/src/globals.css
-/web/tsconfig.tsbuildinfo
+/web/*.tsbuildinfo

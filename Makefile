@@ -15,7 +15,7 @@ web:
 
 # Type-check and unit-test the frontend.
 web-check:
-	cd web && bun install --frozen-lockfile && bunx tsgo --noEmit && bun test src
+	cd web && bun install --frozen-lockfile && bun check --no-script && bun test src
 
 run: web
 	MONITA_ENV=dev $(CARGO) run -- serve
