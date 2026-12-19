@@ -6,7 +6,7 @@
   "scripts": {
     "css": "bunx @tailwindcss/cli -i src/index.css -o src/globals.css --minify",
     "build": "bun run css && bun run build.ts",
-    "type-check": "bunx tsgo --noEmit",
+    "type-check": "bun check",
     "test": "bun test src"
   },
   "dependencies": {
@@ -27,7 +27,6 @@
     "@types/bun": "latest",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@typescript/native-preview": "^7.0.0-dev.20260514.1",
     "tailwindcss": "^4.3.5"
   }
 }
