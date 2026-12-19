@@ -104,7 +104,7 @@ The [documentation](https://pt-perkasa-pilar-utama.github.io/monita/docs/) is bu
 
 ## Contributing
 
-You need Rust, Bun 1.4, a C compiler and Google Chrome. The Rust version in `rust-toolchain.toml` installs itself.
+You need Rust, Bun 1.5, a C compiler and Google Chrome. The Rust version in `rust-toolchain.toml` installs itself.
 
 ```sh
 make setup    # install the git hooks and the browser-test packages

@@ -25,7 +25,7 @@ You need:
 | Tool | Version | Note |
 | --- | --- | --- |
 | Rust | 1.97.1 | Install [rustup](https://rustup.rs). `rust-toolchain.toml` picks the version. |
-| Bun | 1.4.2 | CI pins this version. It builds the web pages and runs the browser tests. |
+| Bun | 1.5.0 | CI pins this version. It builds the web pages and runs the browser tests. |
 | C compiler | Any | `build-essential` on Debian or Ubuntu, Xcode Command Line Tools on macOS. |
 | Google Chrome | Current | The browser tests use the installed Chrome. Do not run `playwright install`. |
 
