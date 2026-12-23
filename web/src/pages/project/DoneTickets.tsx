@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { ImageMark } from "@/components/app/ImageMark";
 import { LinkRow, ROW_LINK } from "@/components/app/LinkRow";
 import { TableCard } from "@/components/app/TableCard";
 import { ReasonBadge } from "@/components/app/Tone";
@@ -49,7 +50,8 @@ export function DoneTickets(): ReactElement {
                       <span className="mr-2 font-mono text-xs text-muted-foreground">#{t.number}</span>
                       <Link to={`${base}/${t.number}`} className={ROW_LINK}>
                         {t.title}
-                      </Link>
+                      </Link>{" "}
+                      <ImageMark count={t.image_count} />
                     </TableCell>
                     <TableCell>{t.close_reason && <ReasonBadge reason={t.close_reason} />}</TableCell>
                     <TableCell className="text-muted-foreground max-md:hidden">{day(t.created_at)}</TableCell>

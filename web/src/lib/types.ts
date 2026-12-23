@@ -398,6 +398,7 @@ export type TicketRow = {
   ref_issued_at: number | null;
   // The team member who filed it; null for a reporter's ticket.
   filed_by: string | null;
+  image_count: number;
 };
 
 /** An image on a ticket. Its picture is at `/api/ui/projects/{slug}/tickets/{number}/images/{id}`. */
@@ -523,7 +524,7 @@ export type Secret = { id: number; name: string; updated_at: number; used_by: nu
 export type HomeIncident = IncidentRow & { project: Project };
 
 /** A new ticket in Triage with its project, for the cross-project Tickets page. */
-export type HomeTicket = { project: Project; number: number; title: string; created_at: number };
+export type HomeTicket = { project: Project; number: number; title: string; created_at: number; image_count: number };
 
 export type HomeList<K extends string, T> = Record<K, T[]> & { total: number; page: number; page_size: number };
 

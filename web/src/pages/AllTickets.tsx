@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { ListFilters } from "@/components/app/ListFilters";
+import { ImageMark } from "@/components/app/ImageMark";
 import { ProjectBadge } from "@/components/app/ProjectBadge";
 import { RefreshButton } from "@/components/app/RefreshButton";
 import { TableCard } from "@/components/app/TableCard";
@@ -60,7 +61,10 @@ export function AllTickets(): ReactElement {
                         <button type="button" onClick={show} className="text-left font-medium outline-none focus-visible:underline">
                           {t.title}
                         </button>
-                        <div className="font-mono text-xs text-muted-foreground">#{t.number}</div>
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span className="font-mono">#{t.number}</span>
+                          <ImageMark count={t.image_count} />
+                        </div>
                       </TableCell>
                       <TableCell className="max-md:hidden">
                         <span className="flex items-center gap-2">

@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import type { DragEvent, ReactElement, ReactNode } from "react";
+import { ImageMark } from "@/components/app/ImageMark";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { stageLabel } from "@/lib/tickets";
@@ -151,12 +152,14 @@ export function TicketBoard<T extends { number: number; stage: Stage }>({
   );
 }
 
-/** One card: the number and what else matters, then the title, then its badges. */
-export function TicketCard({ title, number, meta, aside }: { title: string; number: number; meta?: ReactNode; aside?: ReactNode }): ReactElement {
+/** One card: the number, a mark when it has images, and what else matters, then the title, then
+ * its badges. The public board passes no `images` (SEC-14). */
+export function TicketCard({ title, number, images = 0, meta, aside }: { title: string; number: number; images?: number; meta?: ReactNode; aside?: ReactNode }): ReactElement {
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-3 shadow-xs transition-colors">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="font-mono">#{number}</span>
+        <ImageMark count={images} />
         {aside && <span className="ml-auto">{aside}</span>}
       </div>
       <span className="text-sm font-medium break-words">{title}</span>

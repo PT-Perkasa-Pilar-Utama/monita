@@ -160,6 +160,7 @@ export function Tickets(): ReactElement {
               <TicketCard
                 title={t.title}
                 number={t.number}
+                images={t.image_count}
                 meta={
                   <>
                     {t.close_reason && <ReasonBadge reason={t.close_reason} />}
