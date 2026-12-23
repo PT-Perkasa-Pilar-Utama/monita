@@ -94,6 +94,7 @@ curl -s -X POST https://monita.example.com/api/v1/tickets \
 - Monita compresses a PNG without changing a pixel. A PNG that unpacks to more than 32 MB, such as a 5K screenshot, keeps its size.
 - A JPEG or WebP is already compressed, so its picture stays as sent.
 - Every image loses its metadata, such as the place a photo was taken.
+- A ref ID sends one ticket with images at a time.
 - If an image is refused or cannot be saved, no ticket is filed. The answer is 400 for a refused image and 503 `storage_unavailable` when the storage does not answer.
 
 A super admin chooses where images are saved, in [Image storage](admin.md#image-storage).

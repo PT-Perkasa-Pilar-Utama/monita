@@ -30,7 +30,7 @@ Output 201:
 | Access | Anyone with a valid ref ID. CORS `*`. |
 | Input | JSON, or `multipart/form-data` when the ticket carries images. The `images` parts come after every other part, because Monita checks the other fields and the ref ID before it keeps an image. |
 | Behavior | 1. Validate fields. 2. Find the ref ID by hash. Unknown, revoked or used up: 422 (AC-24.03, AC-27.01). 3. Count today's tickets (UTC) for the ref ID and the project. Over the per-ref and per-project limits (defaults 5 and 100; a super admin changes them in 4.4): 429 `daily_cap_reached` (AC-24.04, AC-24.05). Images saved today, with or without a ticket, have the same limits times 4. 4. In one transaction: insert the ticket with `stage = triage` and the next `number`, and mark a single-use ref ID used (AC-25.02). 5. `notify::send(TicketCreated)` (AC-30.03). |
-| Errors | 400, 413 `too_large`, 422 `ref_id_invalid`, 429 `daily_cap_reached`, 503 `storage_unavailable`. No other limit applies (v1.1 Q45). A refused image is 400 `invalid_request`. A refusal files no ticket. |
+| Errors | 400, 413 `too_large`, 422 `ref_id_invalid`, 429 `daily_cap_reached`, 503 `storage_unavailable`. No other limit applies (v1.1 Q45). A refused image is 400 `invalid_request`, and so is a second form with images from the same ref ID while the first is still arriving. A refusal files no ticket. |
 
 | field | type | required | notes |
 | --- | --- | --- | --- |

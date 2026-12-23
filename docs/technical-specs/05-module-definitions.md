@@ -220,7 +220,7 @@ A super admin saves the mail server on the Email page: `PUT` and `DELETE /api/ui
 
 ### 5.8.7a Image storage
 
-`platform::storage` keeps files outside the database, in the data folder or in one S3-compatible bucket. The raw settings key `storage` holds the choice (JSON). `Storage::open(state)` reads it, then `put`, `get` and `delete` take a key such as `ticket-images/abc.png`. The caller stores the `Place` a file went to, so a change of setting moves nothing. The bucket client signs each request itself (signature version 4) and uses the address `endpoint/bucket/key`. `platform::lossless::compress` prepares a picture: its limits are in decisions Q65 to Q67.
+`platform::storage` keeps files outside the database, in the data folder or in one S3-compatible bucket. The raw settings key `storage` holds the choice (JSON). `Storage::open(state)` reads it, then `put`, `get` and `delete` take a key such as `ticket-images/abc.png`. The caller stores the `Place` a file went to, `local` or a bucket's address, so a change of setting moves nothing. The bucket client signs each request itself (signature version 4) and uses the address `endpoint/bucket/key`. `platform::lossless::compress` prepares a picture: its limits are in decisions Q65 to Q67.
 
 ## 5.9 home
 

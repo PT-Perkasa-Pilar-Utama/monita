@@ -40,7 +40,7 @@ monita/
 │   │                          digest.rs, preview.rs, tickets.rs (ticket cards), cards/{mod, api, store},
 │   │                          telegram/{mod, api, store}, api.rs, store.rs
 │   ├── status/                mod.rs (public wire types), routes.rs (public JSON), months.rs, uptime_calendar.rs
-│   ├── tickets/               mod.rs, filing.rs, images/{mod, store}, routes/{mod, form (JSON or multipart),
+│   ├── tickets/               mod.rs, filing.rs, images/{mod, store}, routes/{mod, form (JSON or multipart), gate, turns,
 │   │                          api (/api/v1), public, board}, store/{mod, across}
 │   ├── changelog/             mod.rs, api.rs (team and public routes), store.rs
 │   └── home/                  mod.rs, api.rs (Incidents and Tickets across projects)
