@@ -56,7 +56,25 @@ pub(super) async fn image(
     let (mime, image) = crate::tickets::images::open(&state, p.id, number, id)
         .await?
         .ok_or(UiError::NotFound)?;
-    Ok(([(header::CONTENT_TYPE, mime)], image).into_response())
+    let ext = mime.trim_start_matches("image/");
+    let headers = [
+        // Opened on its own, the file is a picture and nothing else: no script, no frame, no form.
+        (
+            header::CONTENT_SECURITY_POLICY,
+            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox".to_string(),
+        ),
+        // No other site can put it on its pages.
+        (
+            header::HeaderName::from_static("cross-origin-resource-policy"),
+            "same-origin".to_string(),
+        ),
+        (
+            header::CONTENT_DISPOSITION,
+            format!("inline; filename=\"ticket-{number}-{id}.{ext}\""),
+        ),
+        (header::CONTENT_TYPE, mime),
+    ];
+    Ok((headers, image).into_response())
 }
 
 /// 204 when the ticket changed; an unknown ticket is 404.

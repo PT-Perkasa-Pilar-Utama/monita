@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 
 const SHOT: &[u8] = include_bytes!("fixtures/shot.png");
 const PHOTO: &[u8] = include_bytes!("fixtures/photo.jpg");
+const ANIMATED: &[u8] = include_bytes!("fixtures/animated.webp");
 const WEBP: &[u8] = include_bytes!("fixtures/lossy.webp");
 
 const TEAM: &str = "/api/ui/projects/payments/tickets";
@@ -153,6 +154,16 @@ async fn everyone_who_can_file_a_ticket_can_attach_images_and_only_the_team_sees
     assert_eq!(res.headers()["content-type"], "image/png");
     assert_eq!(res.headers()["cache-control"], "no-store");
     assert_eq!(res.headers()["x-content-type-options"], "nosniff");
+    assert_eq!(res.headers()["cross-origin-resource-policy"], "same-origin");
+    let policy = res.headers()["content-security-policy"].to_str().unwrap();
+    assert!(
+        policy.starts_with("default-src 'none'") && policy.ends_with("sandbox"),
+        "{policy}"
+    );
+    assert_eq!(
+        res.headers()["content-disposition"],
+        format!("inline; filename=\"ticket-1-{}.png\"", images[0]["id"])
+    );
     let stored = res.bytes().await.unwrap();
     assert!(stored.starts_with(b"\x89PNG") && stored.len() < SHOT.len());
 
@@ -167,6 +178,21 @@ async fn everyone_who_can_file_a_ticket_can_attach_images_and_only_the_team_sees
         404,
         "an image opens only under its own ticket"
     );
+
+    // The team's lists say how many images a ticket has.
+    let board = json_of(app.api_get(TEAM, Some(&tl)).await).await["data"]["tickets"].clone();
+    let counts: HashMap<i64, i64> = board
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| {
+            let n = |k: &str| t[k].as_i64().unwrap();
+            (n("number"), n("image_count"))
+        })
+        .collect();
+    assert_eq!(counts, HashMap::from([(1, 2), (2, 1), (3, 4)]));
+    let across = json_of(app.api_get("/api/ui/tickets", Some(&tl)).await).await;
+    assert_eq!(across["data"]["tickets"][0]["image_count"], 4);
 
     // SEC-14: the public board and the reporter's own list say nothing of images.
     app.api_send(
@@ -219,9 +245,14 @@ async fn a_refused_image_names_its_reason_and_files_no_ticket() {
     let (tl, ref_id) = setup(&app).await;
     let mut large = SHOT.to_vec();
     large.resize(10 * 1024 * 1024 + 1, 0);
+    // A picture with 8 MB after its end: what counts is what was sent.
+    let mut half = PHOTO.to_vec();
+    half.resize(8 * 1024 * 1024, 0);
     for (images, reason) in [
         (vec![&b"<svg/>"[..]], "Use PNG, JPEG or WebP images."),
         (vec![&large], "Each image must be 10 MB or less."),
+        (vec![&half; 2], "15 MB or less together"),
+        (vec![ANIMATED], "Animated images are not taken"),
         (vec![WEBP; 5], "A ticket takes up to 4 images."),
         (vec![&SHOT[..300]], "damaged"),
     ] {
@@ -258,6 +289,42 @@ async fn the_ref_id_and_the_fields_are_checked_before_an_image_is_kept() {
     let signed_out = send(&app, TEAM, &team_fields(), &[SHOT], None).await;
     assert_eq!(signed_out.status(), 401);
     assert_eq!((count(&app, "ticket_images").await, files(&app)), (0, 0));
+}
+
+/// The fields after an `images` part were not there when the ref ID was checked, and blank parts
+/// hold the sender's turn, so neither goes on for long.
+#[tokio::test]
+async fn nothing_follows_the_images_and_blank_ones_count_too() {
+    let app = TestApp::spawn("test").await;
+    let (_, ref_id) = setup(&app).await;
+    let part = |name: &str, value: &str| {
+        format!("--XX\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n")
+    };
+    let fields: String = report_fields(&ref_id)
+        .iter()
+        .map(|(name, value)| part(name, value))
+        .collect();
+    let blank = part("images", "");
+    for (rest, reason) in [
+        (
+            blank.clone() + &part("ref_id", "rf_other"),
+            "after every other field",
+        ),
+        (blank.repeat(5), "up to 4 images"),
+    ] {
+        let res = app
+            .http
+            .post(app.url(API))
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=XX")
+            .body(format!("{fields}{rest}--XX--\r\n"))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 400);
+        let said = json_of(res).await["error"]["message"].to_string();
+        assert!(said.contains(reason), "{said}");
+    }
+    assert_eq!(count(&app, "tickets").await, 0);
 }
 
 #[tokio::test]

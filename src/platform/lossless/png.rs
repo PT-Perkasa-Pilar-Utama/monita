@@ -6,25 +6,22 @@ use super::{Clean, PictureError};
 
 pub const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// The chunks that are the picture, and those that change how it looks.
+/// The chunks that are the picture, and those that change how it looks. A frame of an animation is
+/// not among them: the encoder takes any frame at its word and makes room for its size.
 const KEPT: [&[u8; 4]; 13] = [
     b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sBIT", b"sRGB", b"iCCP", b"cICP",
     b"mDCV", b"cLLI", b"pHYs",
 ];
-/// The frames of an animated picture. They stay only when `acTL` says so before the first pixel,
-/// as a browser reads them. The encoder takes any frame at its word and makes room for its size.
-const FRAMES: [&[u8; 4]; 2] = [b"fcTL", b"fdAT"];
 
 /// The most bytes the pixels may unpack to for `shrink`: 3840 x 2160 with transparency. Memory
 /// follows this number, about 3 times it (decision Q67).
-const MAX_RAW: usize = 32 * 1024 * 1024;
+pub const MAX_RAW: usize = 32 * 1024 * 1024;
 const LEVEL: u8 = 2;
 const TIME: Duration = Duration::from_secs(5);
 
 pub fn clean(data: &[u8]) -> Option<Clean> {
     let mut out = SIGNATURE.to_vec();
     let mut size = None;
-    let mut pixels = false;
     let mut animated = false;
     let mut rest = data.get(SIGNATURE.len()..)?;
     loop {
@@ -41,12 +38,10 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
             let at = |i: usize| Some(u32::from_be_bytes(chunk.get(i..i + 4)?.try_into().ok()?));
             size = Some((at(8)?, at(12)?));
             out.extend_from_slice(chunk);
-        } else if name == b"acTL" && !pixels {
+        } else if KEPT.contains(&name) {
+            out.extend_from_slice(chunk);
+        } else if name == b"acTL" {
             animated = true;
-            out.extend_from_slice(chunk);
-        } else if KEPT.contains(&name) || (animated && FRAMES.contains(&name)) {
-            pixels |= name == b"IDAT";
-            out.extend_from_slice(chunk);
         } else if name[0].is_ascii_uppercase() {
             // A second header, or a part of the picture that no browser knows.
             return None;
@@ -61,31 +56,20 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
         width,
         height,
         data: out,
+        megapixels: super::MAX_MEGAPIXELS,
+        animated,
     })
 }
 
-/// The same pixels in fewer bytes. A picture that unpacks past `MAX_RAW`, or is animated, stays as
-/// it is.
-pub fn shrink(data: Vec<u8>) -> Result<Vec<u8>, PictureError> {
-    if animated(&data) {
-        return Ok(data);
-    }
+/// The same pixels in fewer bytes. A picture that unpacks past `max_raw` stays as it is.
+pub fn shrink(data: Vec<u8>, max_raw: usize) -> Result<Vec<u8>, PictureError> {
     let mut options = oxipng::Options::from_preset(LEVEL);
     options.timeout = Some(TIME);
-    options.max_decompressed_size = Some(MAX_RAW);
+    options.max_decompressed_size = Some(max_raw);
     match oxipng::optimize_from_memory(&data, &options) {
         Ok(smaller) => Ok(smaller),
         // With any other number, the pixels unpack past the size the header names.
-        Err(oxipng::PngError::InflatedDataTooLong(MAX_RAW)) => Ok(data),
+        Err(oxipng::PngError::InflatedDataTooLong(n)) if n == max_raw => Ok(data),
         Err(_) => Err(PictureError::Broken),
     }
-}
-
-/// `clean` leaves `acTL` only in an animated PNG, and before the pixels.
-fn animated(data: &[u8]) -> bool {
-    let head = data
-        .windows(4)
-        .position(|w| w == b"IDAT")
-        .map_or(data, |i| &data[..i]);
-    head.windows(4).any(|w| w == b"acTL")
 }

@@ -22,8 +22,10 @@ use crate::{
     tickets::images::{self, ImageError},
 };
 
-/// Four images at their cap, and the fields. A proxy in front needs the same room.
-const MAX_FORM: usize = caps::IMAGES_PER_TICKET * caps::IMAGE_BYTES + 2 * 1024 * 1024;
+/// The images at their cap, and the fields. The sample nginx config lets the same through.
+const MAX_FORM: usize = 16 * 1024 * 1024;
+const _: () = assert!(caps::TICKET_IMAGE_BYTES + 4 * AROUND + MAX_BODY < MAX_FORM);
+const TOO_MUCH: &str = "The images of a ticket must be 15 MB or less together.";
 /// What comes with a part besides its content: its headers and the line between parts.
 const AROUND: usize = 64 * 1024;
 /// How long one part may take to arrive: 10 MB at 0.7 Mbit/s.
@@ -172,6 +174,9 @@ async fn read_parts(
 ) -> Result<TicketForm, FormError> {
     let mut form = TicketForm::default();
     let mut text = 0;
+    // Blank ones count too, or a sender could hold its turn with them for as long as it likes.
+    let mut image_parts = 0;
+    let mut image_bytes = 0;
     // The reporter's ref ID, whose turn lasts until the form is read.
     let mut sending = None;
     while let Some(mut part) = gate
@@ -181,7 +186,8 @@ async fn read_parts(
     {
         let name = part.name().unwrap_or_default().to_string();
         if name != "images" {
-            if !form.images.is_empty() {
+            // The ref ID that was checked is the one the ticket is filed under.
+            if image_parts > 0 {
                 return Err(bad_images("Send the images after every other field."));
             }
             let room = MAX_BODY - text;
@@ -196,17 +202,17 @@ async fn read_parts(
             form.set(&name, value);
             continue;
         }
-        if form.images.is_empty()
-            && sending.is_none()
+        image_parts += 1;
+        if image_parts > caps::IMAGES_PER_TICKET {
+            return Err(bad_images("A ticket takes up to 4 images."));
+        }
+        if image_parts == 1
             && let Some(ref_id) = check(state, &filing, &form).await?
         {
             let turn = state.image_turns.start(ref_id).ok_or_else(|| {
                 bad_images("Another report with this ref ID is still sending its images, so try again in a moment.")
             })?;
             sending = Some(turn);
-        }
-        if form.images.len() == caps::IMAGES_PER_TICKET {
-            return Err(bad_images("A ticket takes up to 4 images."));
         }
         let turns = match filing {
             Filing::Reporter { .. } => &state.image_turns.reports,
@@ -223,11 +229,19 @@ async fn read_parts(
                 bytes(&mut part, caps::IMAGE_BYTES),
             )
             .await
-            .map_err(stopped)??
+            .map_err(|stop| match stop {
+                // The form is at its limit, and only images take that much.
+                Stop::Full => bad_images(TOO_MUCH),
+                Stop::Late => stopped(stop),
+            })??
             .ok_or_else(|| bad_images("Each image must be 10 MB or less."))?;
         // A browser sends an empty part for a file field left blank.
         if image.is_empty() {
             continue;
+        }
+        image_bytes += image.len();
+        if image_bytes > caps::TICKET_IMAGE_BYTES {
+            return Err(bad_images(TOO_MUCH));
         }
         let ref_id = sending.as_ref().map(|s| s.ref_id);
         let id = images::add(state, ref_id, image)

@@ -6,6 +6,9 @@ const PROGRESSIVE: &[u8] = include_bytes!("../../../tests/fixtures/progressive.j
 const LOSSY: &[u8] = include_bytes!("../../../tests/fixtures/lossy.webp");
 const LOSSLESS: &[u8] = include_bytes!("../../../tests/fixtures/lossless.webp");
 const ALPHA: &[u8] = include_bytes!("../../../tests/fixtures/alpha.webp");
+const ANIMATED: &[u8] = include_bytes!("../../../tests/fixtures/animated.webp");
+const FFMPEG: &[u8] = include_bytes!("../../../tests/fixtures/ffmpeg.jpg");
+const CMYK: &[u8] = include_bytes!("../../../tests/fixtures/cmyk.jpg");
 
 fn has(data: &[u8], needle: &[u8]) -> bool {
     data.windows(needle.len()).any(|w| w == needle)
@@ -69,9 +72,10 @@ fn a_png_gets_smaller_and_loses_its_comment() {
 
 #[test]
 fn a_png_too_large_to_unpack_keeps_its_pixels_as_sent() {
-    // 6000 x 6000 grey unpacks to 36 MB, over the 32 MiB that `shrink` takes.
-    let png = png_of(6000, 6000, &[0; 100]);
-    assert_eq!(compress(&png).unwrap().data, png);
+    // 120 x 80 with transparency unpacks to 80 rows of 481 bytes.
+    let kept = png::shrink(SHOT.to_vec(), 38_479).unwrap();
+    assert_eq!(kept, SHOT);
+    assert!(png::shrink(SHOT.to_vec(), 38_480).unwrap().len() < SHOT.len());
 }
 
 #[test]
@@ -80,7 +84,7 @@ fn a_png_that_lies_about_its_size_is_refused() {
     assert_eq!(compress(&bomb), Err(PictureError::Broken));
     assert_eq!(
         compress(&png_of(100_000, 100_000, &[0; 10])),
-        Err(PictureError::TooManyPixels)
+        Err(PictureError::TooManyPixels(25))
     );
     assert_eq!(
         compress(&png_of(0, 10, &[0; 10])),
@@ -187,13 +191,15 @@ fn other_files_are_refused() {
 #[test]
 fn damaged_files_never_panic() {
     type Reader = fn(&[u8]) -> Option<Clean>;
-    let files: [(&[u8], Reader); 6] = [
+    let files: [(&[u8], Reader); 8] = [
         (SHOT, png::clean),
         (PHOTO, jpeg::clean),
         (PROGRESSIVE, jpeg::clean),
         (LOSSY, webp::clean),
         (LOSSLESS, webp::clean),
         (ALPHA, webp::clean),
+        (ANIMATED, webp::clean),
+        (FFMPEG, jpeg::clean),
     ];
     for (file, read) in files {
         for end in 0..file.len() {
@@ -250,10 +256,133 @@ fn animation_frames_without_an_animation_never_reach_the_encoder() {
     for extra in [
         vec![chunk(b"fcTL", &frame), chunk(b"fdAT", &data)],
         vec![chunk(b"fcTL", &[0, 0])],
-        vec![chunk(b"acTL", &[0; 8]), chunk(b"fcTL", &frame)],
     ] {
         assert_eq!(compress(&shot_with(&extra)).unwrap(), plain);
     }
+}
+
+#[test]
+fn an_animated_picture_is_refused() {
+    assert_eq!(compress(ANIMATED), Err(PictureError::Animated));
+    let moving = shot_with(&[chunk(b"acTL", &[0, 0, 0, 1, 0, 0, 0, 0])]);
+    assert_eq!(compress(&moving), Err(PictureError::Animated));
+}
+
+#[test]
+fn a_file_that_does_not_decode_is_refused() {
+    // Each file keeps its structure, and only the picture data or a table in it is wrong.
+    let mut png = SHOT.to_vec();
+    let at = png.windows(4).position(|w| w == b"IDAT").unwrap() + 20;
+    png[at] ^= 0xFF;
+    assert_eq!(compress(&png), Err(PictureError::Broken), "a bad checksum");
+    let short = png_of(100, 100, &[0; 500]);
+    assert_eq!(compress(&short), Err(PictureError::Broken), "rows missing");
+    for file in [LOSSLESS, LOSSY] {
+        let mut webp = file.to_vec();
+        for b in &mut webp[30..60] {
+            *b = 0xFF;
+        }
+        assert_eq!(compress(&webp), Err(PictureError::Broken));
+    }
+    let mut jpeg = PHOTO.to_vec();
+    let table = jpeg.windows(2).position(|w| w == [0xFF, 0xC4]).unwrap();
+    // A Huffman table that counts more codes than fit.
+    jpeg[table + 5..table + 21].fill(0xFF);
+    assert_eq!(compress(&jpeg), Err(PictureError::Broken));
+}
+
+#[test]
+fn jpegs_of_other_programs_are_taken() {
+    for (file, name) in [(FFMPEG, "ffmpeg"), (CMYK, "print colours")] {
+        let p = compress(file).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!((p.width, p.height), (40, 20), "{name}");
+    }
+}
+
+#[test]
+fn a_jpeg_keeps_only_the_segments_of_its_picture() {
+    let with = |extra: &[u8]| [&PHOTO[..2], extra, &PHOTO[2..]].concat();
+    let plain = compress(PHOTO).unwrap().data;
+    // An extension segment that no program shows.
+    let hidden = with(b"\xFF\xF7\0\x07<?php");
+    assert_eq!(compress(&hidden).unwrap().data, plain);
+    // 0x00 and a restart marker start no segment, after fill bytes too.
+    for bytes in [b"\xFF\xFF\0\0\x04ab".as_slice(), b"\xFF\xD0\0\x04ab"] {
+        assert_eq!(compress(&with(bytes)), Err(PictureError::Broken));
+    }
+}
+
+/// Where the frame header of a JPEG starts, and where its first scan ends.
+fn frame_and_scan_end(jpeg: &[u8]) -> (usize, usize) {
+    let at = |from: usize, marker: u8| {
+        let mut pairs = jpeg[from..].windows(2);
+        from + pairs.position(|w| w == [0xFF, marker]).unwrap()
+    };
+    let scan = at(2, 0xDA) + 14;
+    let mut rest = jpeg[scan..].windows(2);
+    let end = scan + rest.position(|w| w[0] == 0xFF && w[1] > 0).unwrap();
+    (at(2, 0xC2), end)
+}
+
+#[test]
+fn a_second_jpeg_frame_is_refused() {
+    // The decoder reads the first frame header, so a small one after the first scan would hide it.
+    let (frame, end) = frame_and_scan_end(PROGRESSIVE);
+    let mut small = PROGRESSIVE[frame..frame + 19].to_vec();
+    small[5..9].copy_from_slice(&[0, 8, 0, 8]);
+    let hidden = [&PROGRESSIVE[..end], &small, &PROGRESSIVE[end..]].concat();
+    assert_eq!(compress(&hidden), Err(PictureError::Broken));
+}
+
+#[test]
+fn a_jpeg_in_more_than_one_pass_has_a_lower_limit() {
+    // The same frame, whose first scan names one part of the picture.
+    let split = |jpeg: &[u8]| {
+        let scan = jpeg.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+        let one = b"\xFF\xDA\0\x08\x01\x01\0\0\x3F\0\xFF\xD9";
+        [&jpeg[..scan], one].concat()
+    };
+    let limit = |jpeg: &[u8]| jpeg::clean(jpeg).unwrap().megapixels;
+    assert_eq!((limit(PHOTO), limit(CMYK)), (25, 25));
+    assert_eq!(limit(PROGRESSIVE), 13);
+    assert_eq!((limit(&split(PHOTO)), limit(&split(CMYK))), (6, 6));
+}
+
+#[test]
+fn a_webp_picture_has_the_size_of_its_canvas() {
+    let mut large = ALPHA.to_vec();
+    let picture = large
+        .windows(4)
+        .position(|w| w == b"VP8 " || w == b"VP8L")
+        .unwrap();
+    // The low byte of the width in either kind of header.
+    let width = picture + 8 + if large[picture + 3] == b'L' { 1 } else { 6 };
+    large[width] ^= 0x40;
+    assert_eq!(compress(&large), Err(PictureError::Broken));
+}
+
+#[test]
+fn a_decoder_must_read_the_size_that_was_checked() {
+    type Check = fn(&[u8], u64) -> bool;
+    let checks: [(&[u8], Check, u64); 4] = [
+        (SHOT, verify::png, 120 * 80),
+        (PHOTO, verify::jpeg, 40 * 20),
+        (LOSSLESS, verify::webp, 40 * 20),
+        (LOSSY, verify::webp, 40 * 20),
+    ];
+    for (file, check, pixels) in checks {
+        assert!(check(file, pixels));
+        assert!(!check(file, pixels - 1));
+    }
+}
+
+#[test]
+fn a_picture_that_is_held_whole_has_a_lower_limit() {
+    // The size in the frame header of a progressive JPEG: 5 000 by 5 000.
+    let mut large = PROGRESSIVE.to_vec();
+    let frame = large.windows(2).position(|w| w == [0xFF, 0xC2]).unwrap();
+    large[frame + 5..frame + 9].copy_from_slice(&[0x13, 0x88, 0x13, 0x88]);
+    assert_eq!(compress(&large), Err(PictureError::TooManyPixels(13)));
 }
 
 #[test]

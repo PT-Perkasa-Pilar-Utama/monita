@@ -46,6 +46,11 @@ flate2 = "1.1"
 # Compresses the PNGs on a ticket without loss (platform::lossless). The default features are its command line
 # and slower searches.
 oxipng = { version = "10.2", default-features = false }
+# Decode every image of a ticket before it is saved (platform::lossless::verify). All three forbid
+# `unsafe` code; for zune-jpeg that takes its default features off.
+png = "0.18"
+image-webp = "0.2"
+zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 
 # O_NOFOLLOW, so root never changes a file that a planted symlink in the data folder points at.
 # Already built for tokio; this names it directly.
@@ -63,12 +68,20 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
-# Unoptimised, these two take 8 s for a screenshot that a release compresses in 1 s.
+# Unoptimised, the first two take 8 s for a screenshot that a release compresses in 1 s.
 [profile.dev.package.oxipng]
 opt-level = 3
 debug = false
 
 [profile.dev.package.libdeflate-sys]
+opt-level = 3
+debug = false
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+debug = false
+
+[profile.dev.package.image-webp]
 opt-level = 3
 debug = false
 

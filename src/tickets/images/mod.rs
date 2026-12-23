@@ -95,8 +95,14 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
 }
 
 /// Gives pending images to the ticket that is being written, in its transaction.
-pub async fn attach(c: &Connection, ticket_id: i64, images: &[i64], at: i64) -> anyhow::Result<()> {
-    store::attach(c, ticket_id, images, at - PENDING_S).await
+pub async fn attach(
+    c: &Connection,
+    ticket_id: i64,
+    ref_id: Option<i64>,
+    images: &[i64],
+    at: i64,
+) -> anyhow::Result<()> {
+    store::attach(c, ticket_id, ref_id, images, at - PENDING_S).await
 }
 
 /// Whether the ref ID may save one more image today: the ticket caps times the images of a ticket.

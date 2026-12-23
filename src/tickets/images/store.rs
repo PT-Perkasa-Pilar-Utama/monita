@@ -64,19 +64,21 @@ pub async fn count_since_for_project(
     .unwrap_or(0))
 }
 
-/// Gives pending images to a ticket, in the transaction that writes it. An image that is gone or
-/// already taken fails the whole write, so a ticket never loses one without saying so.
+/// Gives pending images to a ticket, in the transaction that writes it. An image that is gone,
+/// already taken or sent with another ref ID fails the whole write, so a ticket never loses one
+/// without saying so.
 pub async fn attach(
     c: &Connection,
     ticket_id: i64,
+    ref_id: Option<i64>,
     images: &[i64],
     saved_after: i64,
 ) -> anyhow::Result<()> {
     for id in images {
         let n = c
             .execute(
-                "UPDATE ticket_images SET ticket_id = ?1 WHERE id = ?2 AND ticket_id IS NULL AND created_at >= ?3",
-                (ticket_id, *id, saved_after),
+                "UPDATE ticket_images SET ticket_id = ?1 WHERE id = ?2 AND ticket_id IS NULL AND created_at >= ?3 AND ref_id IS ?4",
+                (ticket_id, *id, saved_after, ref_id),
             )
             .await?;
         anyhow::ensure!(n == 1, "image {id} is not waiting for a ticket");

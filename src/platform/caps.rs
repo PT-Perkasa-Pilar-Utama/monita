@@ -46,9 +46,11 @@ pub const OPEN_MANUAL_PER_PROJECT: i64 = 20;
 pub const OPEN_ITEMS: i64 = SOURCES_PER_PROJECT * (1 + OPEN_MANUAL_PER_PROJECT);
 /// Tickets a kanban or public board column shows, newest first; the column header counts all.
 pub const TICKETS_PER_COLUMN: i64 = 25;
-/// Images one ticket takes, and the most bytes of each as it is sent (Q65).
+/// Images one ticket takes, and the most bytes of each and of all of them as they are sent (Q65).
+/// Together they fit in a request of 16 MB, the limit of the sample nginx config.
 pub const IMAGES_PER_TICKET: usize = 4;
 pub const IMAGE_BYTES: usize = 10 * 1024 * 1024;
+pub const TICKET_IMAGE_BYTES: usize = 15 * 1024 * 1024;
 /// Tickets one digest email lists; it says how many more wait in Triage.
 pub const DIGEST_LINES: i64 = 50;
 /// Status updates per incident on the public page, newest first.

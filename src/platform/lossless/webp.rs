@@ -1,10 +1,8 @@
 //! WebP: keeps the picture chunks byte for byte and drops the Exif and XMP chunks.
 
-use super::Clean;
+use super::{Clean, MAX_MEGAPIXELS_WHOLE};
 
-const KEPT: [&[u8; 4]; 7] = [
-    b"VP8X", b"ICCP", b"ANIM", b"ANMF", b"ALPH", b"VP8 ", b"VP8L",
-];
+const KEPT: [&[u8; 4]; 5] = [b"VP8X", b"ICCP", b"ALPH", b"VP8 ", b"VP8L"];
 /// The bits of the VP8X header that say an Exif or XMP chunk follows.
 const METADATA: u8 = 0b0000_1100;
 
@@ -12,6 +10,7 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
     let mut out = b"RIFF\0\0\0\0WEBP".to_vec();
     let mut size = None;
     let mut picture = false;
+    let mut animated = false;
     let mut rest = data.get(12..)?;
     while !rest.is_empty() {
         // Name, length, body, and a byte that pads an odd length.
@@ -19,13 +18,18 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
         let len = u32::from_le_bytes(rest.get(4..8)?.try_into().ok()?) as usize;
         let body = rest.get(8..len.checked_add(8)?)?;
         if KEPT.contains(&name) {
-            // The first chunk of a file names its size: VP8X, or the picture itself.
-            if size.is_none() {
-                size = Some(size_of(name, body)?);
-            } else if name == b"VP8X" {
+            if matches!(name, b"VP8X" | b"VP8 " | b"VP8L") {
+                // VP8X comes first or not at all. The picture after it names its size again, and
+                // the decoder unpacks that one, so the two must be the same.
+                let named = size_of(name, body)?;
+                if size.is_some_and(|s| s != named || name == b"VP8X") {
+                    return None;
+                }
+                size = Some(named);
+                picture |= name != b"VP8X";
+            } else if size.is_none() {
                 return None;
             }
-            picture |= matches!(name, b"VP8 " | b"VP8L" | b"ANMF");
             let at = out.len();
             out.extend_from_slice(&rest[..8]);
             out.extend_from_slice(body);
@@ -36,16 +40,19 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
                 out[at + 8] &= !METADATA;
             }
         }
+        animated |= matches!(name, b"ANIM" | b"ANMF");
         // A last chunk of odd length may lack its padding.
         rest = rest.get(8 + len + len % 2..).unwrap_or_default();
     }
-    let (width, height) = size.filter(|_| picture)?;
+    let (width, height) = size.filter(|_| picture || animated)?;
     let riff = u32::try_from(out.len() - 8).ok()?;
     out[4..8].copy_from_slice(&riff.to_le_bytes());
     Some(Clean {
         width,
         height,
         data: out,
+        megapixels: MAX_MEGAPIXELS_WHOLE,
+        animated,
     })
 }
 

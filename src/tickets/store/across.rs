@@ -11,6 +11,7 @@ pub struct TriageRow {
     pub number: i64,
     pub title: String,
     pub created_at: i64,
+    pub image_count: i64,
 }
 
 /// `?1` owner (NULL: every project), `?2` search on the title, `#12`, or the project's name.
@@ -47,7 +48,7 @@ pub async fn triage_across(
     };
     crate::platform::db::query_all(
         c,
-        format!("SELECT project_id, number, title, created_at FROM tickets WHERE {FILTER} ORDER BY {order} LIMIT ?3 OFFSET ?4"),
+        format!("SELECT project_id, number, title, created_at, (SELECT count(*) FROM ticket_images WHERE ticket_id = tickets.id) FROM tickets WHERE {FILTER} ORDER BY {order} LIMIT ?3 OFFSET ?4"),
         (owner, search(q), limit, offset),
         |r| {
             Ok(TriageRow {
@@ -55,6 +56,7 @@ pub async fn triage_across(
                 number: r.get(1)?,
                 title: r.get(2)?,
                 created_at: r.get(3)?,
+                image_count: r.get(4)?,
             })
         },
     )

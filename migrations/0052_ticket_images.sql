@@ -1,7 +1,8 @@
 -- Images on tickets (decisions Q64 to Q70). The file is in the data folder or the bucket, under
 -- `key`; this row is what Monita knows of it. The team reads it, and no public page does (SEC-14).
 CREATE TABLE ticket_images (
-    id INTEGER PRIMARY KEY,
+    -- Never used again, so a slow form cannot take the image that got a swept one's number.
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     -- Null before the ticket is written, and again once it is deleted with its project. A row that
     -- is an hour old and has no ticket is cleared by the daily job, file first.
     ticket_id INTEGER REFERENCES tickets(id) ON DELETE SET NULL,

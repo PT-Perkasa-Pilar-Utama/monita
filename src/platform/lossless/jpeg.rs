@@ -1,7 +1,7 @@
 //! JPEG: keeps the picture data byte for byte and drops the metadata segments. A phone stores a
 //! photo sideways and names the rotation in the metadata, so that one value is written back.
 
-use super::Clean;
+use super::{Clean, MAX_MEGAPIXELS, MAX_MEGAPIXELS_SPLIT, MAX_MEGAPIXELS_WHOLE};
 
 const EXIF: &[u8] = b"Exif\0\0";
 /// The Exif tag that says how to turn the picture, 1 to 8. From 5 on, width and height swap.
@@ -11,6 +11,9 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
     let mut segments = Vec::with_capacity(data.len());
     let mut size = None;
     let mut turn = 1;
+    let mut parts = 0;
+    let mut progressive = false;
+    let mut split = false;
     let mut scanned = false;
     let mut at = 2;
     loop {
@@ -35,8 +38,19 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
         ));
         let segment = data.get(at..at + 2 + len)?;
         let body = segment.get(4..)?;
-        // A start-of-frame marker names the size; C4, C8 and CC are other segments.
-        if matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC) {
+        // Up to BF, and from D0 to D8, a marker starts no segment. A start-of-frame marker names the
+        // size: C0 to C2 are the kinds a browser shows, C4 holds tables, and no browser shows the
+        // other kinds.
+        if matches!(marker, 0..=0xBF | 0xC3 | 0xC5..=0xD8) {
+            return None;
+        }
+        if matches!(marker, 0xC0..=0xC2) {
+            // A second frame would change the size that a decoder has already read.
+            if size.is_some() {
+                return None;
+            }
+            progressive = marker == 0xC2;
+            parts = *body.get(5)?;
             let n = |i: usize| Some(u16::from_be_bytes(body.get(i..i + 2)?.try_into().ok()?));
             size = Some((u32::from(n(3)?), u32::from(n(1)?)));
         }
@@ -48,6 +62,7 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
         }
         at += 2 + len;
         if marker == 0xDA {
+            split |= *body.first()? < parts;
             let end = scan_end(data, at);
             segments.extend_from_slice(&data[at..end]);
             at = end;
@@ -68,18 +83,24 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
         width,
         height,
         data: out,
+        megapixels: match (progressive, split) {
+            (true, _) => MAX_MEGAPIXELS_WHOLE,
+            (false, true) => MAX_MEGAPIXELS_SPLIT,
+            (false, false) => MAX_MEGAPIXELS,
+        },
+        animated: false,
     })
 }
 
-/// Everything but the application segments and comments, and of those the JFIF header, the
-/// colour profile and Adobe's colour transform, which change how the picture looks.
+/// The frame, its tables and its scans, and what changes how the picture looks: the JFIF header, the
+/// colour profile and Adobe's colour transform.
 fn kept(marker: u8, body: &[u8]) -> bool {
     match marker {
         0xE0 => body.starts_with(b"JFIF\0"),
         0xE2 => body.starts_with(b"ICC_PROFILE\0"),
         0xEE => body.starts_with(b"Adobe"),
-        0xE1..=0xEF | 0xFE => false,
-        _ => true,
+        0xC0..=0xC2 | 0xC4 | 0xDA | 0xDB | 0xDD => true,
+        _ => false,
     }
 }
 

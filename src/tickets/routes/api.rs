@@ -121,7 +121,7 @@ pub(super) async fn api_submit(State(state): State<AppState>, req: Request) -> R
         Err(FormError::TooLarge) => api_error(
             StatusCode::PAYLOAD_TOO_LARGE,
             "too_large",
-            "The request body is over 128 KiB of text, or over 42 MB with images.",
+            "The request body is over 128 KiB of text, or over 16 MB with images.",
         ),
         Err(FormError::Ticket(e)) => ticket_error(e),
     })
