@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Alert cards**: the plain webhook format is called **Webhook** in the form and on its card, in place of "JSON (Slack, Google Chat, any receiver)". It sends the same body, and cards you already have keep their names.
+
 ## [1.2.0] - 2026-11-23
 
 Reports and a compact Projects view: summary and incident reports as PDF, weekly and monthly summaries by email, post-mortems, and a Projects view of icons only. Migrations 0050 and 0051 run on start; they only add tables and columns.

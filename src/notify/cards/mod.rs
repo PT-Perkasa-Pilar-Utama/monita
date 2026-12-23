@@ -35,7 +35,7 @@ pub struct CardForm<'a> {
 fn default_name(kind: &str) -> &'static str {
     match kind {
         "email" => "Email",
-        "json" => "JSON webhook",
+        "json" => "Webhook",
         "discord" => "Discord",
         "telegram" => "Telegram",
         "telegram_bot" => "Global Telegram",

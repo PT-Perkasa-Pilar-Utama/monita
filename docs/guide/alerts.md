@@ -35,7 +35,7 @@ An address in two cards that hear the same alert gets one email. When no card th
 
 | Format | URL | Also needs | What Monita posts |
 | --- | --- | --- | --- |
-| JSON | Any receiver, Slack or Google Chat incoming webhook | | The body under [What recipients get](#what-recipients-get) |
+| Webhook | Any receiver, Slack or Google Chat incoming webhook | | The body under [What recipients get](#what-recipients-get) |
 | Discord | The channel's webhook URL | | An embed, posted as Monita: a coloured title that links to Monita (red critical, orange warning, green resolved or up, blue test), the project, and the cause or how long it was down. Mentions such as `@everyone` in the text do not ping. |
 | Global Telegram | None: Monita uses the bot a super admin set | A chat, connected with a link | A bold title with the same coloured mark, the project, the cause or how long it was down, and the link to Monita. Telegram makes no link of a `localhost` address; the URL still shows, to copy. |
 | Telegram | `https://api.telegram.org/bot<token>/sendMessage` | The chat ID, such as `-1001234567890` or `@team_alerts` | The same as with the global Telegram bot |
@@ -78,7 +78,7 @@ Select **Add ticket card** to add your own, up to 10. The form is the same as fo
 
 | Field | Means |
 | --- | --- |
-| Sends by | Email, JSON, Discord, Telegram, Global Telegram or ntfy. PagerDuty is not offered, because a ticket never resolves. |
+| Sends by | Email, Webhook, Discord, Telegram, Global Telegram or ntfy. PagerDuty is not offered, because a ticket never resolves. |
 | Listens to | **New tickets**, **Ticket moves** or both |
 
 Each ticket card has an **On** or **Off** switch and **Send a test**. An email list gets one email for each ticket. An address in several cards gets one email. A card shows badges for what it sends: **Daily digest**, **New tickets** or **Ticket moves**.
@@ -135,7 +135,7 @@ A new ticket sends an email with the subject `[TICKET] {project} / #{n} {title}`
 ## Delivery
 
 - Alerts leave from a queue, so a slow mail server or webhook never delays a check.
-- Monita sends a POST. A JSON card sends the body above. Discord, Telegram, ntfy and PagerDuty cards send the body each service expects.
+- Monita sends a POST. A Webhook card sends the body above. Discord, Telegram, ntfy and PagerDuty cards send the body each service expects.
 - A 2xx answer within 10 seconds counts as delivered. A redirect counts as a failure.
 - Monita tries a failed call again after 1, 5 and 15 minutes. After the fourth failure it gives up and writes the error to its log.
 - Monita leaves the webhook URL out of its logs and error messages. Treat the URL as a secret.

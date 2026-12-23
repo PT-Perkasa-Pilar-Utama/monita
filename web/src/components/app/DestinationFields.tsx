@@ -55,7 +55,7 @@ export function DestinationFields({ prefix, slug, bot, kinds, value, errors, onC
               <SelectGroup>
                 {kinds.map((k) => (
                   <SelectItem key={k} value={k}>
-                    {k === "json" ? "JSON (Slack, Google Chat, any receiver)" : kindLabel(k)}
+                    {kindLabel(k)}
                   </SelectItem>
                 ))}
               </SelectGroup>

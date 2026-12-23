@@ -28,6 +28,7 @@ test("a level no card that is on listens to is unheard", () => {
 test("a card says what sends and where", () => {
   expect(kindLabel("owner_email")).toBe("The owner's email");
   expect(kindLabel("discord")).toBe("Discord");
+  expect(kindLabel("json")).toBe("Webhook");
   expect(cardTarget(card({ kind: "owner_email" }), "rina@x.co")).toBe("rina@x.co");
   expect(cardTarget(card({ emails: ["a@x.co", "b@x.co"] }), "")).toBe("a@x.co, b@x.co");
   expect(cardTarget(card({ kind: "discord", url: "https://discord.com/api/webhooks/1/x" }), "")).toBe("discord.com");

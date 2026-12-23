@@ -3,7 +3,7 @@
 export type WebhookFormat = "json" | "discord" | "telegram" | "telegram_bot" | "ntfy" | "pagerduty";
 
 export const WEBHOOK_FORMATS: { value: WebhookFormat; label: string }[] = [
-  { value: "json", label: "JSON (Slack, Google Chat, any receiver)" },
+  { value: "json", label: "Webhook" },
   { value: "discord", label: "Discord" },
   { value: "telegram_bot", label: "Global Telegram" },
   { value: "telegram", label: "Telegram" },
