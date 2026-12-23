@@ -47,7 +47,7 @@ Each of these needs a decision in [docs/decisions/](docs/decisions/) before a pu
 - Microsoft Teams Adaptive Cards as a webhook format.
 - Recurring maintenance windows, and two-factor sign-in required for everyone.
 - An alert when a location's probe goes silent, and charts per location.
-- Text-message or phone alerts and on-call rotations; single sign-on; files attached to tickets.
+- Text-message or phone alerts and on-call rotations; single sign-on.
 
 ## Proposing changes
 
