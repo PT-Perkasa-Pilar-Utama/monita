@@ -9,7 +9,7 @@ monita/
 ├── rust-toolchain.toml        pins Rust 1.97
 ├── deny.toml                  cargo-deny: licenses and advisories
 ├── migrations/                numbered .sql files, built into the binary
-│   └── 0001_init.sql ... 0049_telegram_chats.sql   append only
+│   └── 0001_init.sql ... 0052_ticket_images.sql   append only
 ├── seeds/                     dev.sql, qa.sql and demo.sql, loaded by reset-state
 ├── src/
 │   ├── lib.rs                 module tree; integration tests link against it
@@ -20,7 +20,8 @@ monita/
 │   ├── platform/              config, db, migrate/ (mod.rs lists the migrations), sql (the rusqlite wrapper),
 │   │                          ui (JSON envelope), spa (serves web/dist), page (PageError), assets, headers, health,
 │   │                          rate_limit, limits, caps, settings, mail_api, jobs, backup, compress (gzip), image,
-│   │                          qr, time, token, reset_state
+│   │                          qr, time, token, reset_state, lossless/{mod, png, jpeg, webp} (uploaded pictures),
+│   │                          storage/{mod, local, s3, sign, api} (the image folder or a bucket)
 │   ├── accounts/              mod.rs (interface), auth.rs (cookie, extractors), admin.rs (roles, disable), password.rs,
 │   │                          user.rs, totp.rs, two_factor/{mod, api, store}, settings/{mod, api, store},
 │   │                          api.rs, admin_api.rs, store.rs
@@ -39,7 +40,8 @@ monita/
 │   │                          digest.rs, preview.rs, tickets.rs (ticket cards), cards/{mod, api, store},
 │   │                          telegram/{mod, api, store}, api.rs, store.rs
 │   ├── status/                mod.rs (public wire types), routes.rs (public JSON), months.rs, uptime_calendar.rs
-│   ├── tickets/               mod.rs, routes/{mod, api (/api/v1), public, board}, store/{mod, across}
+│   ├── tickets/               mod.rs, filing.rs, images/{mod, store}, routes/{mod, form (JSON or multipart),
+│   │                          api (/api/v1), public, board}, store/{mod, across}
 │   ├── changelog/             mod.rs, api.rs (team and public routes), store.rs
 │   └── home/                  mod.rs, api.rs (Incidents and Tickets across projects)
 ├── web/                       React app: src/{pages, layouts, components, lib}, build.ts; `make web` builds dist/

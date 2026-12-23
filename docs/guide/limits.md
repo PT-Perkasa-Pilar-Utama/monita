@@ -24,6 +24,7 @@ No page or job in Monita grows without bound. A list you add to refuses one more
 | Test alerts per project | 6 a minute |
 | Probe calls from one location | 300 a minute |
 | Tickets per board column | newest 25 shown, all counted; Show more loads the next 25 |
+| Images per ticket | 4, up to 10 MB each |
 | Tickets per digest email | 50 listed, the rest counted |
 | Checks and pings per page | 25, with an Older link |
 | Releases per page of the changelog | 25 |
@@ -44,7 +45,7 @@ A super admin changes these under **Admin**, **Rate limits**. See [Admin and rol
 | Bug reports per user per day | 5 |
 | Bug reports per project per day | 100 |
 
-Request bodies are capped at 128 KiB (413), except the ping routes. See [Heartbeats](heartbeats.md#rules).
+Request bodies are capped at 128 KiB (413), except the ping routes and a ticket with images, which may hold 42 MB. See [Heartbeats](heartbeats.md#rules).
 
 ## Data kept
 

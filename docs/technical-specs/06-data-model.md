@@ -10,7 +10,7 @@
 | Enums | `TEXT` with a `CHECK (x IN (...))`. |
 | Common columns | `created_at` on every table, `updated_at` where rows change. |
 | Secrets | Only SHA-256 hashes for API keys, invites, sessions and ref IDs. Heartbeat tokens are stored raw, because the TL must see the ping URL again. |
-| Values Monita must send | Stored as entered, because a check or the mail server needs the real value: `project_secrets.value`, `monitors.headers`, `monitors.body`, `monitors.auth_user` and the mail password in `settings.mail`. See [07](07-security.md) SEC-23 to SEC-25. |
+| Values Monita must send | Stored as entered, because a check or the mail server needs the real value: `project_secrets.value`, `monitors.headers`, `monitors.body`, `monitors.auth_user` the mail password in `settings.mail` and the bucket's secret key in `settings.storage`. See [07](07-security.md) SEC-23 to SEC-25. |
 | Table rebuilds | SQLite cannot change a column `CHECK`. Migrations 0003, 0006, 0018, 0022, 0029, 0036 and 0039 rebuild `monitors`, `heartbeats`, `tickets`, `users`, `outbox` and `alert_cards`. Each copy keeps every id. |
 | Foreign keys | `PRAGMA foreign_keys = ON`. `ON DELETE CASCADE` from a project to its children. |
 
@@ -337,6 +337,8 @@ A reporter's ticket has a `ref_id` and no `created_by`. A ticket the team files 
 
 UI label for `stage`: "Column".
 
+`ticket_images` (migration 0052, decisions Q64 to Q70): `id` INTEGER PK; `ticket_id` NULL, FK tickets ON DELETE SET NULL; `ref_id` NULL, FK ref_ids ON DELETE SET NULL, the reporter's, for the daily caps; `key` TEXT UNIQUE, the file's path in the data folder or the bucket; `place` TEXT `local` or `bucket`; `mime` TEXT `image/png`, `image/jpeg` or `image/webp`; `width`, `height` INTEGER, as it shows; `created_at` INTEGER. A ticket has at most 4 (`caps::IMAGES_PER_TICKET`). The states are in 6.4.4.
+
 ### 6.3.13a changelog_entries
 
 A project's releases, shown on the public Changelog tab one at a time, newest first (migration 0021).
@@ -392,7 +394,7 @@ A resolved incident's post-mortem, written by the tech lead (migration 0051, v1.
 | table | columns |
 | --- | --- |
 | settings | key TEXT PK, value TEXT. Limit keys, with the label the Rate limits page shows: `check_concurrency` (50, "Checks at the same time"), `rl_key_per_min` (120, "API calls per minute from one key"), `rl_ping_per_s` (1, "Pings per second for one heartbeat"), `tickets_per_ref_per_day` (5, "Bug reports per user per day"), `tickets_per_project_per_day` (100, "Bug reports per project per day"). Every value is 1 to 1 000 000; `check_concurrency` is 1 to 500. |
-| settings (raw keys) | Not on the limits page. `utc_offset_min`: minutes east of UTC that pages show times in, -720 to 840 in quarter hours, default 0. `mail`: JSON of the mail server a super admin saved (`host`, `port`, `security` of `tls`, `starttls` or `none`, `user`, `password`, `from`, `skip_verify`); the key is absent when none is saved. `last_digest_ticket_id`: the digest watermark. |
+| settings (raw keys) | Not on the limits page. `utc_offset_min`: minutes east of UTC that pages show times in, -720 to 840 in quarter hours, default 0. `mail`: JSON of the mail server a super admin saved (`host`, `port`, `security` of `tls`, `starttls` or `none`, `user`, `password`, `from`, `skip_verify`); the key is absent when none is saved. `storage`: JSON of where ticket images go, `{"place": "local", "earlier": bucket or null}` or `{"place": "bucket", "bucket": {endpoint, region, bucket, access_key, secret_key}}`; absent means the data folder. `last_digest_ticket_id`: the digest watermark. |
 | schema_migrations | version INTEGER PK, applied_at |
 
 ## 6.4 State machines
@@ -439,9 +441,23 @@ The actor is the project owner or a super admin. No state is terminal. Every oth
 | draft | none | it was never published | row deleted |
 | published | draft | none | text kept |
 
+### 6.4.4 Ticket image
+
+`ticket_id` and `created_at` give the state.
+
+| From | To | Actor | Guard | Effect |
+| --- | --- | --- | --- | --- |
+| none | pending | `images::add` | the image is accepted | row with no ticket, then the file |
+| pending | attached | `submit` or `file` | the ticket is written in the same transaction | `ticket_id` is set |
+| pending | orphan | time | an hour passes | none |
+| attached | orphan | the database | the ticket is deleted with its project | `ticket_id` is cleared |
+| orphan | deleted | the daily job | the file is gone, or the store deleted it | the row goes |
+
+`deleted` is terminal.
+
 ## 6.5 Indexes
 
-`monitors(next_check_at)`, `heartbeats(deadline_at)`, `check_results(monitor_id, checked_at)`, `check_results(checked_at)`, `pings(heartbeat_id, received_at)`, `pings(received_at)`, `outbox(sent_at, failed_at, next_attempt_at)`, `tickets(project_id, stage)`, `tickets(ref_id, created_at)`, `changelog_entries(project_id, released_on DESC, id DESC)`, `maintenance_windows(project_id, ends_at)`, `maintenance_items(source_kind, source_id)`.
+`monitors(next_check_at)`, `heartbeats(deadline_at)`, `check_results(monitor_id, checked_at)`, `check_results(checked_at)`, `pings(heartbeat_id, received_at)`, `pings(received_at)`, `outbox(sent_at, failed_at, next_attempt_at)`, `tickets(project_id, stage)`, `tickets(ref_id, created_at)`, `ticket_images(ticket_id, created_at)`, `ticket_images(ref_id, created_at)`, `changelog_entries(project_id, released_on DESC, id DESC)`, `maintenance_windows(project_id, ends_at)`, `maintenance_items(source_kind, source_id)`.
 
 ## 6.6 Migrations and seeding
 

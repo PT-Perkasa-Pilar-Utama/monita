@@ -106,6 +106,8 @@ curl -s -X POST "https://monita.example.com/api/v1/tickets" \
 | `description` | Required, 1 to 10 000 characters |
 | `page_url` | Optional, an `http` or `https` address |
 
+To attach up to 4 images of 10 MB or less each, send `multipart/form-data` with the `images` files last. See [Attach images](tickets.md#attach-images).
+
 A ref ID files 5 tickets a day, and a project takes 100 a day. Past either, the answer is 429 `daily_cap_reached`. An unknown, revoked or used single-use ref ID is 422 `ref_id_invalid`.
 
 ## A reporter's tickets
@@ -227,6 +229,6 @@ Every error has the same shape, with its HTTP status:
 | --- | --- |
 | Calls with one API key | 120 a minute |
 | Pings for one heartbeat | 1 a second |
-| Request body | 128 KiB, except the ping routes |
+| Request body | 128 KiB, except the ping routes and a ticket with images (42 MB) |
 
 A 429 carries `Retry-After` in seconds. A super admin changes the rates on [Admin and roles](admin.md#rate-limits).

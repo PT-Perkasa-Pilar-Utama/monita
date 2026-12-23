@@ -48,7 +48,7 @@ Legend: `OK` implemented and tested, `WIP` in progress, `TODO` not started, `SCA
 | Pause and resume a monitor or heartbeat (`PUT .../paused`, `paused_at`, state `paused`) | [04](04-checks.md#43a-pause-v11-q38) | OK |
 | Pins: `PUT, DELETE .../projects/{slug}/pin`, `.../monitors/{id}/pin`, `.../heartbeats/{id}/pin` (Q48) | [03](03-projects.md#31-frontend-routes), [04](04-checks.md#43-frontend-routes) | OK |
 | Batch pause, resume and delete (`POST .../monitors/batch`, `.../heartbeats/batch`) | [04](04-checks.md#43c-batch-pause-resume-and-delete) | OK |
-| System page, mail server and its tests, limits, time zone | [04](04-checks.md#44-system-page) | OK |
+| System page, mail server and its tests, image storage and its test, limits, time zone | [04](04-checks.md#44-system-page) | OK |
 | Project incidents, incident items, updates, the incident report PDF and post-mortems (v1.2) | [05](05-incidents.md#51-frontend-routes) | OK |
 | Reclassify an incident (`PUT .../incidents/{id}/class`, `excluded`) | [05](05-incidents.md#51-frontend-routes) | OK |
 | Incidents across projects (`/api/ui/incidents`) | [05](05-incidents.md#52-incidents-across-projects) | OK |
@@ -57,7 +57,7 @@ Legend: `OK` implemented and tested, `WIP` in progress, `TODO` not started, `SCA
 | The global Telegram bot: admin token, connect link and check | [06](06-notify.md#64-the-global-telegram-bot) | OK |
 | Status page: status, history | [07](07-status.md#72-frontend-routes) | OK |
 | Status page: past uptime, incidents by month | [07](07-status.md#72-frontend-routes) | OK |
-| Ticket board, team-filed tickets, ref IDs from the board, public board, report form, reporter's tickets | [08](08-tickets.md#85-frontend-routes) | OK |
+| Ticket board, team-filed tickets, ticket images, ref IDs from the board, public board, report form, reporter's tickets | [08](08-tickets.md#85-frontend-routes) | OK |
 | Tickets across projects (`/api/ui/tickets`) | [08](08-tickets.md#86-tickets-across-projects) | OK |
 | Changelog: team list and form | [11](11-changelog.md#111-team-routes) | OK |
 | Changelog: public index and release | [11](11-changelog.md#112-public-routes) | OK |

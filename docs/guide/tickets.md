@@ -76,8 +76,27 @@ curl -s -X POST https://monita.example.com/api/v1/tickets -H 'content-type: appl
 | `title` | 3 to 120 characters |
 | `description` | 1 to 10 000 characters. Never shown in public. |
 | `page_url` | Optional, `http` or `https` |
+| `images` | Optional, up to 4 files. See [Attach images](#attach-images). Never shown in public. |
 
 The call needs no API key, so a browser can send it. CORS allows any origin. Answers: 201 with the ticket number, 422 `ref_id_invalid`, 429 `daily_cap_reached` (5 per ref ID, 100 per project per day).
+
+### Attach images
+
+A ticket takes up to 4 PNG, JPEG or WebP images of 10 MB or less each. Send a form in place of JSON, with the images after the other fields:
+
+```sh
+curl -s -X POST https://monita.example.com/api/v1/tickets \
+  -F ref_id=rf_... -F title="Checkout button does nothing" \
+  -F description="I click Pay and nothing happens." \
+  -F images=@checkout.png -F images=@console.png
+```
+
+- Monita compresses a PNG without changing a pixel. A PNG that unpacks to more than 32 MB, such as a 5K screenshot, keeps its size.
+- A JPEG or WebP is already compressed, so its picture stays as sent.
+- Every image loses its metadata, such as the place a photo was taken.
+- If an image is refused or cannot be saved, no ticket is filed. The answer is 400 for a refused image and 503 `storage_unavailable` when the storage does not answer.
+
+A super admin chooses where images are saved, in [Image storage](admin.md#image-storage).
 
 ## List a user's tickets
 
@@ -111,7 +130,7 @@ The **Tickets** page shows four columns.
 | Header | The title, number, column, close reason and who filed it |
 | Ref ID | The last 4 characters of the reporter's ref ID, **Active** or **Revoked**, and a **Revoke** button. Revoking stops new tickets from that ID. Old tickets stay. |
 | Public title | Select the pencil to set a title the public board shows in place of the reporter's. Empty shows the reporter's title. |
-| Report | The reporter's description and page URL. Only your team sees it. |
+| Report | The reporter's description, images and page URL. Only your team sees them. Select an image to open it at full size. |
 | Column | A select that saves at once. Moving to Done shows **Close reason**. |
 | On the public board | How the card looks to visitors. A Triage ticket reads "Hidden until it leaves Triage." |
 | Dates | When it was reported and last updated |
@@ -121,8 +140,9 @@ The **Tickets** page shows four columns.
 Select **New ticket** to file a ticket for your own team.
 
 1. Enter a **Title** and a **Description**.
-2. Pick a **Column**: Triage, Backlog or In progress. The default is Backlog.
-3. Select **File ticket**.
+2. Select **Add images** to attach up to 4 images.
+3. Pick a **Column**: Triage, Backlog or In progress. The default is Backlog.
+4. Select **File ticket**.
 
 A team-filed ticket has no reporter and no ref ID. It skips the daily caps. It sends no new-ticket alert. The panel says "Filed by" with your email.
 
@@ -130,8 +150,8 @@ A team-filed ticket has no reporter and no ref ID. It skips the daily caps. It s
 
 Two public tabs belong to tickets. The owner turns each on under **Settings**, **Status page**.
 
-- **Issues** shows Backlog, In progress and Done. A card shows the public title (or the reporter's title) and the number. It never shows the description or the reporter.
-- **Ticket** has two cards. **Report a bug** takes **Your ref ID**, **What went wrong**, **What happened** and an optional **Page where it happened**. Select **Send report**. **Check your tickets** takes the ref ID and shows **Your tickets** with the column and close reason of each.
+- **Issues** shows Backlog, In progress and Done. A card shows the public title (or the reporter's title) and the number. It never shows the description, the images or the reporter.
+- **Ticket** has two cards. **Report a bug** takes **Your ref ID**, **What went wrong**, **What happened**, optional **Images** and an optional **Page where it happened**. Select **Send report**. **Check your tickets** takes the ref ID and shows **Your tickets** with the column and close reason of each.
 
 After a report, the page shows the reporter's tickets at once. The old addresses `/status/<slug>/report` and `/status/<slug>/mine` redirect to the Ticket tab.
 

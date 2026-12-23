@@ -149,7 +149,9 @@ The page JSON carries the tab switches (`pages`). A public route whose tab is of
 | Item | Contract |
 | --- | --- |
 | `issue_ref_id(db, project_id, single_use) -> (raw, created_at)` | Returns the raw ID once. Stores its hash and its last 4 characters (`tail`, SEC-26). The board's "Issue a ref ID" dialog and `POST /api/v1/ref-ids` both call it. |
-| `submit(db, base_url, only_project, ref_id, ticket)` | Checks the fields, then the ref ID (known, not revoked, not used up, and of `only_project` when the call comes from a project's own form), then the 5 per ref ID per day limit and the 100 per project per day limit. Marks a single-use ID as used and calls the new-ticket webhook in the same transaction. |
+| `images::{add, open, list, sweep}` | An image on a ticket ([decisions](../decisions/2026-12-23-ticket-images.md)). `add` compresses and saves one before its ticket exists. `open` answers the bytes for one ticket. `sweep` is the daily job that deletes images with no ticket. |
+| `check_report`, `check_filing` | What `submit` and `file` refuse, asked before an image of the form is kept. |
+| `submit(db, base_url, only_project, ref_id, ticket)` | Checks the fields, then the ref ID (known, not revoked, not used up, and of `only_project` when the call comes from a project's own form), then the 5 per ref ID per day limit and the 100 per project per day limit. Marks a single-use ID as used, attaches the ticket's images and calls the new-ticket webhook in the same transaction. |
 | `file(db, project_id, user_id, stage, ticket)` | A team member files a ticket into Triage, Backlog or In progress from the board. Sets `created_by`, no ref ID. No daily caps and no webhook: those guard against reporter traffic. |
 | `column(db, project_id, stage, page)`, `public_column(...)` | One page (`caps::TICKETS_PER_COLUMN`, 25) of a column, newest change first. The public copy returns nothing for Triage. |
 | `move_stage(db, base_url, project_id, number, stage, reason)` | Any column to any column. `done` needs a close reason; leaving it clears the reason. A move to another column calls `notify::send_ticket_moved` in the same write. |
@@ -215,6 +217,10 @@ ponytail: a fixed offset with no daylight saving. Switch to named zones (a tz da
 ### 5.8.7 Mail server
 
 A super admin saves the mail server on the Email page: `PUT` and `DELETE /api/ui/admin/mail`, `POST /api/ui/admin/mail/test-connection` and `POST /api/ui/admin/mail/test-send`. It lives in the raw settings key `mail` (JSON). The mailer reads it on each send, then falls back to `MONITA_SMTP_URL`, then to the log. The view names the source in use (`saved`, `env` or `none`) and says `has_password`; it never returns the password. A blank password in the form keeps the saved one; `remove_password` clears it. Test connection tries the form's values unsaved. Send a test email goes out at once, outside the outbox, to any address.
+
+### 5.8.7a Image storage
+
+`platform::storage` keeps files outside the database, in the data folder or in one S3-compatible bucket. The raw settings key `storage` holds the choice (JSON). `Storage::open(state)` reads it, then `put`, `get` and `delete` take a key such as `ticket-images/abc.png`. The caller stores the `Place` a file went to, so a change of setting moves nothing. The bucket client signs each request itself (signature version 4) and uses the address `endpoint/bucket/key`. `platform::lossless::compress` prepares a picture: its limits are in decisions Q65 to Q67.
 
 ## 5.9 home
 

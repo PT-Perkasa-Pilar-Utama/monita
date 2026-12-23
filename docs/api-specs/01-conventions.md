@@ -5,8 +5,8 @@
 | Item | Rule |
 | --- | --- |
 | Base | `{MONITA_BASE_URL}/api/v1` for JSON. `/ping` and `/healthz` sit at the root. |
-| Content type | `application/json; charset=utf-8` for requests and responses |
-| Body limit | Request bodies are capped at 128 KiB (413) (SEC-19). The ping routes never answer 413. They read an admitted body up to 16 MiB or 10 s and keep at most 1 KB |
+| Content type | `application/json; charset=utf-8` for requests and responses. A ticket form with images is `multipart/form-data` ([8.2](08-tickets.md#82-post-apiv1tickets)). |
+| Body limit | Request bodies are capped at 128 KiB (413) (SEC-19). A ticket form with images may hold 42 MB. The ping routes never answer 413. They read an admitted body up to 16 MiB or 10 s and keep at most 1 KB |
 | Time | Unix seconds (integer, UTC) in every JSON field ending in `_at` |
 | IDs | Public tokens are strings. The key API (3.4) and the status JSON show numeric IDs, such as `/monitors/{id}` and a public item's `id`. Ticket `number` is also numeric. |
 
@@ -55,10 +55,10 @@ A list that can grow is capped or paged. Each endpoint states which.
 | 404 | Unknown resource or token |
 | 410 | A link or token that worked once and no longer does (`/api/ui/`) |
 | 409 | Conflict with current state |
-| 413 | Request body over 128 KiB, except on the two ping routes (see Body limit) |
+| 413 | Request body over its limit, except on the two ping routes (see Body limit) |
 | 422 | A business rule rejects the request. On `/api/ui/`, the key API (3.4) and the probe API, also bad JSON and failed validation |
 | 429 | Rate limit or daily cap |
-| 503 | Monita unhealthy (`/healthz` only) |
+| 503 | Monita unhealthy (`/healthz`), or a ticket's images could not be saved (`/api/v1/tickets`) |
 
 ## 1.5 Error codes
 
@@ -67,7 +67,7 @@ A list that can grow is capped or paged. Each endpoint states which.
 | `invalid_request` | 400 | The ticket routes, the public status JSON and reset-state: bad JSON or a field fails validation. `message` names the field. |
 | `validation_failed` | 422 | `/api/ui/`, the key API and the probe API: bad JSON or a refused form. `fields` maps each field to its message (1.10). |
 | `gone` | 410 | `/api/ui/`: a used or expired invite |
-| `too_large` | 413 | A body over 128 KiB |
+| `too_large` | 413 | A body over 128 KiB, or a ticket form with images over 42 MB |
 | `unauthorized` | 401 | No credential, or an unknown or revoked one |
 | `forbidden` | 403 | IP outside the allowlist, a failed Origin check, a role without access, or any write by a supervisor (1.9) |
 | `not_found` | 404 | Unknown slug, token or resource |
@@ -75,6 +75,7 @@ A list that can grow is capped or paged. Each endpoint states which.
 | `rate_limited` | 429 | Over a rate limit (SEC-12) |
 | `too_many_tries` | 429 | `/api/ui/`: too many wrong passwords or codes for one account in the window (SEC-27) |
 | `daily_cap_reached` | 429 | Over a ticket cap (SEC-13) |
+| `storage_unavailable` | 503 | `/api/v1/tickets`: the folder or the bucket did not take an image. No ticket is filed. |
 | `internal` | 500 | Unexpected failure. The cause is logged. The body says only "Unexpected failure." on `/api/v1/`, and "Try again in a moment, and if it keeps failing, the error is in the server log." on `/api/ui/`. |
 
 ## 1.6 Rate-limit headers

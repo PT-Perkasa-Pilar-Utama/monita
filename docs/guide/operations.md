@@ -16,6 +16,8 @@ systemctl start monita
 
 A backup is a plain SQLite file: `sqlite3 monita-20261016.db 'PRAGMA integrity_check'` checks it.
 
+The backup holds the database only. Images on tickets are files in `/var/lib/monita/ticket-images`, unless a super admin set a bucket in [Image storage](admin.md#image-storage). Copy that folder with your own backup tool, and put it back beside the database when you restore.
+
 ## Watch Monita from outside
 
 Monita cannot alert about its own outage. Run a second Monita at another site and give each a heartbeat on the other:
@@ -79,6 +81,8 @@ systemctl stop monita && cp /var/lib/monita/monita.db /var/backups/monita/pre-up
 install -m 0755 monita /usr/local/bin/monita
 systemctl start monita
 ```
+
+Tickets take images of up to 10 MB each. If you run nginx with the config from an earlier release, set `client_max_body_size 48m`. With the old `16m`, a ticket with more than 16 MB of images is refused.
 
 ## Cut a release (maintainers)
 

@@ -6,7 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Ticket images**: a ticket takes up to 4 PNG, JPEG or WebP images of 10 MB or less each, from **New ticket**, from the public **Ticket** tab and from `POST /api/v1/tickets` as a form. Monita compresses a PNG without changing a pixel and removes every image's metadata, such as the place a photo was taken. Only people who can read the ticket's description see its images. Migration 0052.
+- **Admin**, **Image storage**: save ticket images on this server, which is the default, or in an S3-compatible bucket such as MinIO, Cloudflare R2 or AWS S3. **Test connection** checks the bucket first. The nightly backup copies the database only, so back up the `ticket-images` folder yourself.
+
 ### Changed
+
+- **nginx**: the sample configs allow a request of 48 MB in place of 16 MB, for a ticket with 4 images. Change `client_max_body_size` in your own config too.
 
 - **Alert cards**: the plain webhook format is called **Webhook** in the form and on its card, in place of "JSON (Slack, Google Chat, any receiver)". It sends the same body, and cards you already have keep their names.
 

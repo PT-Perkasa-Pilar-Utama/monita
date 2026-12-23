@@ -25,6 +25,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 | Two-factor | sha1_smol 1.0, qrcode 0.15 (`std` and `svg` only) | The RFC 6238 code uses HMAC-SHA-1. The setup QR is an SVG. |
 | Ping checks | socket2 0.6 | The unprivileged ICMP datagram socket (Q24). |
 | Compression | flate2 1.1 | gzip for JSON answers (`platform::compress`). |
+| Ticket images | oxipng 10.2 (no default features), axum `multipart` | OxiPNG compresses a PNG without loss (`platform::lossless`). JPEG, WebP and the S3 signature are Monita's own code. |
 | File modes | libc 0.2 (Unix only) | `O_NOFOLLOW` and `lchown` in the data folder (SEC-18). |
 | CLI | clap 4 (`derive`) | `serve`, `migrate`, `setup`, `service`, `whereis`, `admin`, `probe` ([api-specs 10](../api-specs/10-cli.md)). |
 | Logs | tracing 0.1, tracing-subscriber 0.3 | JSON in prod, pretty in dev. |

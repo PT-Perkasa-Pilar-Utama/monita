@@ -157,6 +157,30 @@ With no bot, the page shows **Not set** and three steps from BotFather above the
 
 Use a bot for Monita alone: Monita reads the bot's messages to find connect links, so a bot that sends its messages to a webhook is refused. **Remove bot** stops every alert that uses it until a bot is set again. Pages never show the token; a supervisor sees the bot's name only.
 
+## Image storage
+
+**Admin**, **Image storage** sets where the images on tickets are saved.
+
+| Saved in | What it needs |
+| --- | --- |
+| **This server** | Nothing. Images go in the `ticket-images` folder beside the database. The nightly backup does not copy it. See [Backups and restore](operations.md#backups-and-restore). |
+| **S3-compatible bucket** | A bucket and a key on MinIO, Cloudflare R2, AWS S3 or another store that takes the S3 API |
+
+For a bucket, enter these fields:
+
+| Field | Example |
+| --- | --- |
+| Endpoint URL | MinIO: `https://minio.company.co.id`. R2: `https://<account id>.r2.cloudflarestorage.com`. AWS: `https://s3.ap-southeast-3.amazonaws.com`. Leave the bucket name out. |
+| Bucket name | `monita-images` |
+| Region | AWS: the bucket's region. R2: `auto`. MinIO: `us-east-1`, unless you changed it. |
+| Access key ID and Secret access key | A key that can read, write and delete objects in this bucket and nothing else |
+
+**Test connection** writes, reads and deletes a small file in the bucket. It uses the form as it is, saved or not. Then select **Save changes**.
+
+Keep the bucket private. Monita reads each image itself and shows it only to people who can open the ticket.
+
+A change applies to new images. The images already saved stay where they are and still open, so do not delete the old bucket or its key. An image is deleted within a day of its project.
+
 ## Time zone
 
 The team's pages show every time on each person's own computer clock, daylight saving included, with no zone name. Charts and the hourly bars follow the same clock.

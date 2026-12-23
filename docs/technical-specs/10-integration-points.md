@@ -9,6 +9,7 @@
 | Telegram Bot API | Out | The global bot (v1.1 Q33): `getMe` and `getWebhookInfo` when a super admin saves the token, `getUpdates` when a card checks its connect link, `sendMessage` for each alert. Base URL `MONITA_TELEGRAM_API` | Bad token, a webhook set on the bot (409), timeout | The page names the cause. A failed alert uses the outbox retries. |
 | PagerDuty Events API | Out | POST to `https://events.pagerduty.com/v2/enqueue` with the card's routing key. A certificate warning triggers and never resolves | Non-2xx or timeout | Same outbox retries. |
 | ntfy | Out | POST to the card's ntfy server and topic | Non-2xx or timeout | Same outbox retries. |
+| S3-compatible bucket | Out | `PUT`, `GET` and `DELETE` of `endpoint/bucket/ticket-images/{name}`, signature version 4, 30 s timeout, no redirect. Only when a super admin sets a bucket on Image storage | Refused, slow or down | A ticket with images is refused and says so; one without images is filed. An image that cannot be read shows as missing. The clean-up job tries again after 10 minutes. |
 | Peer Monita or Better Stack | Out | GET `MONITA_PING_URL` every 60 s, 10 s timeout | Down | Warning log only. The peer raises the alert from its side. |
 | Project backends | In | REST JSON with an API key. See [api-specs](../api-specs/). | Bad key, over the limit | 401, 403, 429 with `Retry-After`. |
 | Project jobs | In | `GET`, `HEAD` or `POST /ping/{token}` and `/ping/{token}/fail` | Over 1/s | 429. A refused ping is not stored; the ping accepted in that second keeps the heartbeat alive. |

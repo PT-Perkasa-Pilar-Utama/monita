@@ -40,6 +40,7 @@ every 1 s:
   daily jobs, each once per UTC day:
       00:10  rollup yesterday into daily_summaries, then delete check_results, pings and their slots older than 7 days,
              outbox rows older than 30 days, expired sessions and invites
+      00:20  delete ticket images with no ticket, file first (decisions Q70)
       01:00  backup
       MONITA_DIGEST_UTC_HOUR  ticket digest
 ```
