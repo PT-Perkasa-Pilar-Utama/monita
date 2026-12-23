@@ -6,6 +6,15 @@ export type WhatsNew = { version: string; summary: string; highlights: { title: 
 /** Newest first. Add an entry with each release that changes what people see or do. */
 export const RELEASES: WhatsNew[] = [
   {
+    version: "1.3.0",
+    summary: "Monita 1.3 adds images on tickets and status pages in Indonesian.",
+    highlights: [
+      { title: "Images on tickets", text: "Your team and the people who report bugs can add up to 4 images to a ticket, and only your team sees them. A super admin chooses whether they are saved on this server or in a bucket." },
+      { title: "Status pages in Indonesian", text: "Turn it on under Settings, Status page, and visitors can switch between EN and ID or open a link that ends in lang=id." },
+      { title: "A simpler Ticket page", text: "People report a bug and follow their tickets on one page, with one ref ID and no scrolling on a laptop." },
+    ],
+  },
+  {
     version: "1.2.0",
     summary: "Monita 1.2 adds reports as PDF, post-mortems and a compact Projects view.",
     highlights: [

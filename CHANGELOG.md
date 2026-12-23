@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-23
+
+Images on tickets, saved on the server or in a bucket, and status pages in Indonesian. Migrations 0052 and 0053 run on start; they only add a table and a column.
+
 ### Added
 
 - **Ticket images**: a ticket takes up to 4 PNG, JPEG or WebP images, 10 MB or less each and 15 MB together, from **New ticket**, from the public **Ticket** tab and from `POST /api/v1/tickets` as a form. Pick them, drop them on the page or paste a screenshot. Monita compresses a PNG without changing a pixel and removes every image's metadata, such as the place a photo was taken. Each image is opened and checked before it is saved. Only people who can read the ticket's description see its images. Migration 0052.
@@ -17,6 +21,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Ticket** tab of the status page: the report form uses the full width and fits a laptop screen without scrolling. **Report a bug** and **Your tickets** are two views that share one ref ID, and a sent report opens the reporter's tickets.
 - **Alert cards**: the plain webhook format is called **Webhook** in the form and on its card, in place of "JSON (Slack, Google Chat, any receiver)". It sends the same body, and cards you already have keep their names.
+
+### Security
+
+- **Dependencies**: `lettre` 0.11.26 and `serde_json` 1.0.157 close eight advisories (RUSTSEC-2026-0649, 0650, 0659 and 0665 to 0669).
 
 ## [1.2.0] - 2026-11-23
 
@@ -182,7 +190,8 @@ The first stable release. See the [release notes](https://github.com/PT-Perkasa-
 
 The first release: HTTP monitors, heartbeats, automatic and manual incidents, email and webhook alerts through an outbox, public status pages with a status JSON, bug tickets with ref IDs, and the `monita` command line for setup and the systemd service.
 
-[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.0.1...v1.1.0
 [1.0.1]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.0.0...v1.0.1

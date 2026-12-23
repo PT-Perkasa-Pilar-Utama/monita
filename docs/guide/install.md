@@ -134,7 +134,7 @@ You need:
 | Tool | Version | Install |
 | --- | --- | --- |
 | Rust | 1.97.1 | [rustup](https://rustup.rs). `rust-toolchain.toml` picks the version on the first `cargo` command. |
-| Bun | 1.4 | [bun.sh](https://bun.sh). It builds the web pages. |
+| Bun | 1.5 | [bun.sh](https://bun.sh). It builds the web pages. |
 | C compiler | Any | `sudo apt-get install -y build-essential` on Debian or Ubuntu. Xcode Command Line Tools on macOS. |
 | git, make | Any | Your system's package manager |
 
@@ -143,7 +143,7 @@ To build the static Linux binary that a release ships, run these commands on 64-
 ```sh
 git clone https://github.com/PT-Perkasa-Pilar-Utama/monita.git
 cd monita
-git checkout v1.2.0                       # or stay on main for unreleased work
+git checkout v1.3.0                       # or stay on main for unreleased work
 sudo apt-get install -y musl-tools
 rustup target add x86_64-unknown-linux-musl
 make release

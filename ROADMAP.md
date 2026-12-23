@@ -1,6 +1,6 @@
 # Roadmap
 
-Monita 1.2 is stable and in maintenance. This roadmap states the direction. It is a statement of intent, not a contract, and it carries no dates: a small team sets its pace by capacity.
+Monita 1.3 is stable and in maintenance. This roadmap states the direction. It is a statement of intent, not a contract, and it carries no dates: a small team sets its pace by capacity.
 
 For released work, see [CHANGELOG.md](CHANGELOG.md).
 
@@ -9,6 +9,11 @@ For released work, see [CHANGELOG.md](CHANGELOG.md).
 - Keep dependencies current and the supply chain checked: monthly Dependabot updates, actions pinned by commit SHA, `cargo deny` in CI, and an attestation on every release.
 - Fix reported bugs, and answer security reports within the times in [SECURITY.md](SECURITY.md).
 - Keep the footprint small: one binary, one SQLite file, and the memory and size targets in [spec 08](docs/technical-specs/08-non-functional-requirements.md).
+
+## Done in 1.3
+
+- Images on tickets, from the team, a reporter or the API, compressed without loss and saved on the server or in an S3-compatible bucket ([decisions](docs/decisions/2026-12-23-ticket-images.md)).
+- Status pages in Indonesian beside English, and a **Ticket** page that fits a laptop screen ([decisions](docs/decisions/2026-12-23-public-pages.md)).
 
 ## Done in 1.2
 

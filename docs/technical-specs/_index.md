@@ -1,7 +1,7 @@
-# Monita v1.2: Technical Specification
+# Monita v1.3: Technical Specification
 
-**Version:** 1.2.0  
-**Date:** 2026-11-23  
+**Version:** 1.3.0  
+**Date:** 2026-12-23  
 **Author:** snowfluke  
 **Status:** Approved for build  
 **Phase:** 2 Design  
