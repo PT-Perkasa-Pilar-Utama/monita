@@ -6,8 +6,8 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const PREVIEW_PX = 160;
 
-/** `preview` is a small copy as a data URL, which the page's content policy allows. */
-export type PickedImage = { file: File; preview: string };
+/** `id` tells two picks of the same file apart. */
+export type PickedImage = { id: number; file: File };
 
 type FileFacts = Pick<File, "name" | "type" | "size">;
 
@@ -34,7 +34,8 @@ export function ticketBody(fields: Record<string, string>, images: PickedImage[]
   return body;
 }
 
-/** A small copy of the image, whole. It fails for a file the browser cannot read as a picture. */
+/** A small copy of the image, whole, as a data URL, which the page's content policy allows. It fails
+ * for a file the browser cannot read as a picture. */
 export async function previewOf(file: File): Promise<string> {
   const picture = await createImageBitmap(file);
   const scale = Math.min(1, PREVIEW_PX / Math.max(picture.width, picture.height));

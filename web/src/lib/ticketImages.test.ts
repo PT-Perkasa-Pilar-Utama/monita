@@ -19,6 +19,6 @@ test("a file of another type or over 10 MB stays out and is named, and the other
 test("a ticket with images goes as a form with the images last, and one without goes as JSON", () => {
   const fields = { title: "Export", description: "x" };
   expect(ticketBody(fields, [])).toBe(fields);
-  const body = ticketBody(fields, [{ file: new File(["1"], "a.png"), preview: "" }, { file: new File(["2"], "b.png"), preview: "" }]) as FormData;
+  const body = ticketBody(fields, [{ id: 1, file: new File(["1"], "a.png") }, { id: 2, file: new File(["2"], "b.png") }]) as FormData;
   expect([...body.keys()]).toEqual(["title", "description", "images", "images"]);
 });
