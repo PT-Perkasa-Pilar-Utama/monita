@@ -17,7 +17,7 @@ Monita runs as one systemd service on a Linux VM. These steps assume Ubuntu or D
 - A ping check uses an ICMP socket first. On Linux that needs the sysctl `net.ipv4.ping_group_range` to cover Monita's group. Most systemd distributions and Docker set `0 2147483647` already. Check with `sysctl net.ipv4.ping_group_range`. Where the socket is refused, and on Windows, Monita runs the system `ping` command. The Docker image has no `ping` command, but Docker sets the sysctl, so it works.
 - Monita needs outbound access to the sites it checks, to the mail server, and to each webhook address. Users reach it through a reverse proxy that handles HTTPS.
 
-Measured load (2026-10-27): the 1.1.0 release image ran in Docker (colima) on an Apple M1, in a VM with 2 vCPU, and checked 500 URLs on a 60 s interval against a local nginx. `docker stats` reported 3.6 MiB of memory (median) under load and 0.7 % of one core, and every check ran. That figure leaves out the binary's own file pages, so `top` on a server shows more. Checks of real sites over HTTPS cost more CPU and memory. The design target for memory is under 100 MB at this load ([NFR-06](../technical-specs/08-non-functional-requirements.md)).
+Measured load (2026-12-23): the 1.3.0 image checked 500 addresses every 60 seconds in a virtual machine with 2 processor cores, and used 3.8 MiB of memory and 0.7% of one core. `top` on a server shows more, about 10.8 MiB, because it counts the program's own file pages. Checks of real sites over HTTPS cost more of both. [Benchmark](benchmark.md) has the method. The design target for memory is under 100 MB at this load ([NFR-06](../technical-specs/08-non-functional-requirements.md)).
 
 ## Get the binary
 
