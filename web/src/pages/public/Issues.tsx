@@ -3,7 +3,8 @@ import { useOutletContext } from "react-router-dom";
 import { ShowMore, TicketBoard, TicketCard } from "@/components/app/TicketBoard";
 import { PageHeader } from "@/components/layout/Page";
 import { Skeleton } from "@/components/ui/skeleton";
-import { PUBLIC_NOTES, withMore } from "@/lib/tickets";
+import { t } from "@/lib/i18n";
+import { publicNotes, withMore } from "@/lib/tickets";
 import { ago, day } from "@/lib/time";
 import type { PublicBoard, PublicProject, PublicTicket } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -17,7 +18,7 @@ export function Issues(): ReactElement {
   const pages = useMorePages<PublicTicket>(base);
   return (
     <>
-      <PageHeader title={`${project.name} issues`} />
+      <PageHeader title={t("{project} issues", { project: project.name })} />
       {!res.data ? (
         <Skeleton className="h-[calc(100dvh-15rem)] rounded-xl" />
       ) : (
@@ -25,9 +26,9 @@ export function Issues(): ReactElement {
           stages={["backlog", "in_progress", "done"]}
           tickets={withMore(res.data.tickets, pages.more)}
           counts={res.data.counts}
-          notes={PUBLIC_NOTES}
+          notes={publicNotes()}
           footer={(s) => <ShowMore busy={pages.busy === s} onClick={() => void pages.load(s)} />}
-          card={(t) => <TicketCard title={t.title} number={t.number} aside={<span title={`Updated ${day(t.updated_at)}`}>{ago(t.updated_at)}</span>} meta={<span>Reported {day(t.created_at)}</span>} />}
+          card={(i) => <TicketCard title={i.title} number={i.number} aside={<span title={t("Updated {day}", { day: day(i.updated_at) })}>{ago(i.updated_at)}</span>} meta={<span>{t("Reported {day}", { day: day(i.created_at) })}</span>} />}
         />
       )}
     </>

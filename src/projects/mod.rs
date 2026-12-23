@@ -307,6 +307,12 @@ pub async fn set_pages(db: &Db, project_id: i64, pages: PublicPages) -> anyhow::
         .await
 }
 
+/// Whether the public pages offer Indonesian beside English (Q71).
+pub async fn set_indonesian(db: &Db, project_id: i64, on: bool) -> anyhow::Result<()> {
+    db.write(async |c| store::set_indonesian(c, project_id, on, now()).await)
+        .await
+}
+
 /// US-08: an empty value turns the allowlist off.
 pub async fn set_allowlist(db: &Db, project_id: i64, raw: &str) -> Result<(), ProjectError> {
     let value = allowlist::normalize(raw).map_err(ProjectError::InvalidCidr)?;

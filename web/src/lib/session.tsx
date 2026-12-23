@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import { createContext, useContext } from "react";
+import { setLang } from "@/lib/i18n";
 import { setViewerClock } from "@/lib/time";
 import { useApi } from "@/lib/useApi";
 
@@ -36,6 +37,8 @@ export function SessionProvider({ children }: { children: ReactNode }): ReactEle
   if (!me.data) return null;
   // The team sees times on its own clocks; the admin time zone is for the public pages.
   setViewerClock();
+  // The team's pages are in English, also after a visit to a public page.
+  setLang("en");
   return (
     <ReloadContext.Provider value={me.reload}>
       <SessionContext.Provider value={me.data}>{children}</SessionContext.Provider>

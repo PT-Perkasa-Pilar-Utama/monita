@@ -6,6 +6,7 @@ import { ArrowRight } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/lib/i18n";
 import type { PublicCalendar, PublicSite } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -31,25 +32,25 @@ export function PastUptime(): ReactElement {
   return (
     <>
       <PageHeader
-        title={`${project.name} past uptime`}
+        title={t("{project} past uptime", { project: project.name })}
         meta={
           <Link to={`/status/${project.slug}`} className="flex items-center gap-1.5 text-sm text-link underline-offset-4 hover:underline">
-            Current status
+            {t("Current status")}
             <ArrowRight className="size-3.5" />
           </Link>
         }
       />
       {res.error?.status === 404 ? (
-        <p className="text-muted-foreground">This system is not on the status page.</p>
+        <p className="text-muted-foreground">{t("This system is not on the status page.")}</p>
       ) : !d ? (
         <Skeleton className="h-96 rounded-xl" />
       ) : !d.system ? (
-        <p className="text-muted-foreground">This project has no public systems yet.</p>
+        <p className="text-muted-foreground">{t("This project has no public systems yet.")}</p>
       ) : (
         <div className="flex flex-col gap-8 rounded-xl border bg-card p-5 shadow-xs sm:p-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <Select value={key} onValueChange={pick}>
-              <SelectTrigger aria-label="System" className="w-full sm:w-80">
+              <SelectTrigger aria-label={t("System")} className="w-full sm:w-80">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

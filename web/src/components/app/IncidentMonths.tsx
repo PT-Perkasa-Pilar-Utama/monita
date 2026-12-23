@@ -4,6 +4,7 @@ import { Link } from "react-router-dom";
 import { IncidentList } from "@/components/app/PublicStatus";
 import { ArrowRight } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { t } from "@/lib/i18n";
 import { monthName, resolvedOnly } from "@/lib/status";
 import type { IncidentMonth } from "@/lib/types";
 
@@ -20,11 +21,11 @@ export function IncidentMonthList({ month, slug }: { month: IncidentMonth; slug:
   const more =
     hidden > 0 ? (
       <Button variant="ghost" className="h-11 w-full rounded-none" onClick={() => setAll(true)}>
-        Show all {past.length} incidents
+        {t("Show all {n} incidents", { n: past.length })}
       </Button>
     ) : all && month.more ? (
       <Link to={`/status/${slug}/history?before=${encodeURIComponent(month.more)}`} className="flex h-11 items-center justify-center gap-1.5 text-sm text-link underline-offset-4 hover:underline">
-        Older incidents of {monthName(month.month)}
+        {t("Older incidents of {month}", { month: monthName(month.month) })}
         <ArrowRight className="size-3.5" />
       </Link>
     ) : undefined;
@@ -34,7 +35,7 @@ export function IncidentMonthList({ month, slug }: { month: IncidentMonth; slug:
         {monthName(month.month)}
       </h3>
       {past.length === 0 ? (
-        <p className="text-muted-foreground">{month.incidents.length === 0 ? "No incidents reported this month." : "No resolved incidents this month."}</p>
+        <p className="text-muted-foreground">{month.incidents.length === 0 ? t("No incidents reported this month.") : t("No resolved incidents this month.")}</p>
       ) : (
         <IncidentList incidents={shown} footer={more} />
       )}

@@ -1,4 +1,5 @@
 // Response shapes of /api/ui. Each mirrors a `Serialize` struct in src/<module>/api.rs.
+import type { Lang } from "@/lib/i18n";
 
 export type Project = {
   name: string;
@@ -12,6 +13,8 @@ export type Project = {
   ip_allowlist: string | null;
   created_at: number;
   pages: PublicPages;
+  /** The public pages offer Indonesian beside English. */
+  indonesian: boolean;
   /** Where people use the system; null for a project made before it was asked. */
   homepage_url: string | null;
 };
@@ -426,7 +429,7 @@ export type MyTicket = { number: number; title: string; stage: Stage; close_reas
 export type PublicProject = { name: string; slug: string };
 
 /** The public layout's project: its name and the tabs it shows. */
-export type PublicSite = PublicProject & { pages: PublicPages; utc_offset_min: number; homepage_url: string | null; icon_url: string | null };
+export type PublicSite = PublicProject & { pages: PublicPages; languages: Lang[]; utc_offset_min: number; homepage_url: string | null; icon_url: string | null };
 
 /** SEC-21: an update on a public page has no author. */
 export type PublicUpdate = { label: UpdateLabel; message: string; at: number };

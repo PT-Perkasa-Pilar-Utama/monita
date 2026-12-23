@@ -5,6 +5,7 @@ import { IncidentList } from "@/components/app/PublicStatus";
 import { WindowNav } from "@/components/app/WindowNav";
 import { PageHeader } from "@/components/layout/Page";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/lib/i18n";
 import type { PublicMonths, PublicSite, PublicStatus } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -20,11 +21,11 @@ export function Incidents(): ReactElement {
   const d = res.data;
   return (
     <div className="flex flex-col">
-      <PageHeader title={`${project.name} incidents`} />
+      <PageHeader title={t("{project} incidents", { project: project.name })} />
       {open.length > 0 && (
         <section aria-labelledby="active" className="mb-10 flex flex-col gap-3">
           <h2 id="active" className="text-lg font-semibold">
-            Happening now
+            {t("Happening now")}
           </h2>
           <IncidentList incidents={open} />
         </section>
@@ -32,7 +33,7 @@ export function Incidents(): ReactElement {
       <section aria-labelledby="past" className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="past" className="text-lg font-semibold">
-            Past incidents
+            {t("Past incidents")}
           </h2>
           {d && <WindowNav months={d.months.map((m) => m.month)} prev={d.prev_to} next={d.next_to} onMove={(t) => setParams({ to: String(t) })} />}
         </div>

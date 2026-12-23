@@ -13,8 +13,9 @@ async fn public_project(state: &AppState, slug: &str) -> Result<projects::Projec
 pub(super) async fn project(State(state): State<AppState>, Path(slug): Path<String>) -> UiResult {
     let p = public_project(&state, &slug).await?;
     let off = crate::platform::settings::utc_offset(&state.db.read().await?).await?;
+    let languages: &[&str] = if p.indonesian { &["en", "id"] } else { &["en"] };
     Ok(data(
-        serde_json::json!({ "name": p.name, "slug": p.slug, "pages": p.pages, "utc_offset_min": off, "homepage_url": p.homepage_url, "icon_url": projects::public_icon_url(&p) }),
+        serde_json::json!({ "name": p.name, "slug": p.slug, "pages": p.pages, "languages": languages, "utc_offset_min": off, "homepage_url": p.homepage_url, "icon_url": projects::public_icon_url(&p) }),
     ))
 }
 

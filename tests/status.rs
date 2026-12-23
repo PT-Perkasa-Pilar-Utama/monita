@@ -377,6 +377,28 @@ async fn incidents_turned_off_leave_uptime_and_hide_every_incident() {
     assert_eq!(app.get(BY_MONTH, None).await.status(), 404);
 }
 
+#[tokio::test]
+async fn the_public_pages_offer_indonesian_once_the_owner_turns_it_on() {
+    let app = TestApp::spawn("test").await;
+    let tl = setup(&app).await;
+    let route = "/api/ui/projects/payments/public-languages";
+    let put = async |who: &str| {
+        let on = serde_json::json!({ "indonesian": true });
+        app.api_send(reqwest::Method::PUT, route, on, Some(who))
+            .await
+            .status()
+    };
+    let offered = async || json(&app, "/api/ui/public/payments").await["data"]["languages"].clone();
+    assert_eq!(offered().await, serde_json::json!(["en"]));
+
+    let other = app.tl("other@monita.test").await;
+    assert_eq!(put(&other).await, 404);
+    assert_eq!(offered().await, serde_json::json!(["en"]));
+
+    assert_eq!(put(&tl).await, 204);
+    assert_eq!(offered().await, serde_json::json!(["en", "id"]));
+}
+
 async fn json(app: &TestApp, path: &str) -> Value {
     serde_json::from_str(&text(app, path).await).unwrap()
 }

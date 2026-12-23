@@ -285,3 +285,53 @@ async fn bytes(part: &mut Field<'_>, max: usize) -> Result<Option<Vec<u8>>, Form
     }
     Ok(Some(all))
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::platform::lossless::{MAX_MEGAPIXELS, MAX_MEGAPIXELS_SPLIT, MAX_MEGAPIXELS_WHOLE};
+
+    /// The Ticket page finds a refusal's Indonesian by its English, so a new or reworded sentence
+    /// would show in English there.
+    #[test]
+    fn every_refusal_of_the_public_form_has_an_indonesian_text() {
+        const SOURCES: [&str; 4] = [
+            include_str!("form.rs"),
+            include_str!("../filing.rs"),
+            include_str!("../mod.rs"),
+            include_str!("../../platform/lossless/mod.rs"),
+        ];
+        // What only the team's forms or another program's request can be told.
+        const NOT_THERE: [&str; 6] = [
+            "Fix the fields marked below.",
+            "Pick a close reason.",
+            "Pick a column.",
+            "Pick Triage, Backlog or In progress.",
+            "Send the images after every other field.",
+            "The public title needs at most 120 characters.",
+        ];
+        const FAILED: &str =
+            "Try again in a moment, and if it keeps failing, the error is in the server log.";
+        assert!(include_str!("../../platform/ui.rs").contains(FAILED));
+        let mut sentences = vec![FAILED.to_string()];
+        for source in SOURCES {
+            let code = source.split("#[cfg(test)]").next().unwrap();
+            for line in code.lines().filter(|l| !l.trim().starts_with("//")) {
+                let quoted = line.split('"').skip(1).step_by(2);
+                sentences.extend(
+                    quoted
+                        .filter(|q| q.starts_with(char::is_uppercase) && q.ends_with('.'))
+                        .filter(|q| !NOT_THERE.contains(q))
+                        .map(str::to_string),
+                );
+            }
+        }
+        assert!(sentences.len() > 12, "the search found only {sentences:?}");
+        let texts = include_str!("../../../web/src/lib/i18n.id.ts");
+        for sentence in sentences {
+            for megapixels in [MAX_MEGAPIXELS, MAX_MEGAPIXELS_WHOLE, MAX_MEGAPIXELS_SPLIT] {
+                let said = sentence.replace("{0}", &megapixels.to_string());
+                assert!(texts.contains(&format!("\"{said}\": ")), "{said}");
+            }
+        }
+    }
+}

@@ -3,6 +3,7 @@ import type { DragEvent, ReactElement, ReactNode } from "react";
 import { ImageMark } from "@/components/app/ImageMark";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { t as text } from "@/lib/i18n";
 import { stageLabel } from "@/lib/tickets";
 import type { Stage, StageCounts } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -137,11 +138,11 @@ export function TicketBoard<T extends { number: number; stage: Stage }>({
                   {card(t)}
                 </div>
               ))}
-              {cards.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">No tickets.</p>}
+              {cards.length === 0 && <p className="px-2 py-3 text-[13px] text-muted-foreground">{text("No tickets.")}</p>}
               {total > cards.length &&
                 (footer?.(s, cards.length, total) ?? (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
-                    Newest {cards.length} of {total.toLocaleString()}
+                    {text("Newest {n} of {total}", { n: cards.length, total: total.toLocaleString() })}
                   </p>
                 ))}
             </div>
@@ -173,7 +174,7 @@ export function ShowMore({ busy, onClick }: { busy: boolean; onClick: () => void
   return (
     <Button type="button" variant="ghost" size="sm" className="w-full text-muted-foreground" disabled={busy} onClick={onClick}>
       {busy && <Spinner data-icon="inline-start" />}
-      Show more
+      {text("Show more")}
     </Button>
   );
 }

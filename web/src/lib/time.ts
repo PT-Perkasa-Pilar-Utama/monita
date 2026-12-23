@@ -3,6 +3,7 @@
 // public pages show them in the fixed UTC offset a super admin sets (`setOffset`), named.
 
 import { matches } from "@/lib/filter";
+import { t } from "@/lib/i18n";
 
 const pad = (n: number, w = 2): string => String(n).padStart(w, "0");
 
@@ -74,19 +75,19 @@ export function hhmm(ts: number, off?: number): string {
 /** `45s`, `6m 18s`, `2h 4m`, `3d 2h`. */
 export function duration(secs: number): string {
   const s = Math.max(0, Math.floor(secs));
-  if (s < 60) return `${s}s`;
-  if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
-  if (s < 86_400) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
-  return `${Math.floor(s / 86_400)}d ${Math.floor((s % 86_400) / 3600)}h`;
+  if (s < 60) return t("{s}s", { s });
+  if (s < 3600) return t("{m}m {s}s", { m: Math.floor(s / 60), s: s % 60 });
+  if (s < 86_400) return t("{h}h {m}m", { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60) });
+  return t("{d}d {h}h", { d: Math.floor(s / 86_400), h: Math.floor((s % 86_400) / 3600) });
 }
 
 /** `just now`, `6m ago`, `2h ago`, `3d ago`. */
 export function ago(ts: number, now: number = nowSecs()): string {
   const s = Math.max(0, now - ts);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86_400)}d ago`;
+  if (s < 60) return t("just now");
+  if (s < 3600) return t("{n}m ago", { n: Math.floor(s / 60) });
+  if (s < 86_400) return t("{n}h ago", { n: Math.floor(s / 3600) });
+  return t("{n}d ago", { n: Math.floor(s / 86_400) });
 }
 
 export function nowSecs(): number {

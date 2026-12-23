@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, ApiError } from "@/lib/api";
+import { api, asApiError } from "@/lib/api";
+import type { ApiError } from "@/lib/api";
 
 /** How often a live page reads again: the shortest check interval. */
 export const LIVE_MS = 30_000;
@@ -32,7 +33,7 @@ export function useApi<T>(path: string | null, pollMs?: number): Loaded<T> {
         setData(d);
         setError(undefined);
       })
-      .catch((e: unknown) => setError(e instanceof ApiError ? e : new ApiError(0, "network", "Monita did not answer, so check the connection.")))
+      .catch((e: unknown) => setError(asApiError(e)))
       .finally(() => setRefreshing(false));
   }, [path]);
 
@@ -49,7 +50,7 @@ export function useApi<T>(path: string | null, pollMs?: number): Loaded<T> {
       })
       .catch((e: unknown) => {
         if (!live) return;
-        setError(e instanceof ApiError ? e : new ApiError(0, "network", "Monita did not answer, so check the connection."));
+        setError(asApiError(e));
       })
       .finally(() => {
         if (live) setLoading(false);

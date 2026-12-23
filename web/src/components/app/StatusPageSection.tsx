@@ -24,6 +24,47 @@ const TABS: CheckCard<TabKey>[] = [
 ];
 const KEYS: (keyof PublicPages)[] = ["incidents", "known_issues", "report", "changelog"];
 
+type LangKey = "english" | "indonesian";
+
+const LANGUAGES: CheckCard<LangKey>[] = [
+  { key: "english", title: "English", description: "Every status page is in English unless the visitor picks another language.", locked: true },
+  { key: "indonesian", title: "Indonesian", description: "Adds an EN and ID switch to the page, and a link with lang=id opens it in Indonesian." },
+];
+
+/** The languages a visitor can pick. What the team writes is shown as it is written. */
+export function StatusLanguageSection(): ReactElement {
+  const { project: p, reload } = useProject();
+  const [indonesian, setIndonesian] = useState(p.indonesian);
+  const [busy, setBusy] = useState(false);
+  const save = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      await api(`/projects/${p.slug}/public-languages`, "PUT", { indonesian });
+      reload();
+      toast.success("Languages saved.");
+    } catch (err) {
+      toast.error(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingsSection
+      id="languages"
+      title="Languages"
+      description="Monita translates its own text, and what your team writes, such as incident updates, stays as it is."
+      footer={
+        <Button onClick={() => void save()} disabled={busy || indonesian === p.indonesian}>
+          {busy && <Spinner data-icon="inline-start" />}
+          Save changes
+        </Button>
+      }
+    >
+      <CheckCards id="lang" legend="Languages" cards={LANGUAGES} value={{ english: true, indonesian }} onChange={(k, on) => k === "indonesian" && setIndonesian(on)} />
+    </SettingsSection>
+  );
+}
+
 /** The status page's address and which tabs visitors see. Uptime always shows. */
 export function StatusPageSection(): ReactElement {
   const { project: p, reload } = useProject();

@@ -4,6 +4,7 @@ import { HistoryPager } from "@/components/app/History";
 import { IncidentList } from "@/components/app/PublicStatus";
 import { PageHeader } from "@/components/layout/Page";
 import { Skeleton } from "@/components/ui/skeleton";
+import { t } from "@/lib/i18n";
 import { byMonth } from "@/lib/status";
 import type { PublicHistory, PublicProject } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -18,10 +19,10 @@ export function History(): ReactElement {
   return (
     <div className="flex flex-col">
       <PageHeader
-        title={`${project.name} incident history`}
+        title={t("{project} incident history", { project: project.name })}
         meta={
           <Link to={`/status/${project.slug}/incidents`} className="text-sm text-link underline-offset-4 hover:underline">
-            All incidents
+            {t("All incidents")}
           </Link>
         }
       />
@@ -29,7 +30,7 @@ export function History(): ReactElement {
         <Skeleton className="h-64 rounded-xl" />
       ) : (
         <div className="flex flex-col gap-6">
-          {d.incidents.length === 0 && <p className="text-muted-foreground">This project has had no incidents.</p>}
+          {d.incidents.length === 0 && <p className="text-muted-foreground">{t("This project has had no incidents.")}</p>}
           {byMonth(d.incidents).map((g) => (
             <section key={g.month} aria-label={g.month} className="flex flex-col gap-3">
               <h2 className="text-[15px] font-semibold">{g.month}</h2>
@@ -37,7 +38,7 @@ export function History(): ReactElement {
             </section>
           ))}
           <div className="rounded-xl border bg-card empty:hidden">
-            <HistoryPager noun="incidents" older={d.older ? `?before=${encodeURIComponent(d.older)}` : null} newest={before ? "?" : null} />
+            <HistoryPager noun="incidents" labels={{ newest: t("Newest incidents"), older: t("Older incidents") }} older={d.older ? `?before=${encodeURIComponent(d.older)}` : null} newest={before ? "?" : null} />
           </div>
         </div>
       )}

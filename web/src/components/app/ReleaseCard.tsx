@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { said, t } from "@/lib/i18n";
 import type { PublicRelease, ReleaseHead } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +26,7 @@ export function ReleaseCard({ release }: { release: PublicRelease["release"] }):
         {release.sections.map((s) => (
           <section key={s.tag} className="flex flex-col gap-3">
             <Badge variant="neutral" className="self-start">
-              {s.tag}
+              {said(s.tag)}
             </Badge>
             <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm leading-relaxed marker:text-muted-foreground">
               {s.items.map((item, n) => (
@@ -48,7 +49,7 @@ export function Neighbour({ slug, release, side }: { slug: string; release: Rele
     <Link to={releasePath(slug, release.version)} className={cn("flex flex-col gap-0.5 rounded-xl border bg-card p-4 hover:border-input", side === "older" && "items-end text-right")}>
       <span className="flex items-center gap-1 text-xs text-muted-foreground">
         {side === "newer" && <ArrowLeft className="size-3" />}
-        {side === "newer" ? "Newer" : "Older"}
+        {side === "newer" ? t("Newer") : t("Older")}
         {side === "older" && <ArrowRight className="size-3" />}
       </span>
       <span className="font-mono font-semibold">{release.version}</span>
@@ -64,8 +65,8 @@ export function VersionIndex({ slug, releases, open, older, onOlder, query, onQu
   const shown = releases;
   return (
     <>
-      <nav aria-label="Releases" className="sticky top-[calc(var(--bar-h)+24px)] hidden flex-col gap-3 lg:flex">
-        <Input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder="Find a version or title" aria-label="Find a release" />
+      <nav aria-label={t("Releases")} className="sticky top-[calc(var(--bar-h)+24px)] hidden flex-col gap-3 lg:flex">
+        <Input type="search" value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t("Find a version or title")} aria-label={t("Find a release")} />
         <ol className="flex max-h-[60vh] flex-col gap-0.5 overflow-y-auto border-l pl-3 text-sm">
           {shown.map((r) => (
             <li key={r.version}>
@@ -79,18 +80,18 @@ export function VersionIndex({ slug, releases, open, older, onOlder, query, onQu
               </Link>
             </li>
           ))}
-          {shown.length === 0 && <li className="px-2 py-1 text-muted-foreground">No version matches.</li>}
+          {shown.length === 0 && <li className="px-2 py-1 text-muted-foreground">{t("No version matches.")}</li>}
           {older && (
             <li>
               <button type="button" onClick={onOlder} className="px-2 py-1 text-link underline-offset-4 hover:underline">
-                Older releases
+                {t("Older releases")}
               </button>
             </li>
           )}
         </ol>
       </nav>
       <select
-        aria-label="Release"
+        aria-label={t("Release")}
         value={open}
         onChange={(e) => navigate(releasePath(slug, e.target.value))}
         className="h-10 rounded-md border bg-card px-3 font-mono text-sm lg:hidden"

@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { percent, t } from "@/lib/i18n";
 import { barTitle, barTone, blanksBefore, monthName } from "@/lib/status";
 import type { UptimeMonth } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ export function MonthGrid({ month }: { month: UptimeMonth }): ReactElement {
     <section aria-label={monthName(month.month)} className="flex min-w-0 flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold">{monthName(month.month)}</h2>
-        <span className="text-sm text-muted-foreground tabular-nums">{month.uptime === null ? "No data" : `${month.uptime.toFixed(2)}%`}</span>
+        <span className="text-sm text-muted-foreground tabular-nums">{month.uptime === null ? t("No data") : percent(month.uptime)}</span>
       </div>
       <div className="grid grid-cols-7 gap-1.5">
         {Array.from({ length: blanksBefore(first) }, (_, n) => (

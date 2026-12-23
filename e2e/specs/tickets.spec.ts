@@ -66,10 +66,13 @@ test("@US-23 @US-24 @US-25 @US-26 @US-28 @US-29 a reported bug goes public only 
   await expect(v2.getByText("4111")).toHaveCount(0);
 
   await v2.goto(`/status/${slug}/ticket`);
+  await v2.getByRole("radio", { name: "Your tickets" }).click();
   await v2.locator("#m-ref").fill(refId);
   await v2.getByRole("button", { name: "Show my tickets" }).click();
   await expect(v2.getByText("Card of Budi declined")).toBeVisible();
-  await v2.locator("#r-ref").fill(refId);
+  // The ref ID typed on one side is there on the other.
+  await v2.getByRole("radio", { name: "Report a bug" }).click();
+  await expect(v2.locator("#r-ref")).toHaveValue(refId);
   await v2.getByLabel("What went wrong").fill("Receipt shows the wrong currency");
   await v2.getByRole("button", { name: "Send report" }).click();
   await expect(v2.getByRole("alert")).toHaveText("The description needs 1 to 10 000 characters.");
@@ -117,10 +120,20 @@ test("the team files a ticket, issues a ref ID, drags it across to Done, and Don
   await expect(page.getByText("Export button stays grey")).toBeVisible();
 });
 
-test("a board column shows 25 tickets and loads the rest with Show more", async ({ page }) => {
+test("a board column shows 25 tickets, scrolls, and loads the rest with Show more", async ({ page }) => {
   const slug = await apiProject(page, "Backlog heavy");
   for (let n = 1; n <= 26; n++) {
     await apiSend(page, "POST", `/api/ui/projects/${slug}/tickets`, { title: `Bulk ${String(n).padStart(2, "0")}`, description: "Filed by the team.", stage: "backlog" }, 201);
+  }
+  // A long column scrolls inside itself, down to its last card, for the team and for a visitor.
+  for (const path of [`/projects/${slug}/tickets`, `/status/${slug}/issues`]) {
+    await page.goto(path);
+    await expect(page.getByText("Bulk 26")).toBeInViewport();
+    await expect(page.getByText("Bulk 02")).not.toBeInViewport();
+    await page.locator("section[aria-labelledby='col-backlog']").hover();
+    await page.mouse.wheel(0, 5000);
+    await expect(page.getByText("Bulk 02")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Show more" })).toBeInViewport();
   }
   await page.goto(`/projects/${slug}/tickets`);
   await expect(page.getByRole("link", { name: /Bulk 26/ })).toBeVisible();
@@ -183,6 +196,13 @@ test("a reporter and the team attach images, and only the team sees them", async
   await page.getByLabel("Images").setInputFiles([shot, photo]);
   await page.getByRole("button", { name: "File ticket" }).click();
   await expect(page.getByText("Ticket #2 filed.")).toBeVisible();
+  // A card says how many images its ticket has. The public board says nothing of them.
+  await expect(page.getByRole("link", { name: /Totals are off by one/ }).getByRole("img", { name: "2 images" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Export button stays grey/ }).getByRole("img", { name: "1 image" })).toBeVisible();
+  await page.goto(`/status/${slug}/issues`);
+  await expect(page.getByText("Totals are off by one")).toBeVisible();
+  await expect(page.getByRole("img", { name: /image/ })).toHaveCount(0);
+  await page.goto(`/projects/${slug}/tickets`);
   await page.getByRole("link", { name: /Totals are off by one/ }).click();
   await expect(page.getByRole("list", { name: "Images" }).getByRole("listitem")).toHaveCount(2);
 });

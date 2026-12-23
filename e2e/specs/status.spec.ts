@@ -6,6 +6,49 @@ import { authFile } from "../lib/roles";
 test.describe("as the TL", () => {
   test.use({ storageState: authFile("tl") });
 
+  test("a status page that offers Indonesian opens in it from a link and stays in it from tab to tab", async ({ page, browser }) => {
+    const slug = await apiProject(page, "Bahasa");
+    const visit = async () => (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+
+    // Off until the project turns it on, whatever the link asks for.
+    const early = await visit();
+    await early.goto(`/status/${slug}?lang=id`);
+    await expect(early.getByRole("heading", { name: "Bahasa status" })).toBeVisible();
+    await expect(early.getByRole("radio", { name: "Bahasa Indonesia" })).toHaveCount(0);
+    await early.context().close();
+
+    await page.goto(`/projects/${slug}/settings/status-page`);
+    await page.getByRole("checkbox", { name: /^Indonesian/ }).check();
+    await page.locator("#languages").getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText("Languages saved.")).toBeVisible();
+
+    const v = await visit();
+    await v.goto(`/status/${slug}?lang=id`);
+    await expect(v.getByRole("heading", { name: "Status Bahasa" })).toBeVisible();
+    await expect(v.locator("html")).toHaveAttribute("lang", "id");
+    await v.getByRole("link", { name: "Insiden" }).click();
+    await expect(v.getByRole("heading", { name: "Insiden Bahasa" })).toBeVisible();
+    await expect(v).toHaveURL(/\/incidents\?lang=id$/);
+
+    // The server's own sentences read in Indonesian too, and a switch keeps what was typed.
+    await v.getByRole("link", { name: "Tiket" }).click();
+    await v.getByLabel("Apa yang bermasalah").fill("Tombol Ekspor mati");
+    await v.getByRole("button", { name: "Kirim laporan" }).click();
+    await expect(v.getByText("Isi ref ID Anda.")).toBeVisible();
+    await v.getByRole("radio", { name: "English" }).click();
+    await expect(v.getByText("Enter your ref ID.")).toBeVisible();
+    await expect(v.getByLabel("What went wrong")).toHaveValue("Tombol Ekspor mati");
+
+    // The visitor's own choice is kept for the next visit, and a link still wins over it.
+    await v.getByRole("radio", { name: "Bahasa Indonesia" }).click();
+    await v.goto(`/status/${slug}`);
+    await expect(v.getByRole("heading", { name: "Status Bahasa" })).toBeVisible();
+    await expect(v).toHaveURL(/\?lang=id$/);
+    await v.goto(`/status/${slug}?lang=en`);
+    await expect(v.getByRole("heading", { name: "Bahasa status" })).toBeVisible();
+    await v.context().close();
+  });
+
   test("@US-21 @US-22 a visitor sees public items only, with 90 day bars, and the same data as JSON", async ({ page, browser }) => {
     const slug = await createProject(page, "Storefront");
 

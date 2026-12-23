@@ -26,6 +26,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/ui/projects/{slug}/keys/{id}/revoke", post(revoke_key))
         .route("/api/ui/projects/{slug}/allowlist", put(allowlist))
         .route("/api/ui/projects/{slug}/public-pages", put(public_pages))
+        .route(
+            "/api/ui/projects/{slug}/public-languages",
+            put(public_languages),
+        )
 }
 
 fn no_content() -> UiResult {
@@ -159,5 +163,22 @@ async fn public_pages(
 ) -> UiResult {
     let p = super::find_for(&state.db, &user, &slug).await?;
     super::set_pages(&state.db, p.id, pages).await?;
+    no_content()
+}
+
+/// English always shows, so it is not in the form.
+#[derive(Deserialize)]
+struct LanguagesForm {
+    indonesian: bool,
+}
+
+async fn public_languages(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path(slug): Path<String>,
+    Body(f): Body<LanguagesForm>,
+) -> UiResult {
+    let p = super::find_for(&state.db, &user, &slug).await?;
+    super::set_indonesian(&state.db, p.id, f.indonesian).await?;
     no_content()
 }

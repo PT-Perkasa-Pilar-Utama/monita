@@ -1,6 +1,7 @@
 // The frontend's one door to the server: JSON under /api/ui, in the api-specs 01 envelope.
 
 import { BASE } from "@/lib/base";
+import { t } from "@/lib/i18n";
 
 export type FieldErrors = Record<string, string>;
 
@@ -60,7 +61,7 @@ function failure(res: Response, json: unknown, path: string): ApiError {
     window.location.assign(`${BASE}/login?next=${encodeURIComponent(next)}`);
   }
   // A proxy in front of Monita refuses a large form with a page of its own, not the envelope.
-  const fallback = res.status === 413 ? "This is too large for the server, so attach fewer or smaller images." : `The server answered ${res.status}.`;
+  const fallback = res.status === 413 ? t("This is too large for the server, so attach fewer or smaller images.") : t("The server answered {status}.", { status: res.status });
   return new ApiError(res.status, e?.code ?? "error", e?.message ?? fallback, e?.fields ?? {});
 }
 
@@ -77,6 +78,12 @@ export async function apiFile(path: string): Promise<void> {
   a.click();
   // Some browsers read the URL after click() returns, so it is freed a moment later.
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+/** Any failure as an `ApiError`. What is not one is a request that got no answer, and each browser
+ * words that in its own way. */
+export function asApiError(e: unknown): ApiError {
+  return e instanceof ApiError ? e : new ApiError(0, "network", t("Monita did not answer, so check the connection."));
 }
 
 /** The message to show for a failed call. */

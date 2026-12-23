@@ -1,21 +1,30 @@
+import { t } from "@/lib/i18n";
+import type { Text } from "@/lib/i18n";
 import type { CloseReason, Stage, TicketBoard } from "@/lib/types";
 
-export const STAGES: [Stage, string][] = [
+export const STAGES: [Stage, Text][] = [
   ["triage", "Triage"],
   ["backlog", "Backlog"],
   ["in_progress", "In progress"],
   ["done", "Done"],
 ];
 
-export const REASONS: [CloseReason, string][] = [
+export const REASONS: [CloseReason, Text][] = [
   ["fixed", "Fixed"],
   ["wont_fix", "Won't fix"],
   ["duplicate", "Duplicate"],
 ];
 
-export const stageLabel = (s: Stage): string => STAGES.find(([k]) => k === s)?.[1] ?? s;
+/** A column's name, in the page's language. */
+export const stageLabel = (s: Stage): string => {
+  const label = STAGES.find(([k]) => k === s)?.[1];
+  return label ? t(label) : s;
+};
 
-export const reasonLabel = (r: CloseReason): string => REASONS.find(([k]) => k === r)?.[1] ?? r;
+export const reasonLabel = (r: CloseReason): string => {
+  const label = REASONS.find(([k]) => k === r)?.[1];
+  return label ? t(label) : r;
+};
 
 /** What a column says under its name on the team's board. */
 export const STAGE_NOTES: Record<Stage, string> = {
@@ -26,11 +35,11 @@ export const STAGE_NOTES: Record<Stage, string> = {
 };
 
 /** What a column says under its name on the public board. */
-export const PUBLIC_NOTES: Partial<Record<Stage, string>> = {
-  backlog: "Known, and waiting for a fix.",
-  in_progress: "The team is working on it.",
-  done: "Closed recently.",
-};
+export const publicNotes = (): Partial<Record<Stage, string>> => ({
+  backlog: t("Known, and waiting for a fix."),
+  in_progress: t("The team is working on it."),
+  done: t("Closed recently."),
+});
 
 /** The board's first page with later pages of some columns after it, each ticket once. */
 export function withMore<T extends { number: number }>(first: T[], more: T[]): T[] {

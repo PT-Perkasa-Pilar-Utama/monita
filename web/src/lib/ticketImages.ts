@@ -1,8 +1,11 @@
 // Images picked for a ticket. The server compresses them without loss and checks them again
 // (src/platform/lossless), so the page sends each file as it is.
+import { t } from "@/lib/i18n";
 
 export const MAX_IMAGES = 4;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/** All the images of one ticket together. */
+export const MAX_TOTAL_BYTES = 15 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 const PREVIEW_PX = 160;
 
@@ -11,16 +14,23 @@ export type PickedImage = { id: number; file: File };
 
 type FileFacts = Pick<File, "name" | "type" | "size">;
 
-/** The files that a ticket with `have` images still takes, and why the others stay out. */
-export function takeImages<T extends FileFacts>(have: number, files: T[]): { taken: T[]; error: string } {
-  const wrongType = files.find((f) => !IMAGE_TYPES.includes(f.type));
-  const tooLarge = files.find((f) => IMAGE_TYPES.includes(f.type) && f.size > MAX_IMAGE_BYTES);
-  const fit = files.filter((f) => IMAGE_TYPES.includes(f.type) && f.size <= MAX_IMAGE_BYTES);
-  const taken = fit.slice(0, Math.max(0, MAX_IMAGES - have));
+/** The files that a ticket with the images `have` still takes, and why the first other stays out. */
+export function takeImages<T extends FileFacts>(have: FileFacts[], files: T[]): { taken: T[]; error: string } {
+  const taken: T[] = [];
   let error = "";
-  if (wrongType) error = `${wrongType.name} is not a PNG, JPEG or WebP image.`;
-  else if (tooLarge) error = `${tooLarge.name} is over 10 MB.`;
-  else if (fit.length > taken.length) error = `A ticket takes up to ${MAX_IMAGES} images.`;
+  let total = have.reduce((sum, f) => sum + f.size, 0);
+  for (const f of files) {
+    let why = "";
+    if (!IMAGE_TYPES.includes(f.type)) why = t("{name} is not a PNG, JPEG or WebP image.", { name: f.name });
+    else if (f.size > MAX_IMAGE_BYTES) why = t("{name} is over 10 MB.", { name: f.name });
+    else if (have.length + taken.length >= MAX_IMAGES) why = t("A ticket takes up to 4 images.");
+    else if (total + f.size > MAX_TOTAL_BYTES) why = t("The images of a ticket must be 15 MB or less together.");
+    if (why === "") {
+      taken.push(f);
+      total += f.size;
+    }
+    error ||= why;
+  }
   return { taken, error };
 }
 

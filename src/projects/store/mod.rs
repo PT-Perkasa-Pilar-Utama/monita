@@ -25,6 +25,8 @@ pub struct Project {
     /// When the icon was last set; `None` when the project has none.
     pub icon_at: Option<i64>,
     pub pages: PublicPages,
+    /// The public pages offer Indonesian beside English (Q71).
+    pub indonesian: bool,
     /// Where people use the system; `None` for a project made before it was asked.
     pub homepage_url: Option<String>,
 }
@@ -41,7 +43,7 @@ pub struct ApiKeyRow {
     pub created_at: i64,
 }
 
-const COLS: &str = "p.id, p.owner_id, u.email, p.name, p.slug, p.ip_allowlist, p.created_at, u.disabled_at IS NULL, p.description, p.icon_at, p.show_known_issues, p.show_report, p.show_incidents, p.homepage_url, p.show_changelog, u.avatar_at";
+const COLS: &str = "p.id, p.owner_id, u.email, p.name, p.slug, p.ip_allowlist, p.created_at, u.disabled_at IS NULL, p.description, p.icon_at, p.show_known_issues, p.show_report, p.show_incidents, p.homepage_url, p.show_changelog, u.avatar_at, p.offer_indonesian";
 
 fn row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Project> {
     Ok(Project {
@@ -63,6 +65,7 @@ fn row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Project> {
         },
         homepage_url: r.get(13)?,
         owner_avatar_at: r.get(15)?,
+        indonesian: r.get::<i64>(16)? == 1,
     })
 }
 
@@ -327,6 +330,20 @@ pub async fn set_pages(
     c.execute(
         "UPDATE projects SET show_known_issues = ?1, show_report = ?2, show_incidents = ?5, show_changelog = ?6, updated_at = ?3 WHERE id = ?4",
         (p.known_issues as i64, p.report as i64, at, project_id, p.incidents as i64, p.changelog as i64),
+    )
+    .await?;
+    Ok(())
+}
+
+pub async fn set_indonesian(
+    c: &Connection,
+    project_id: i64,
+    on: bool,
+    at: i64,
+) -> anyhow::Result<()> {
+    c.execute(
+        "UPDATE projects SET offer_indonesian = ?1, updated_at = ?2 WHERE id = ?3",
+        (i64::from(on), at, project_id),
     )
     .await?;
     Ok(())

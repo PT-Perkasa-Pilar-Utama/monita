@@ -50,6 +50,7 @@ pub struct ProjectView {
     pub ip_allowlist: Option<String>,
     pub created_at: i64,
     pub pages: super::PublicPages,
+    pub indonesian: bool,
     pub homepage_url: Option<String>,
 }
 
@@ -66,6 +67,7 @@ impl From<&Project> for ProjectView {
             ip_allowlist: p.ip_allowlist.clone(),
             created_at: p.created_at,
             pages: p.pages,
+            indonesian: p.indonesian,
             homepage_url: p.homepage_url.clone(),
         }
     }
@@ -173,7 +175,6 @@ async fn chart(
     Ok(data(serde_json::json!({ "chart": chart, "slugs": slugs })))
 }
 
-/// Versioned by `icon_at`, so a new icon is a new URL. `None` shows the first letter.
 fn icon_url(p: &Project) -> Option<String> {
     p.icon_at
         .map(|v| format!("/projects/{}/icon?v={v}", p.slug))

@@ -1,16 +1,18 @@
 import type { ReactElement } from "react";
 import { Bell, BellRinging } from "@/components/icons";
 import { Badge } from "@/components/ui/badge";
+import { t } from "@/lib/i18n";
+import type { Text } from "@/lib/i18n";
 import { reasonLabel, stageLabel } from "@/lib/tickets";
 import type { CloseReason, Severity, Stage, StateKind, UpdateLabel } from "@/lib/types";
 
-const STATE: Record<StateKind, string> = { up: "Up", down: "Down", issue: "Issue", maintenance: "Maintenance", paused: "Paused", unknown: "No data yet" };
+const STATE: Record<StateKind, Text> = { up: "Up", down: "Down", issue: "Issue", maintenance: "Maintenance", paused: "Paused", unknown: "No data yet" };
 
 /** A monitor's or heartbeat's state: Up, Down, Issue, Maintenance, or No data yet before its first check or ping. */
 export function StateBadge({ kind, label, id }: { kind: StateKind; label?: string; id?: string }): ReactElement {
   return (
     <Badge id={id} variant={kind === "paused" ? "unknown" : kind}>
-      {label ?? STATE[kind]}
+      {label ?? t(STATE[kind])}
     </Badge>
   );
 }
@@ -29,7 +31,7 @@ export function SeverityBadge({ severity }: { severity: Severity }): ReactElemen
   );
 }
 
-const LABEL: Record<UpdateLabel, [string, "down" | "issue" | "neutral" | "up"]> = {
+const LABEL: Record<UpdateLabel, [Text, "down" | "issue" | "neutral" | "up"]> = {
   investigating: ["Investigating", "down"],
   identified: ["Identified", "issue"],
   monitoring: ["Monitoring", "neutral"],
@@ -41,7 +43,7 @@ export const labelTitle = (l: UpdateLabel): string => LABEL[l][0];
 /** A status update's label, as the status page shows it. */
 export function LabelBadge({ label }: { label: UpdateLabel }): ReactElement {
   const [text, variant] = LABEL[label];
-  return <Badge variant={variant}>{text}</Badge>;
+  return <Badge variant={variant}>{t(text)}</Badge>;
 }
 
 type Tone = "up" | "issue" | "neutral" | "unknown";

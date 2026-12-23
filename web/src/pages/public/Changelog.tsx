@@ -5,6 +5,7 @@ import { Neighbour, ReleaseCard, VersionIndex } from "@/components/app/ReleaseCa
 import { PageHeader } from "@/components/layout/Page";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { t } from "@/lib/i18n";
 import type { PublicRelease, PublicReleaseIndex, PublicSite, ReleaseHead } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -40,15 +41,15 @@ export function PublicChangelog(): ReactElement {
   const r = one.data;
   return (
     <>
-      <PageHeader title={`${project.name} changelog`} />
+      <PageHeader title={t("{project} changelog", { project: project.name })} />
       {index.data && releases.length === 0 && q === "" ? (
-        <p className="text-muted-foreground">No release is published yet.</p>
+        <p className="text-muted-foreground">{t("No release is published yet.")}</p>
       ) : (
         <div className="grid gap-8 lg:grid-cols-[13rem_minmax(0,1fr)]">
           <VersionIndex slug={project.slug} releases={releases} open={r?.release.version ?? ""} older={older !== null} onOlder={() => void loadOlder()} query={query} onQuery={setQuery} />
           <div className="flex min-w-0 flex-col gap-6">
             {one.error?.status === 404 ? (
-              <p className="text-muted-foreground">This release does not exist.</p>
+              <p className="text-muted-foreground">{t("This release does not exist.")}</p>
             ) : !r ? (
               <Skeleton className="h-72 rounded-xl" />
             ) : (
