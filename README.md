@@ -5,11 +5,12 @@
   <img src="docs/assets/brand/logo.svg" alt="Monita" width="228">
 </picture>
 
-### Site reliability for every project your team ships.
+### Know it's down before your users do.
 
-Monita checks your team's websites and scheduled jobs, alerts the people you choose when one fails, and shows the outage on a public status page. It runs on your own server as one program with one SQLite file.
+Monita checks the websites and scheduled jobs of every project your team ships, alerts the people you choose when one fails, and shows the outage on a public status page. It runs on your own server as one program with one SQLite file.
 
 [![CI](https://github.com/PT-Perkasa-Pilar-Utama/monita/actions/workflows/ci.yml/badge.svg)](https://github.com/PT-Perkasa-Pilar-Utama/monita/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/PT-Perkasa-Pilar-Utama/monita?color=c4258f)](https://github.com/PT-Perkasa-Pilar-Utama/monita/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-c4258f)](LICENSE)
 
 **[Website](https://pt-perkasa-pilar-utama.github.io/monita/)** &nbsp;&nbsp;
@@ -17,25 +18,30 @@ Monita checks your team's websites and scheduled jobs, alerts the people you cho
 **[Docs](https://pt-perkasa-pilar-utama.github.io/monita/docs/)** &nbsp;&nbsp;
 **[Install](#install)**
 
-<img src="docs/assets/brand/moni-friends.svg" alt="Moni, the Monita mascot, and friends at play: flying a kite, playing catch, stacking uptime blocks and blowing bubbles" width="100%">
+<a href="https://pt-perkasa-pilar-utama.github.io/monita/"><img src="docs/assets/hero.png" alt="A phone at 02:15 shows an alert from Monita: Checkout API is down, HTTP 503, expected 2xx after 2 checks" width="100%"></a>
 
 </div>
 
-- **Monitors** check a URL, a TCP port, a DNS name or a host by ping every 30 s to 5 min, and warn before an HTTPS certificate expires.
-- **Heartbeats** wait for your cron jobs to call in.
-- **Incidents** open after two failed checks or a missed heartbeat, and alert by email, Slack, Google Chat, Discord, Telegram, ntfy or PagerDuty.
+## What it does
+
+- **Monitors** check a website, a TCP port, a DNS name or a host by ping every 30 seconds to 5 minutes, and warn before an HTTPS certificate expires.
+- **Heartbeats** wait for your cron jobs to call in, and open an incident when one does not.
+- **Incidents** open after two failed checks in a row and alert by email, Slack, Google Chat, Discord, Telegram, ntfy or PagerDuty.
 - **Status pages** show 90 days of uptime and the updates your team posts, in English or Indonesian.
-- **Tickets** collect bug reports from the status page or from your app.
+- **Tickets** collect bug reports, with images, from the status page or from your own app.
+- **Reports and post-mortems** turn a week, a month or one incident into a PDF.
 - **Maintenance windows, pause and locations** keep planned work quiet and check from more than one place.
-- **Roles, two-factor sign-in and scoped API keys** let one Monita serve the whole IT department.
+- **Roles, two-factor sign-in and scoped API keys** let one Monita serve a whole IT department.
 
-Click through the [demo](https://pt-perkasa-pilar-utama.github.io/monita/demo/) first. It runs on sample data and saves nothing.
-
-![A monitor page: uptime streak, last check, mean response time, a response-time chart and availability](docs/assets/screens/monitor.png)
-
-| Status page | Tickets |
+| Projects | Status page |
 | --- | --- |
-| ![A project's public status page: 90 days of uptime per service and the incident timeline](docs/assets/screens/status.png) | ![The ticket board: triage, backlog, in progress, done](docs/assets/screens/tickets.png) |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/projects-dark.png"><img src="docs/assets/screens/projects.png" alt="The Projects page: a chart of the last 24 hours with a line for each project"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/screens/status-dark.png"><img src="docs/assets/screens/status.png" alt="A public status page: 90 days of uptime for each system"></picture> |
+
+## Benchmark
+
+<a href="docs/guide/benchmark.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.png"><img src="docs/assets/benchmark.png" alt="Benchmark. memory: Monita 3.8 MiB, Uptime Kuma 159 MiB, Gatus 45.9 MiB; processor: Monita 0.7%, Uptime Kuma 9.0%, Gatus 2.4%; size on disk: Monita 15.4 MB (7.3 MB), Uptime Kuma 1.8 GB (620 MB), Gatus 48.7 MB (24.6 MB); price a month: Monita $0, Uptime Kuma $0, Gatus $0, Better Stack $239" width="100%"></picture></a>
+
+Each self-hosted tool ran alone in Docker and checked 500 addresses every minute. Better Stack is hosted, so only its price and interval compare, and its price includes phone calls and text messages. [How we measured it](docs/guide/benchmark.md), with the script to repeat it.
 
 ## Install
 
@@ -79,17 +85,6 @@ curl -fsS -m 10 "$URL"
 
 A missed deadline opens an incident. A call to `/fail` opens one at once, with the first 1 KB of the body as its cause.
 
-## Benchmark
-
-Each tool checked 500 URLs every 60 s against one local nginx, alone in Docker on an Apple M1 (colima, 2 vCPU). Memory and CPU come from `docker stats` every 15 s for 5 minutes, after a 5-minute warm-up, on 2026-10-27.
-
-| 500 checks a minute | Monita 1.1.0 | Uptime Kuma 2.5.6 | Gatus (latest, built 2026-10-23) |
-| --- | --- | --- | --- |
-| Memory under load (median) | 3.6 MiB | 236 MiB | 45.5 MiB |
-| CPU, share of one core | 0.7% | 4.7% | 3.3% |
-| Checks done per minute, of 500 | 500 | 464 | 500 |
-| Image download (arm64) | 6.5 MB | 603 MB | 24.5 MB |
-
 ## Docs
 
 The [documentation](https://pt-perkasa-pilar-utama.github.io/monita/docs/) is built from [docs/guide/](docs/guide/).
@@ -100,7 +95,7 @@ The [documentation](https://pt-perkasa-pilar-utama.github.io/monita/docs/) is bu
 | [Install](docs/guide/install.md) | [Alerts and webhooks](docs/guide/alerts.md) | [API specs](docs/api-specs/_index.md) |
 | [Configuration](docs/guide/configuration.md) | [Status JSON](docs/guide/status-page.md) | [Limits](docs/guide/limits.md) |
 | [Operations](docs/guide/operations.md) | [Tickets API](docs/guide/tickets.md) | [Design system](docs/design-system/) |
-| [Locations](docs/guide/locations.md) | [Project API](docs/guide/api.md) | [Decisions](docs/decisions/) |
+| [Locations](docs/guide/locations.md) | [Project API](docs/guide/api.md) | [Benchmark](docs/guide/benchmark.md) |
 
 ## Contributing
 
