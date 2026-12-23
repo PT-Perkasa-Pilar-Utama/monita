@@ -17,6 +17,10 @@ The `monita` binary serves the app and manages a host.
 | `monita probe install --server <url>` | Linux, as root: installs the probe as the `monita-probe` systemd service, with the token from `MONITA_PROBE_TOKEN` in `/etc/monita/probe.env` (mode 0600). `monita probe uninstall` removes it. |
 | `monita --version` | Prints the version |
 
+## Upgrade
+
+Monita has no `upgrade` command. To upgrade, download the new release, check it, put it in place of the old binary and restart the service. [Operations](operations.md#upgrade) has the commands. With Docker, run `docker compose pull && docker compose up -d`.
+
 ## The env file
 
 Every command reads `/etc/monita/monita.env` when `MONITA_ENV` is not set, so root runs commands without loading the file by hand. `--env-file <path>` names another file. A variable already set in the environment wins over the file.

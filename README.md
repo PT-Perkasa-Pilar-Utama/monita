@@ -24,7 +24,7 @@ Monita checks your team's websites and scheduled jobs, alerts the people you cho
 - **Monitors** check a URL, a TCP port, a DNS name or a host by ping every 30 s to 5 min, and warn before an HTTPS certificate expires.
 - **Heartbeats** wait for your cron jobs to call in.
 - **Incidents** open after two failed checks or a missed heartbeat, and alert by email, Slack, Google Chat, Discord, Telegram, ntfy or PagerDuty.
-- **Status pages** show 90 days of uptime and the updates your team posts.
+- **Status pages** show 90 days of uptime and the updates your team posts, in English or Indonesian.
 - **Tickets** collect bug reports from the status page or from your app.
 - **Maintenance windows, pause and locations** keep planned work quiet and check from more than one place.
 - **Roles, two-factor sign-in and scoped API keys** let one Monita serve the whole IT department.

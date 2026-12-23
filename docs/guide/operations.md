@@ -76,13 +76,27 @@ The command turns two-factor off and stops the old password. It queues an email 
 
 Take a backup, install the new binary over the old one, and restart. Migrations run at start, before `/healthz` answers. A large database can take a few seconds: v1.1 took 11 s on 3 million checks. The first start of v1.1 also rewrites the database file once, so that it gives deleted space back to the disk. This takes about 4 s for 350 MB and needs that much free disk. Without that space, Monita starts, logs a warning, and the file keeps its largest size. To go back to an older version, restore the backup, because an older binary does not know the newer tables. On Docker Compose, back up the data volume, then run `docker compose pull && docker compose up -d` (see [Install](install.md#upgrade-from-v10)).
 
+Download the newest release and check it. On an Arm server, use `monita_linux_arm64.tar.gz`:
+
 ```sh
-systemctl stop monita && cp /var/lib/monita/monita.db /var/backups/monita/pre-upgrade.db
-install -m 0755 monita /usr/local/bin/monita
-systemctl start monita
+cd "$(mktemp -d)"
+curl -fsSLO https://github.com/PT-Perkasa-Pilar-Utama/monita/releases/latest/download/monita_linux_amd64.tar.gz
+curl -fsSLO https://github.com/PT-Perkasa-Pilar-Utama/monita/releases/latest/download/checksums.txt
+sha256sum -c checksums.txt --ignore-missing
+tar -xzf monita_linux_amd64.tar.gz
 ```
 
-Tickets take images of up to 10 MB each. If you run nginx with the config from an earlier release, set `client_max_body_size 48m`. With the old `16m`, a ticket with more than 16 MB of images is refused.
+Then replace the binary. `monita whereis` prints the paths if yours differ:
+
+```sh
+sudo systemctl stop monita
+sudo cp /var/lib/monita/monita.db /var/backups/monita/pre-upgrade.db
+sudo install -m 0755 monita /usr/local/bin/monita
+sudo systemctl start monita
+monita --version && curl -fsS http://127.0.0.1:7466/healthz
+```
+
+A proxy in front of Monita must let a request of 16 MB through, because a ticket carries up to 15 MB of images. The sample nginx configs set `client_max_body_size 16m`.
 
 ## Cut a release (maintainers)
 

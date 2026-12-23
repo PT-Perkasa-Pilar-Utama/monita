@@ -45,7 +45,7 @@ A super admin changes these under **Admin**, **Rate limits**. See [Admin and rol
 | Bug reports per user per day | 5 |
 | Bug reports per project per day | 100 |
 
-Request bodies are capped at 128 KiB (413), except the ping routes and a ticket with images, which may hold 42 MB. See [Heartbeats](heartbeats.md#rules).
+Request bodies are capped at 128 KiB (413), except the ping routes and a ticket with images, which may hold 16 MB. See [Heartbeats](heartbeats.md#rules).
 
 ## Data kept
 

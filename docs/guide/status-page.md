@@ -18,7 +18,16 @@ The page has up to five tabs. A super admin or the owner picks them in **Setting
 
 Tick a card and select **Save changes**. A tab that is off disappears from the page. Its address and its JSON answer 404.
 
-The header shows the project name, a link to the project's **Homepage** and the theme button. The tabs sit in the middle under it. A project made before the homepage field shows no link until someone sets the homepage in **Settings**, **General**.
+The header shows the project name, a link to the project's **Homepage**, the language switch if the project has one, and the theme button. The tabs sit in the middle under it. A project made before the homepage field shows no link until someone sets the homepage in **Settings**, **General**.
+
+## Languages
+
+The page is in English, and it can offer Indonesian too. The owner or a super admin ticks **Indonesian** in **Settings**, **Status page**, under **Languages**. It is off for a new project.
+
+- Visitors switch between **EN** and **ID** in the header. The browser remembers their choice.
+- The address holds the language, so you can send a link that opens in Indonesian. Add `?lang=id` to any public page, for example `/status/<slug>/ticket?lang=id`. `?lang=en` opens it in English.
+- Monita translates its own text, which includes dates, states, the titles of automatic incidents and the messages of the bug report form. What your team writes, such as incident updates, ticket titles and releases, stays as you wrote it.
+- The JSON API answers in English.
 
 ## Uptime
 

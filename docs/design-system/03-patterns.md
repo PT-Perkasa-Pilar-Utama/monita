@@ -74,8 +74,9 @@ All pages open with `PageHeader`. A detail page puts `Crumbs` above it. A form o
 | Public Past uptime | `PageHeader` with a link back to the current status, then one card: a system `Select` and `WindowNav`, then three `MonthGrid`s. A system that is not public answers 404. |
 | Public Incidents | `PageHeader`, Happening now (an `IncidentList`, only while an incident is open), then Past incidents with `WindowNav` and one `IncidentMonthList` per month. Every list uses `IncidentRow`. History shows the same rows under month headings. |
 | Public Issues | `PageHeader`, then `TicketBoard` with Backlog, In progress and Done. A card shows the title, the number and the age. Never the description or the reporter. |
-| Public Ticket | One tab for reporting and following a bug, in two columns. At left, a Report a bug `Card` form with a required ref ID, a title, a description, images and the page URL. At right, a Check your tickets card that asks for the ref ID and lists that reporter's tickets (`MyTickets`) below it. |
+| Public Ticket | `PageHeader` with a `ToggleGroup` at right: Report a bug, Your tickets. Report a bug is one `Card` as wide as the page (`ReportForm`): the ref ID, the title and the description at left, the images and the page URL at right, and a foot with Send report. It fits 1280 by 720 without scrolling, and a phone stacks it in one column. Your tickets (`MyTickets`) takes the same ref ID and lists the reporter's tickets under it. A sent report opens it with a line that names the new ticket. |
 | Public Changelog | `PageHeader`, then the version list (`VersionIndex`) at left and one `ReleaseCard` at right, newest by default, with Newer and Older links. |
+| Public language | When the project offers Indonesian, a small `ToggleGroup` (EN, ID) sits left of the theme button on every public page, and a phone shows the Homepage link as its icon. Every text on a public page goes through `t()` (`lib/i18n.ts`). |
 | Sign-in, invite | `BareLayout` and one `Card`. Sign-in also has the playground. See 3.8. |
 
 ## 3.4 Forms

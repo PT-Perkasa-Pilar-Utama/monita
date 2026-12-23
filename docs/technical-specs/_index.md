@@ -30,6 +30,8 @@
 | Business docs (stories, sprints, AC) | [../business/](../business/) |
 | Scope decision log | [../decisions/2026-10-16-monita-v1-scope.md](../decisions/2026-10-16-monita-v1-scope.md) |
 | v1.1 scope decisions (Q16 to Q52) | [../decisions/2026-10-19-v1.1-scope.md](../decisions/2026-10-19-v1.1-scope.md) |
+| Ticket images (Q64 to Q70) | [../decisions/2026-12-23-ticket-images.md](../decisions/2026-12-23-ticket-images.md) |
+| Public languages and the Ticket page (Q71 to Q75) | [../decisions/2026-12-23-public-pages.md](../decisions/2026-12-23-public-pages.md) |
 | React UI migration | [../decisions/2026-10-17-react-ui-migration.md](../decisions/2026-10-17-react-ui-migration.md) |
 | v1.1 follow-ups | [../decisions/2026-10-20-follow-ups.md](../decisions/2026-10-20-follow-ups.md) |
 | API specs | [../api-specs/](../api-specs/) |

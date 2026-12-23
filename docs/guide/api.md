@@ -229,6 +229,6 @@ Every error has the same shape, with its HTTP status:
 | --- | --- |
 | Calls with one API key | 120 a minute |
 | Pings for one heartbeat | 1 a second |
-| Request body | 128 KiB, except the ping routes and a ticket with images (42 MB) |
+| Request body | 128 KiB, except the ping routes and a ticket with images (16 MB) |
 
 A 429 carries `Retry-After` in seconds. A super admin changes the rates on [Admin and roles](admin.md#rate-limits).

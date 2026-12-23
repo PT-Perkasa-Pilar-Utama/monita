@@ -60,7 +60,7 @@ A project made before the homepage field existed shows no homepage until someone
 
 ### Status page
 
-Choose the public tabs and build a custom page. See [Status page](status-page.md).
+Choose the public tabs and languages, and build a custom page. See [Status page](status-page.md).
 
 ### Alerts
 

@@ -82,7 +82,7 @@ The call needs no API key, so a browser can send it. CORS allows any origin. Ans
 
 ### Attach images
 
-A ticket takes up to 4 PNG, JPEG or WebP images of 10 MB or less each. Send a form in place of JSON, with the images after the other fields:
+A ticket takes up to 4 PNG, JPEG or WebP images, 10 MB or less each and 15 MB or less together. Send a form in place of JSON, with the images after the other fields:
 
 ```sh
 curl -s -X POST https://monita.example.com/api/v1/tickets \
@@ -94,6 +94,8 @@ curl -s -X POST https://monita.example.com/api/v1/tickets \
 - Monita compresses a PNG without changing a pixel. A PNG that unpacks to more than 32 MB, such as a 5K screenshot, keeps its size.
 - A JPEG or WebP is already compressed, so its picture stays as sent.
 - Every image loses its metadata, such as the place a photo was taken.
+- An image may have up to 25 megapixels, or 13 when it is a WebP or a progressive JPEG. A JPEG split into several passes, which is rare, may have 6. Animated images are refused.
+- Monita opens every image before it saves it, and refuses one that is damaged.
 - A ref ID sends one ticket with images at a time.
 - If an image is refused or cannot be saved, no ticket is filed. The answer is 400 for a refused image and 503 `storage_unavailable` when the storage does not answer.
 
@@ -122,7 +124,8 @@ The **Tickets** page shows four columns.
 - **See all N done tickets** opens a paged table of every Done ticket, with its close reason, report date and close date.
 - Drag a card to another column. A drop on Done asks for a close reason first.
 - Select a card to open the ticket in a side panel.
-- A card shows its close reason and a **Public title** badge when the team set one.
+- A card shows its close reason and a **Public title** badge when the team set one. A small picture icon with a number says how many images the ticket has.
+- A column with many tickets scrolls inside itself.
 
 ### The ticket panel
 
@@ -141,7 +144,7 @@ The **Tickets** page shows four columns.
 Select **New ticket** to file a ticket for your own team.
 
 1. Enter a **Title** and a **Description**.
-2. Select **Add images** to attach up to 4 images.
+2. Select **Add images**, drop files on the page or paste a screenshot to attach up to 4 images.
 3. Pick a **Column**: Triage, Backlog or In progress. The default is Backlog.
 4. Select **File ticket**.
 
@@ -152,9 +155,9 @@ A team-filed ticket has no reporter and no ref ID. It skips the daily caps. It s
 Two public tabs belong to tickets. The owner turns each on under **Settings**, **Status page**.
 
 - **Issues** shows Backlog, In progress and Done. A card shows the public title (or the reporter's title) and the number. It never shows the description, the images or the reporter.
-- **Ticket** has two cards. **Report a bug** takes **Your ref ID**, **What went wrong**, **What happened**, optional **Images** and an optional **Page where it happened**. Select **Send report**. **Check your tickets** takes the ref ID and shows **Your tickets** with the column and close reason of each.
+- **Ticket** has two views. **Report a bug** takes **Your ref ID**, **What went wrong**, **What happened**, optional **Images** and an optional **Page where it happened**. An image can be picked, dropped on the page or pasted. **Your tickets** shows the tickets of the same ref ID, with the column and close reason of each.
 
-After a report, the page shows the reporter's tickets at once. The old addresses `/status/<slug>/report` and `/status/<slug>/mine` redirect to the Ticket tab.
+After **Send report**, the page opens **Your tickets** with the new ticket in it. The old addresses `/status/<slug>/report` and `/status/<slug>/mine` redirect to the Ticket tab.
 
 ## Across projects
 

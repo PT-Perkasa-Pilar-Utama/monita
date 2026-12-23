@@ -103,7 +103,7 @@ The Compose file above pins `ghcr.io/pt-perkasa-pilar-utama/monita:1`. The relea
 docker compose pull && docker compose up -d
 ```
 
-Monita migrates the database when it starts (migrations 0024 to 0049). Back up the data volume first. The image does not turn on Monita's daily backups: set `MONITA_BACKUP_DIR` if you want them. The first start also switches the file to give deleted space back to the disk. That rewrite needs free disk space equal to the size of the file.
+Monita migrates the database when it starts. Back up the data volume first. The image does not turn on Monita's daily backups: set `MONITA_BACKUP_DIR` if you want them. The first start also switches the file to give deleted space back to the disk. That rewrite needs free disk space equal to the size of the file.
 
 The upgrade was tested on 2026-10-27, from the `1.0.1` image to a 1.1.0 image built from the release commit. v1.0.0 and v1.0.1 have the same database, so the test covers both. The v1.0.1 setup ran for 6 minutes with real checks:
 

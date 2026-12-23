@@ -131,7 +131,8 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 | `MonthGrid` | `app/UptimeCalendar.tsx` | One month as a Sunday-first grid of day squares with the month's uptime. |
 | `WindowNav` | `app/WindowNav.tsx` | Earlier and Later arrows around a three-month label. An arrow with nowhere to go is off. |
 | `ReleaseCard`, `VersionIndex`, `Neighbour` | `app/ReleaseCard.tsx` | The public Changelog: one release as a card (version, day, title, change kinds as neutral badges and a bullet list), the version list beside it with a server search (a select on a phone), and Newer and Older links. |
-| `MyTickets` | `app/MyTickets.tsx` | A reporter's tickets, each with its column. It shows no description. |
+| `ReportForm`, `RefIdField` | `app/ReportForm.tsx`, `app/RefIdField.tsx` | The public bug report in two columns, and the ref ID field that it shares with `MyTickets`. |
+| `MyTickets` | `app/MyTickets.tsx` | A reporter's tickets, each with its column. It shows no description and no images. |
 
 ## 2.7 Layout components
 
@@ -152,13 +153,14 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 | Component | File | Use |
 | --- | --- | --- |
 | `TicketBoard` | `app/TicketBoard.tsx` | One column per stage, in a row that scrolls sideways. A column has a fixed height and scrolls inside. Its header shows a `StageRing`, the name and a count pill in the column's color. `notes` puts one line of help under a column name. `footer` renders the foot of a column that holds more than it shows (`ShowMore`). With `onMove`, a card drags to another column. The card itself follows the pointer and the target column shows a dashed drop slot. The drop names the whole column. Used by the team board and the public Issues tab (no drag). |
-| `TicketCard` | `app/TicketBoard.tsx` | The number, an `aside` such as the age, the title and a `meta` line. |
+| `TicketCard` | `app/TicketBoard.tsx` | The number, an `ImageMark`, an `aside` such as the age, the title and a `meta` line. The public board passes no `images`. |
+| `ImageMark` | `app/ImageMark.tsx` | A small picture icon and a number on a ticket that has images, in grey, and nothing on one that has none. On the board's cards, the Done list and the cross-project Tickets list. |
 | `StageRing` | `app/TicketBoard.tsx` | A ring in front of a column name: dashed grey for Triage, empty `--neutral-strong` for Backlog, half `--issue` for In progress, full `--up` for Done. |
 | `ShowMore` | `app/TicketBoard.tsx` | A ghost button at the foot of a column that loads the next page of that column. Done also links to `/tickets/done`, a paged table. |
 | `TicketPanel` | `app/TicketPanel.tsx` | A ticket over the board, in a wide `Sheet` at `tickets/:number`. The header has the title and number, the `StageBadge` and `ReasonBadge`, who filed it and when, the ref ID line (`rf_…` plus its last 4, Active or Revoked, Revoke) and the public title in a raised box with a pencil to edit in place. The body has the report as a comment card (the description, then the images whole in a grid, each a link to its full size), then a sidebar with the Column picker, the public preview and the dates. |
 | `ColumnPicker`, `PublicPreview`, `PublicTitle` | `app/TicketSide.tsx` | The panel's sidebar parts. Column is a `Select` that saves at once. Done adds a required Close reason `Select`. |
 | `NewTicketSheet` | `app/NewTicketSheet.tsx` | The team files a ticket: title, description, images (`ImagesField`) and a column (not Done). No reporter, no ref ID. |
-| `ImagesField` | `app/ImagesField.tsx` | The images of a ticket form: a preview of each with a button that takes it out, Add images, and the limit in one sentence. It names a file it refuses and keeps the others. Used by `NewTicketSheet` and the public Report a bug card. |
+| `ImagesField` | `app/ImagesField.tsx` | The images of a ticket form, in a dashed box: a preview of each with a button that takes it out, Add images, and the limit in one sentence. A file dropped anywhere on the page or a pasted screenshot lands in it. It names a file it refuses and keeps the others. Used by `NewTicketSheet` and `ReportForm`. |
 | `ConnectApp` | `app/ConnectApp.tsx` | A secondary button that opens a half sheet of numbered steps with `curl` calls written for this project: make a key, issue a ref ID, file a ticket, list a reporter's tickets, link the hosted form, hear about new tickets. |
 | `IssueRefId` | `app/IssueRefId.tsx` | A dialog that issues a ref ID by hand. |
 

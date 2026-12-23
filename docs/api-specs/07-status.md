@@ -67,6 +67,8 @@ Output 200:
 
 The React pages under `/status/{slug}` call these routes with no sign-in. The page has an Uptime tab (always shown) and tabs for Incidents, Known issues, Report a bug and Changelog; a project switches the last four with `public-pages` (3.1). A route of a tab that is off answers 404, so the page and the route agree. The Uptime tab, `/status/{slug}/uptime` and the Incidents tab show the 7.1 wire types, so none sends an author or Monita's cause text (SEC-21). All are `Cache-Control: public, max-age=30`. No limit applies per IP address (Q45). The page's Refresh button skips that cache.
 
+The pages read `?lang=id` or `?lang=en` in their own address when the project offers Indonesian ([Q71 to Q74](../decisions/2026-12-23-public-pages.md)). The routes take no language: they answer in English, and the page translates Monita's own text.
+
 | Method | Path | Access | Behavior | AC |
 | --- | --- | --- | --- | --- |
 | GET | `/api/ui/public/{slug}/status` | public | `status`: the project, `overall`, every public item with 90 daily bars, and every open incident however old, with its updates (`incidents`). `recent`: the newest 10 incidents resolved in the last 7 days. With the Incidents tab off, both lists of incidents are empty. The Uptime tab shows the systems as a two-column grid of cards (name, state, 90 bars, uptime) and links the banner to open incidents. Each active window in `maintenance` shows as a note under the banner. Systems with a problem come first, then those in maintenance. | AC-06.03, AC-21.01, AC-21.02 |

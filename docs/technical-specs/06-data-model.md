@@ -117,6 +117,7 @@ erDiagram
 | show_known_issues | INTEGER | no | 1 | | The public Known issues tab (the tickets past Triage). |
 | show_report | INTEGER | no | 1 | | The public Report a bug tab: the form and the reporter's own tickets, both behind a ref ID. Migration 0010 added `show_mine`; migration 0019 dropped it. |
 | show_changelog | INTEGER | no | 0 | | The public Changelog tab. The column default 0 kept old status pages as they were; a new project is inserted with 1 (v1.1 Q28). |
+| offer_indonesian | INTEGER | no | 0 | 0 or 1 | The public pages offer Indonesian beside English (Q71, migration 0053). |
 | created_at, updated_at | INTEGER | no | | | |
 
 A public route whose tab is off answers 404.
@@ -337,7 +338,7 @@ A reporter's ticket has a `ref_id` and no `created_by`. A ticket the team files 
 
 UI label for `stage`: "Column".
 
-`ticket_images` (migration 0052, decisions Q64 to Q70): `id` INTEGER PK; `ticket_id` NULL, FK tickets ON DELETE SET NULL; `ref_id` NULL, FK ref_ids ON DELETE SET NULL, the reporter's, for the daily caps; `key` TEXT UNIQUE, the file's path in the data folder or the bucket; `place` TEXT, `local` or the bucket's address (`endpoint/bucket`); `mime` TEXT `image/png`, `image/jpeg` or `image/webp`; `width`, `height` INTEGER, as it shows; `created_at` INTEGER. A ticket has at most 4 (`caps::IMAGES_PER_TICKET`). The states are in 6.4.4.
+`ticket_images` (migration 0052, decisions Q64 to Q70): `id` INTEGER PK AUTOINCREMENT, so a number is never used again; `ticket_id` NULL, FK tickets ON DELETE SET NULL; `ref_id` NULL, FK ref_ids ON DELETE SET NULL, the reporter's, for the daily caps; `key` TEXT UNIQUE, the file's path in the data folder or the bucket; `place` TEXT, `local` or the bucket's address (`endpoint/bucket`); `mime` TEXT `image/png`, `image/jpeg` or `image/webp`; `width`, `height` INTEGER, as it shows; `created_at` INTEGER. A ticket has at most 4 (`caps::IMAGES_PER_TICKET`). The states are in 6.4.4.
 
 ### 6.3.13a changelog_entries
 

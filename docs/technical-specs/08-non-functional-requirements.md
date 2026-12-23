@@ -7,7 +7,7 @@
 | NFR-03 | Scheduler lateness | p95 under 2 s from `next_check_at` | Loop ticks every 1 s |
 | NFR-04 | Alert latency | Outbox row created within 1 s of the incident. Email or webhook sent within 60 s. | Q2 |
 | NFR-05 | Page response | p95 under 200 ms server time for admin and status pages | Lightweight motto |
-| NFR-06 | Memory | RSS under 100 MB at NFR-01 load. An uploaded image adds up to about 110 MB while it is compressed, one at a time ([Q67](../decisions/2026-12-23-ticket-images.md)). | Lightweight motto |
+| NFR-06 | Memory | RSS under 100 MB at NFR-01 load. An uploaded image adds up to about 110 MB while a PNG is compressed and 164 MB at worst, one at a time ([Q67](../decisions/2026-12-23-ticket-images.md)). | Lightweight motto |
 | NFR-07 | Binary size | Under 30 MB | Lightweight motto |
 | NFR-08 | Start time | Serving in under 2 s with a 1 GB database | Fast restart under systemd |
 | NFR-09 | Database size | Under 2 GB at NFR-01 with 7-day raw retention | 720 k rows a day, about 60 bytes per row, plus indexes |
@@ -46,7 +46,7 @@ No list is unbounded. No page renders every row of a list that can grow: it read
 | Sealed secrets per project | 20, each up to 4 KB | New secret refused |
 | Headers per monitor | 20, each value up to 4 KB; body up to 64 KB | Monitor not saved |
 | Tickets per digest email | 50 listed | The email says how many more wait |
-| Images per ticket | 4, each 10 MB and 100 megapixels or less | The form is refused and no ticket is filed |
+| Images per ticket | 4, each 10 MB or less and 15 MB together, 25 megapixels (13 for a WebP or a progressive JPEG, 6 for another JPEG in more than one pass) | The form is refused and no ticket is filed |
 | Updates per incident on the status page | 10 | The newest show |
 | Incidents in the status JSON | 200 | The newest show |
 | Incidents on the status page | Every open one; 10 resolved of the last 7 days | Older ones are on the history page, 25 per page |

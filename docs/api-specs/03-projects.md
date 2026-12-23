@@ -18,6 +18,7 @@ A project as every route shows it (`project`):
 | `ip_allowlist` | the CIDRs as saved, or null |
 | `created_at` | Unix seconds |
 | `pages` | `{incidents, known_issues, report, changelog}`: the public tabs (3.1, `public-pages`) |
+| `indonesian` | true when the public pages offer Indonesian beside English (3.1, `public-languages`) |
 
 | Method | Path | Access | Input | Behavior | AC |
 | --- | --- | --- | --- | --- | --- |
@@ -43,6 +44,7 @@ A project as every route shows it (`project`):
 | POST | `/api/ui/projects/{slug}/keys/{id}/revoke` | owner, super_admin | | Set `revoked_at`, 204. | AC-07.02 |
 | PUT | `/api/ui/projects/{slug}/allowlist` | owner, super_admin | `cidrs` (one per line; empty turns it off) | Validate each CIDR. Save, 204, or 422 on `cidrs`. | AC-08.01, AC-08.02 |
 | PUT | `/api/ui/projects/{slug}/public-pages` | owner, super_admin | `incidents`, `known_issues`, `report`, `changelog` (booleans) | Choose the public tabs besides Uptime, which always shows. A missing field means on, as for a new project (v1.1 Q28). 204. A tab off answers 404 on its public routes (7.2, 8.5, 11.2). `report` switches both the Report a bug form and the reporter's own tickets. | |
+| PUT | `/api/ui/projects/{slug}/public-languages` | owner, super_admin | `indonesian` (boolean, required) | Whether the public pages offer Indonesian beside English, which always shows (Q71). 204. | |
 
 `chart` is the last 24 hours of the project in 96 slots of 15 minutes, laid out by the server in a view box 1000 wide and `height` tall; `plot` is the latency plot's left, top, right and bottom. `lines` holds up to 5 monitors as `{id, name, state, path, mean_ms, checks, failed}`, ranked by state (down, issue, maintenance, no data yet, up), then the most failed checks, then the slowest mean. `path` is an SVG path on a log scale of milliseconds; `y_ticks` label it. `others` holds every other monitor as `{id, name, path}`, drawn faint. `down` holds a rectangle for each automatic incident of a monitor. `lanes` holds up to 6 heartbeats as `{id, name, state, y, marks}`, ranked by state, then failed pings, then time down, then how much of its period and grace has passed since its last good ping; a last lane with a null `id` and a name such as `44 more` holds the rest. A mark has `tone` `ok` (a slot that heard pings), `fail` (a failed ping) or `down` (missed or failed time). `columns` holds one entry per slot, `{x, w, label, rows}`, where each row is `[name, text, tone]` for the hover readout. Paused monitors and heartbeats are left out and counted in `paused`.
 
