@@ -219,3 +219,58 @@ fn damaged_files_never_panic() {
         assert_eq!(compress(cut), Err(PictureError::Broken));
     }
 }
+
+/// A chunk with its checksum.
+fn chunk(name: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let mut crc = flate2::Crc::new();
+    crc.update(name);
+    crc.update(body);
+    let mut v = u32::try_from(body.len()).unwrap().to_be_bytes().to_vec();
+    v.extend(name);
+    v.extend(body);
+    v.extend(crc.sum().to_be_bytes());
+    v
+}
+
+/// `shot.png` with chunks put before its end chunk, which is 12 bytes.
+fn shot_with(chunks: &[Vec<u8>]) -> Vec<u8> {
+    let (body, end) = SHOT.split_at(SHOT.len() - 12);
+    [body, &chunks.concat(), end].concat()
+}
+
+#[test]
+fn animation_frames_without_an_animation_never_reach_the_encoder() {
+    // A frame of a million by a million pixels, which the encoder would make room for.
+    let mut frame = vec![0, 0, 0, 0];
+    frame.extend(1_000_000u32.to_be_bytes());
+    frame.extend(1_000_000u32.to_be_bytes());
+    frame.extend([0; 14]);
+    let data = [&[0, 0, 0, 1][..], &[0x78, 0x9C, 3, 0, 0, 0, 0, 1]].concat();
+    let plain = compress(SHOT).unwrap();
+    for extra in [
+        vec![chunk(b"fcTL", &frame), chunk(b"fdAT", &data)],
+        vec![chunk(b"fcTL", &[0, 0])],
+        vec![chunk(b"acTL", &[0; 8]), chunk(b"fcTL", &frame)],
+    ] {
+        assert_eq!(compress(&shot_with(&extra)).unwrap(), plain);
+    }
+}
+
+#[test]
+fn a_second_header_is_refused() {
+    let mut head = [90_000u32.to_be_bytes(), 90_000u32.to_be_bytes()].concat();
+    head.extend([8, 6, 0, 0, 0]);
+    let two = shot_with(&[chunk(b"IHDR", &head)]);
+    assert_eq!(compress(&two), Err(PictureError::Broken));
+}
+
+#[test]
+fn a_webp_header_out_of_place_is_refused() {
+    for body in [&[][..], &[0; 10]] {
+        let mut v = LOSSY.to_vec();
+        v.extend(b"VP8X");
+        v.extend(u32::try_from(body.len()).unwrap().to_le_bytes());
+        v.extend(body);
+        assert_eq!(compress(&v), Err(PictureError::Broken));
+    }
+}

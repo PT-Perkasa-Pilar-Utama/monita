@@ -11,9 +11,11 @@ use axum::{
         multipart::{Field, MultipartError},
     },
 };
-use tokio::sync::Semaphore;
 
-use super::*;
+use super::{
+    gate::{Gate, Stop},
+    *,
+};
 use crate::{
     app::MAX_BODY,
     platform::caps,
@@ -22,12 +24,12 @@ use crate::{
 
 /// Four images at their cap, and the fields. A proxy in front needs the same room.
 const MAX_FORM: usize = caps::IMAGES_PER_TICKET * caps::IMAGE_BYTES + 2 * 1024 * 1024;
+/// What comes with a part besides its content: its headers and the line between parts.
+const AROUND: usize = 64 * 1024;
+/// How long one part may take to arrive: 10 MB at 0.7 Mbit/s.
+const ARRIVE: Duration = Duration::from_secs(120);
 /// How long a refused form may go on sending before its answer goes out.
 const DRAIN: Duration = Duration::from_secs(60);
-/// How long one image may take to arrive: 10 MB at 0.7 Mbit/s.
-const ARRIVE: Duration = Duration::from_secs(120);
-/// Images in memory at once, over every request (Q67). The next one waits for its turn.
-static HELD: Semaphore = Semaphore::const_new(4);
 
 /// Every field of the three forms. A route reads the ones it asks for.
 #[derive(Deserialize, Default)]
@@ -119,7 +121,7 @@ fn bad_images(message: impl Into<std::borrow::Cow<'static, str>>) -> FormError {
 pub(super) async fn read(
     state: &AppState,
     filing: Filing,
-    mut req: Request,
+    req: Request,
 ) -> Result<TicketForm, FormError> {
     let multipart = req
         .headers()
@@ -137,36 +139,56 @@ pub(super) async fn read(
         })?;
         return serde_json::from_slice(&body).map_err(|e| FormError::Unreadable(e.to_string()));
     }
-    DefaultBodyLimit::max(MAX_FORM).apply(&mut req);
+    let (parts, body) = req.into_parts();
+    let (gate, body) = Gate::new(body, MAX_FORM);
+    let mut req = Request::from_parts(parts, body);
+    DefaultBodyLimit::disable().apply(&mut req);
     let mut parts = Multipart::from_request(req, state)
         .await
         .map_err(|e| FormError::Unreadable(e.body_text()))?;
-    let form = read_parts(state, filing, &mut parts).await;
+    let form = read_parts(state, filing, &gate, &mut parts).await;
     if form.is_err() {
         // A browser that is still sending when the answer comes shows a network error instead of
         // the answer, so the rest is read and dropped.
+        gate.discard();
         let rest = async { while let Ok(Some(_)) = parts.next_field().await {} };
         let _ = tokio::time::timeout(DRAIN, rest).await;
     }
     form
 }
 
+fn stopped(stop: Stop) -> FormError {
+    match stop {
+        Stop::Full => FormError::TooLarge,
+        Stop::Late => bad_images("The images took too long to arrive, so try again."),
+    }
+}
+
 async fn read_parts(
     state: &AppState,
     filing: Filing,
+    gate: &Gate,
     parts: &mut Multipart,
 ) -> Result<TicketForm, FormError> {
     let mut form = TicketForm::default();
-    let mut ref_id = None;
     let mut text = 0;
-    while let Some(mut part) = parts.next_field().await? {
+    // The reporter's ref ID, whose turn lasts until the form is read.
+    let mut sending = None;
+    while let Some(mut part) = gate
+        .read(AROUND, ARRIVE, parts.next_field())
+        .await
+        .map_err(stopped)??
+    {
         let name = part.name().unwrap_or_default().to_string();
         if name != "images" {
             if !form.images.is_empty() {
                 return Err(bad_images("Send the images after every other field."));
             }
-            let value = bytes(&mut part, MAX_BODY - text)
-                .await?
+            let room = MAX_BODY - text;
+            let value = gate
+                .read(room + AROUND, ARRIVE, bytes(&mut part, room))
+                .await
+                .map_err(stopped)??
                 .ok_or(FormError::TooLarge)?;
             text += value.len();
             let value = String::from_utf8(value)
@@ -174,24 +196,40 @@ async fn read_parts(
             form.set(&name, value);
             continue;
         }
-        if form.images.is_empty() {
-            ref_id = check(state, &filing, &form).await?;
+        if form.images.is_empty()
+            && sending.is_none()
+            && let Some(ref_id) = check(state, &filing, &form).await?
+        {
+            let turn = state.image_turns.start(ref_id).ok_or_else(|| {
+                bad_images("Another report with this ref ID is still sending its images, so try again in a moment.")
+            })?;
+            sending = Some(turn);
         }
         if form.images.len() == caps::IMAGES_PER_TICKET {
             return Err(bad_images("A ticket takes up to 4 images."));
         }
-        let _held = HELD
+        let turns = match filing {
+            Filing::Reporter { .. } => &state.image_turns.reports,
+            Filing::Team => &state.image_turns.team,
+        };
+        let _turn = turns
             .acquire()
             .await
             .map_err(|e| TicketError::Other(e.into()))?;
-        let image = tokio::time::timeout(ARRIVE, bytes(&mut part, caps::IMAGE_BYTES))
+        let image = gate
+            .read(
+                caps::IMAGE_BYTES + AROUND,
+                ARRIVE,
+                bytes(&mut part, caps::IMAGE_BYTES),
+            )
             .await
-            .map_err(|_| bad_images("An image took too long to arrive, so try again."))??
+            .map_err(stopped)??
             .ok_or_else(|| bad_images("Each image must be 10 MB or less."))?;
         // A browser sends an empty part for a file field left blank.
         if image.is_empty() {
             continue;
         }
+        let ref_id = sending.as_ref().map(|s| s.ref_id);
         let id = images::add(state, ref_id, image)
             .await
             .map_err(|e| match e {

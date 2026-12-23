@@ -22,6 +22,8 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
             // The first chunk of a file names its size: VP8X, or the picture itself.
             if size.is_none() {
                 size = Some(size_of(name, body)?);
+            } else if name == b"VP8X" {
+                return None;
             }
             picture |= matches!(name, b"VP8 " | b"VP8L" | b"ANMF");
             let at = out.len();

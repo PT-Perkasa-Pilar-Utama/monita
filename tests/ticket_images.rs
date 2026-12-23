@@ -87,6 +87,23 @@ async fn setup(app: &TestApp) -> (String, String) {
     (tl, ref_id)
 }
 
+async fn supervisor(app: &TestApp) -> String {
+    let cookie = app.tl("sari@x.co").await;
+    app.state
+        .db
+        .write(async |c| {
+            c.execute(
+                "UPDATE users SET role = 'supervisor' WHERE email = 'sari@x.co'",
+                (),
+            )
+            .await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    cookie
+}
+
 async fn images_of(app: &TestApp, number: i64, cookie: &str) -> Vec<Value> {
     let res = app.api_get(&format!("{TEAM}/{number}"), Some(cookie)).await;
     json_of(res).await["data"]["images"]
@@ -139,19 +156,7 @@ async fn everyone_who_can_file_a_ticket_can_attach_images_and_only_the_team_sees
     let stored = res.bytes().await.unwrap();
     assert!(stored.starts_with(b"\x89PNG") && stored.len() < SHOT.len());
 
-    let supervisor = app.tl("sari@x.co").await;
-    app.state
-        .db
-        .write(async |c| {
-            c.execute(
-                "UPDATE users SET role = 'supervisor' WHERE email = 'sari@x.co'",
-                (),
-            )
-            .await?;
-            Ok(())
-        })
-        .await
-        .unwrap();
+    let supervisor = supervisor(&app).await;
     assert_eq!(app.get(&path, Some(&supervisor)).await.status(), 200);
     let other = app.tl("budi@x.co").await;
     assert_eq!(app.get(&path, Some(&other)).await.status(), 404);
@@ -325,6 +330,85 @@ async fn images_count_toward_the_daily_cap_even_when_no_ticket_takes_them() {
     assert_eq!(team.status(), 201);
 }
 
+#[tokio::test]
+async fn a_stranger_cannot_make_monita_hold_a_large_form() {
+    let app = TestApp::spawn("test").await;
+    setup(&app).await;
+    // 8 MB before the first part, in a part's headers, and in a text field.
+    let junk = "x".repeat(8 * 1024 * 1024);
+    for body in [
+        junk.clone(),
+        format!("--XX\r\nContent-Disposition: form-data; name=\"title\"\r\nX-Junk: {junk}"),
+        format!(
+            "--XX\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\n{junk}\r\n--XX--\r\n"
+        ),
+    ] {
+        let res = app
+            .http
+            .post(app.url(API))
+            .header(header::CONTENT_TYPE, "multipart/form-data; boundary=XX")
+            .body(body)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(res.status(), 413);
+        assert_eq!(json_of(res).await["error"]["code"], "too_large");
+    }
+}
+
+#[tokio::test]
+async fn one_ref_id_sends_one_form_with_images_at_a_time() {
+    let app = TestApp::spawn("test").await;
+    let (tl, ref_id) = setup(&app).await;
+    // A form that stops in the middle of its first image, and stays open.
+    let addr = app.base.strip_prefix("http://").unwrap();
+    let mut slow = tokio::net::TcpStream::connect(addr).await.unwrap();
+    let mut head = format!(
+        "POST {API} HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=XX\r\nContent-Length: 100000\r\n\r\n"
+    );
+    for (name, value) in report_fields(&ref_id) {
+        head +=
+            &format!("--XX\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n");
+    }
+    head +=
+        "--XX\r\nContent-Disposition: form-data; name=\"images\"; filename=\"a.png\"\r\n\r\nhalf";
+    tokio::io::AsyncWriteExt::write_all(&mut slow, head.as_bytes())
+        .await
+        .unwrap();
+    let mut busy = String::new();
+    for _ in 0..50 {
+        let res = send(&app, PUBLIC, &report_fields(&ref_id), &[b"no image"], None).await;
+        busy = refusal(res).await;
+        if busy.contains("still sending") {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    assert!(busy.contains("still sending"), "{busy}");
+
+    // Others go on: another reporter, the team, and this reporter without images.
+    let (other, _) = monita::tickets::issue_ref_id(&app.state.db, 1, false)
+        .await
+        .unwrap();
+    let another = send(&app, PUBLIC, &report_fields(&other), &[WEBP], None).await;
+    assert_eq!(another.status(), 201);
+    let team = send(&app, TEAM, &team_fields(), &[WEBP], Some(&tl)).await;
+    assert_eq!(team.status(), 201);
+    let words = send(&app, PUBLIC, &report_fields(&ref_id), &[], None).await;
+    assert_eq!(words.status(), 201);
+
+    // The turn ends with the connection.
+    drop(slow);
+    for _ in 0..50 {
+        let res = send(&app, PUBLIC, &report_fields(&ref_id), &[WEBP], None).await;
+        if res.status() == 201 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    }
+    panic!("the ref ID never got its turn back");
+}
+
 type Objects = Arc<Mutex<HashMap<String, Vec<u8>>>>;
 
 /// A small S3: it keeps objects by path and refuses a request that is not signed for its bucket.
@@ -339,7 +423,7 @@ async fn bucket(
         .to_str()
         .unwrap()
         .starts_with("AWS4-HMAC-SHA256 Credential=AKIA1/");
-    if !signed || !uri.path().starts_with("/shop-images/") {
+    if !signed || !uri.path().starts_with("/shop-") {
         let xml = "<Error><Code>AccessDenied</Code><Message>Access Denied.</Message></Error>";
         return (StatusCode::FORBIDDEN, xml).into_response();
     }
@@ -371,6 +455,11 @@ async fn an_admin_sends_images_to_a_bucket_and_old_ones_still_open_after_a_chang
     let server = Router::new().fallback(bucket).with_state(objects.clone());
     tokio::spawn(async move { axum::serve(listener, server).await.unwrap() });
     let form = |name: &str, secret: &str| json!({ "place": "bucket", "endpoint": endpoint, "region": "us-east-1", "bucket": name, "access_key": "AKIA1", "secret_key": secret });
+    let keys = || {
+        let mut keys: Vec<String> = objects.lock().unwrap().keys().cloned().collect();
+        keys.sort();
+        keys
+    };
     let put = async |who: &str, body: Value| {
         app.api_send(reqwest::Method::PUT, STORAGE, body, Some(who))
             .await
@@ -416,13 +505,25 @@ async fn an_admin_sends_images_to_a_bucket_and_old_ones_still_open_after_a_chang
     assert_eq!(put(&admin, form("shop-images", "s3cret")).await, 204);
     assert_eq!(put(&admin, form("shop-images", "")).await, 204, "kept");
     let in_bucket = file().await;
-    let keys: Vec<String> = objects.lock().unwrap().keys().cloned().collect();
-    assert_eq!(keys.len(), 1);
-    assert!(keys[0].starts_with("/shop-images/ticket-images/") && keys[0].ends_with(".png"));
+    assert_eq!(keys().len(), 1);
+    assert!(keys()[0].starts_with("/shop-images/ticket-images/") && keys()[0].ends_with(".png"));
     assert_eq!((opens(on_server).await, opens(in_bucket).await), (200, 200));
 
+    // Another bucket, then the server again: each image opens where it was saved.
+    assert_eq!(put(&admin, form("shop-new", "")).await, 204);
+    let in_new = file().await;
+    assert!(keys()[1].starts_with("/shop-new/ticket-images/"));
+    assert_eq!((opens(in_bucket).await, opens(in_new).await), (200, 200));
     assert_eq!(put(&admin, json!({ "place": "local" })).await, 204);
-    assert_eq!(opens(in_bucket).await, 200, "back on the server");
+    assert_eq!((opens(in_bucket).await, opens(in_new).await), (200, 200));
+
+    // A supervisor reads the page without the key's ID.
+    let supervisor = supervisor(&app).await;
+    let seen = json_of(app.api_get(STORAGE, Some(&supervisor)).await).await;
+    assert_eq!(seen["data"]["bucket"], "shop-new");
+    assert_eq!(seen["data"]["access_key"], Value::Null);
+    assert_eq!(put(&supervisor, json!({ "place": "local" })).await, 403);
+
     let view = app
         .api_get(STORAGE, Some(&admin))
         .await
@@ -430,4 +531,18 @@ async fn an_admin_sends_images_to_a_bucket_and_old_ones_still_open_after_a_chang
         .await
         .unwrap();
     assert!(view.contains("\"has_secret\":true") && !view.contains("s3cret"));
+
+    // The clean-up reaches every place.
+    app.state
+        .db
+        .write(async |c| {
+            c.execute("DELETE FROM projects", ()).await?;
+            Ok(())
+        })
+        .await
+        .unwrap();
+    monita::tickets::images::sweep(&app.state, now() + 3_601)
+        .await
+        .unwrap();
+    assert_eq!((keys().len(), files(&app)), (0, 0));
 }

@@ -15,26 +15,29 @@ use super::{settings, sql::Connection};
 use crate::app::AppState;
 use s3::Bucket;
 
-/// Where one file is. The text is what a table stores.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Where one file is. The text is what a table stores: `local`, or the bucket's address.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
     Local,
-    Bucket,
+    Bucket(String),
 }
 
+const LOCAL: &str = "local";
+
 impl Place {
-    pub fn as_str(self) -> &'static str {
+    pub fn as_str(&self) -> &str {
         match self {
-            Place::Local => "local",
-            Place::Bucket => "bucket",
+            Place::Local => LOCAL,
+            Place::Bucket(address) => address,
         }
     }
 
-    pub fn parse(s: &str) -> anyhow::Result<Self> {
-        match s {
-            "local" => Ok(Place::Local),
-            "bucket" => Ok(Place::Bucket),
-            other => anyhow::bail!("unknown storage place {other:?}"),
+    /// An address starts with `http`, so it is never `local`.
+    pub fn parse(s: String) -> Self {
+        if s == LOCAL {
+            Place::Local
+        } else {
+            Place::Bucket(s)
         }
     }
 }
@@ -63,32 +66,48 @@ impl std::fmt::Debug for BucketSettings {
     }
 }
 
-/// Where new files go.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "place", rename_all = "lowercase")]
-pub enum StorageSettings {
-    /// `earlier` is the bucket used before. The files in it still open through it.
-    Local {
-        earlier: Option<BucketSettings>,
-    },
-    Bucket {
-        bucket: BucketSettings,
-    },
+impl BucketSettings {
+    /// What tells one bucket from another.
+    pub fn address(&self) -> String {
+        format!("{}/{}", self.endpoint, self.bucket)
+    }
+}
+
+/// Where new files go, and every bucket used so far, so the files in an old one still open.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct StorageSettings {
+    /// The address of the bucket in use; `None` is the data folder.
+    in_use: Option<String>,
+    /// One for each address, the one saved last at the end.
+    buckets: Vec<BucketSettings>,
 }
 
 impl StorageSettings {
     pub fn place(&self) -> Place {
-        match self {
-            StorageSettings::Local { .. } => Place::Local,
-            StorageSettings::Bucket { .. } => Place::Bucket,
-        }
+        self.in_use.clone().map_or(Place::Local, Place::Bucket)
     }
 
-    pub fn bucket(&self) -> Option<&BucketSettings> {
-        match self {
-            StorageSettings::Local { earlier } => earlier.as_ref(),
-            StorageSettings::Bucket { bucket } => Some(bucket),
-        }
+    pub fn bucket(&self, address: &str) -> Option<&BucketSettings> {
+        self.buckets.iter().find(|b| b.address() == address)
+    }
+
+    /// The bucket saved last, in use or not.
+    pub fn latest(&self) -> Option<&BucketSettings> {
+        self.buckets.last()
+    }
+
+    pub fn use_local(mut self) -> Self {
+        self.in_use = None;
+        self
+    }
+
+    /// Uses the bucket. Its new key replaces the one saved for the same address.
+    pub fn use_bucket(mut self, bucket: BucketSettings) -> Self {
+        let address = bucket.address();
+        self.buckets.retain(|b| b.address() != address);
+        self.buckets.push(bucket);
+        self.in_use = Some(address);
+        self
     }
 }
 
@@ -101,7 +120,7 @@ const KEY: &str = "storage";
 pub async fn saved(c: &Connection) -> anyhow::Result<StorageSettings> {
     Ok(match settings::get_raw(c, KEY).await? {
         Some(v) => serde_json::from_str(&v)?,
-        None => StorageSettings::Local { earlier: None },
+        None => StorageSettings::default(),
     })
 }
 
@@ -150,31 +169,31 @@ impl Storage {
     pub async fn put(&self, key: &str, mime: &str, data: Vec<u8>) -> anyhow::Result<()> {
         match self.place() {
             Place::Local => local::put(self.folder.join(key), data).await,
-            Place::Bucket => self.bucket()?.put(key, mime, data).await,
+            Place::Bucket(address) => self.bucket(&address)?.put(key, mime, data).await,
         }
     }
 
     /// `None` when the file is gone.
-    pub async fn get(&self, place: Place, key: &str) -> anyhow::Result<Option<Vec<u8>>> {
+    pub async fn get(&self, place: &Place, key: &str) -> anyhow::Result<Option<Vec<u8>>> {
         match place {
             Place::Local => local::get(self.folder.join(key)).await,
-            Place::Bucket => self.bucket()?.get(key).await,
+            Place::Bucket(address) => self.bucket(address)?.get(key).await,
         }
     }
 
     /// A file that is already gone counts as deleted.
-    pub async fn delete(&self, place: Place, key: &str) -> anyhow::Result<()> {
+    pub async fn delete(&self, place: &Place, key: &str) -> anyhow::Result<()> {
         match place {
             Place::Local => local::delete(self.folder.join(key)).await,
-            Place::Bucket => self.bucket()?.delete(key).await,
+            Place::Bucket(address) => self.bucket(address)?.delete(key).await,
         }
     }
 
-    fn bucket(&self) -> anyhow::Result<Bucket<'_>> {
+    fn bucket(&self, address: &str) -> anyhow::Result<Bucket<'_>> {
         let settings = self
             .settings
-            .bucket()
-            .context("the file is in a bucket, but no bucket is set")?;
+            .bucket(address)
+            .with_context(|| format!("no key is saved for the bucket {address}"))?;
         Ok(Bucket::new(&self.http, settings))
     }
 }

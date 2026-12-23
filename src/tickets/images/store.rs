@@ -26,7 +26,7 @@ pub struct File {
 pub async fn insert(
     c: &Connection,
     key: &str,
-    place: Place,
+    place: &Place,
     ref_id: Option<i64>,
     p: &Picture,
     at: i64,
@@ -66,12 +66,17 @@ pub async fn count_since_for_project(
 
 /// Gives pending images to a ticket, in the transaction that writes it. An image that is gone or
 /// already taken fails the whole write, so a ticket never loses one without saying so.
-pub async fn attach(c: &Connection, ticket_id: i64, images: &[i64]) -> anyhow::Result<()> {
+pub async fn attach(
+    c: &Connection,
+    ticket_id: i64,
+    images: &[i64],
+    saved_after: i64,
+) -> anyhow::Result<()> {
     for id in images {
         let n = c
             .execute(
-                "UPDATE ticket_images SET ticket_id = ?1 WHERE id = ?2 AND ticket_id IS NULL",
-                (ticket_id, *id),
+                "UPDATE ticket_images SET ticket_id = ?1 WHERE id = ?2 AND ticket_id IS NULL AND created_at >= ?3",
+                (ticket_id, *id, saved_after),
             )
             .await?;
         anyhow::ensure!(n == 1, "image {id} is not waiting for a ticket");
@@ -90,52 +95,45 @@ pub async fn list(c: &Connection, project_id: i64, number: i64) -> anyhow::Resul
     .await
 }
 
-fn row(r: &Row) -> SqlResult<(String, String, String)> {
-    Ok((r.get(0)?, r.get(1)?, r.get(2)?))
-}
-
-fn file_of((key, place, mime): (String, String, String)) -> anyhow::Result<File> {
+/// `key`, `place` and `mime`, from column `first` on.
+fn file(r: &Row, first: usize) -> SqlResult<File> {
+    let place: String = r.get(first + 1)?;
     Ok(File {
-        key,
-        place: Place::parse(&place)?,
-        mime,
+        key: r.get(first)?,
+        place: Place::parse(place),
+        mime: r.get(first + 2)?,
     })
 }
 
-pub async fn file(
+pub async fn find(
     c: &Connection,
     project_id: i64,
     number: i64,
     id: i64,
 ) -> anyhow::Result<Option<File>> {
-    query_all(
+    Ok(query_all(
         c,
         "SELECT i.key, i.place, i.mime FROM ticket_images i JOIN tickets t ON t.id = i.ticket_id WHERE i.id = ?1 AND t.project_id = ?2 AND t.number = ?3",
         (id, project_id, number),
-        row,
+        |r| file(r, 0),
     )
     .await?
-    .pop()
-    .map(file_of)
-    .transpose()
+    .pop())
 }
 
-/// One batch of images with no ticket, made before `before`.
-pub async fn orphans(c: &Connection, before: i64) -> anyhow::Result<Vec<File>> {
+/// One batch of images with no ticket, made before `before`, by id from `after` on.
+pub async fn orphans(c: &Connection, before: i64, after: i64) -> anyhow::Result<Vec<(i64, File)>> {
     query_all(
         c,
-        "SELECT key, place, mime FROM ticket_images WHERE ticket_id IS NULL AND created_at < ?1 ORDER BY id LIMIT ?2",
-        (before, caps::JOB_BATCH),
-        row,
+        "SELECT id, key, place, mime FROM ticket_images WHERE ticket_id IS NULL AND created_at < ?1 AND id > ?2 ORDER BY id LIMIT ?3",
+        (before, after, caps::JOB_BATCH),
+        |r| Ok((r.get(0)?, file(r, 1)?)),
     )
-    .await?
-    .into_iter()
-    .map(file_of)
-    .collect()
+    .await
 }
 
-pub async fn delete(c: &Connection, key: &str) -> anyhow::Result<()> {
-    c.execute("DELETE FROM ticket_images WHERE key = ?1", [key])
+pub async fn delete(c: &Connection, id: i64) -> anyhow::Result<()> {
+    c.execute("DELETE FROM ticket_images WHERE id = ?1", [id])
         .await?;
     Ok(())
 }

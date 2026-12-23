@@ -9,7 +9,8 @@ CREATE TABLE ticket_images (
     -- Null for the team's.
     ref_id INTEGER REFERENCES ref_ids(id) ON DELETE SET NULL,
     key TEXT NOT NULL UNIQUE,
-    place TEXT NOT NULL CHECK (place IN ('local', 'bucket')),
+    -- `local`, or the address of the bucket the file is in.
+    place TEXT NOT NULL,
     mime TEXT NOT NULL CHECK (mime IN ('image/png', 'image/jpeg', 'image/webp')),
     width INTEGER NOT NULL,
     height INTEGER NOT NULL,

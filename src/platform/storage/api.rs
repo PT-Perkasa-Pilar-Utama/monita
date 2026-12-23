@@ -13,7 +13,7 @@ use axum::{
 };
 use serde::Deserialize;
 
-use super::{BucketSettings, Place, Storage, StorageSettings, data_folder};
+use super::{BucketSettings, Storage, StorageSettings, data_folder};
 use crate::{
     accounts::AdminUser,
     app::AppState,
@@ -43,11 +43,9 @@ struct StorageInput {
 }
 
 impl StorageInput {
-    /// The bucket fields to save, or each refused field with what to do.
-    fn bucket(
-        &self,
-        saved: Option<&BucketSettings>,
-    ) -> Result<BucketSettings, BTreeMap<String, String>> {
+    /// The bucket fields to save, or each refused field with what to do. A blank secret is the one
+    /// saved for this bucket, or else for the bucket saved last, which often shares its key.
+    fn bucket(&self, saved: &StorageSettings) -> Result<BucketSettings, BTreeMap<String, String>> {
         let mut e = BTreeMap::new();
         let mut bad = |k: &str, m: &str| {
             e.insert(k.to_string(), m.to_string());
@@ -91,7 +89,10 @@ impl StorageInput {
             bad("access_key", "Enter the access key ID.");
         }
         let secret_key = match self.secret_key.trim() {
-            "" => saved.map_or("", |s| s.secret_key.as_str()),
+            "" => saved
+                .bucket(&format!("{endpoint}/{bucket}"))
+                .or(saved.latest())
+                .map_or("", |s| s.secret_key.as_str()),
             typed => typed,
         };
         if !clean(secret_key) {
@@ -114,14 +115,8 @@ impl StorageInput {
         saved: &StorageSettings,
     ) -> Result<StorageSettings, BTreeMap<String, String>> {
         match self.place.as_str() {
-            // The bucket fields of the form do not count here: the saved ones stay, so files
-            // already in the bucket still open.
-            "local" => Ok(StorageSettings::Local {
-                earlier: saved.bucket().cloned(),
-            }),
-            "bucket" => Ok(StorageSettings::Bucket {
-                bucket: self.bucket(saved.bucket())?,
-            }),
+            "local" => Ok(saved.clone().use_local()),
+            "bucket" => Ok(saved.clone().use_bucket(self.bucket(saved)?)),
             _ => Err(BTreeMap::from([(
                 "place".to_string(),
                 "Pick where images are saved.".to_string(),
@@ -131,16 +126,17 @@ impl StorageInput {
 }
 
 /// What the page shows. The secret never leaves the server; `has_secret` says whether one is saved.
-async fn view(State(state): State<AppState>, _: AdminUser) -> UiResult {
+/// A supervisor does not get the key's ID, as they get no other sign-in name.
+async fn view(State(state): State<AppState>, AdminUser(user): AdminUser) -> UiResult {
     let saved = super::saved(&state.db.read().await?).await?;
-    let b = saved.bucket();
+    let b = saved.latest();
     Ok(data(serde_json::json!({
-        "place": saved.place().as_str(),
+        "place": if saved.place() == super::Place::Local { "local" } else { "bucket" },
         "folder": data_folder(&state).join(super::IMAGES),
         "endpoint": b.map(|b| &b.endpoint),
         "region": b.map(|b| &b.region),
         "bucket": b.map(|b| &b.bucket),
-        "access_key": b.map(|b| &b.access_key),
+        "access_key": b.filter(|_| user.is_admin()).map(|b| &b.access_key),
         "has_secret": b.is_some(),
     })))
 }
@@ -164,9 +160,9 @@ async fn test(
     Body(f): Body<StorageInput>,
 ) -> UiResult {
     let saved = super::saved(&state.db.read().await?).await?;
-    let bucket = f.bucket(saved.bucket()).map_err(UiError::fields)?;
+    let bucket = f.bucket(&saved).map_err(UiError::fields)?;
     let storage = Storage {
-        settings: StorageSettings::Bucket { bucket },
+        settings: StorageSettings::default().use_bucket(bucket),
         ..Storage::open(&state).await?
     };
     Ok(data(match round_trip(&storage).await {
@@ -183,11 +179,11 @@ async fn round_trip(storage: &Storage) -> anyhow::Result<()> {
         .await
         .context("Writing a test file failed")?;
     let read = storage
-        .get(Place::Bucket, &key)
+        .get(&storage.place(), &key)
         .await
         .context("Reading the test file failed")?;
     storage
-        .delete(Place::Bucket, &key)
+        .delete(&storage.place(), &key)
         .await
         .context("Deleting the test file failed")?;
     anyhow::ensure!(
@@ -214,32 +210,50 @@ mod tests {
 
     #[test]
     fn a_blank_secret_keeps_the_saved_one_and_debug_hides_it() {
-        let saved = form().bucket(None).unwrap();
-        assert_eq!(saved.endpoint, "https://s3.company.co.id");
+        let none = StorageSettings::default();
+        let bucket = form().bucket(&none).unwrap();
+        assert_eq!(bucket.address(), "https://s3.company.co.id/monita-images");
         let blank = StorageInput {
             secret_key: String::new(),
             ..form()
         };
-        assert_eq!(blank.bucket(Some(&saved)).unwrap(), saved);
         assert!(
-            blank.bucket(None).unwrap_err().contains_key("secret_key"),
+            blank.bucket(&none).unwrap_err().contains_key("secret_key"),
             "nothing to keep"
         );
+        let saved = none.use_bucket(bucket.clone());
+        assert_eq!(blank.bucket(&saved).unwrap(), bucket);
         assert!(!format!("{saved:?}").contains("s3cret"));
     }
 
     #[test]
-    fn going_back_to_the_server_keeps_the_bucket_for_the_images_in_it() {
-        let bucket = form()
-            .settings(&StorageSettings::Local { earlier: None })
-            .unwrap();
+    fn every_bucket_used_before_stays_known() {
+        let first = form().settings(&StorageSettings::default()).unwrap();
+        let other = StorageInput {
+            bucket: "monita-new".into(),
+            secret_key: "another".into(),
+            ..form()
+        };
+        let second = other.settings(&first).unwrap();
+        let old = "https://s3.company.co.id/monita-images";
+        assert_eq!(second.bucket(old).unwrap().secret_key, "s3cret");
+        assert_eq!(second.latest().unwrap().bucket, "monita-new");
+        // A new key for a known bucket replaces its old one.
+        let rekeyed = StorageInput {
+            secret_key: "rotated".into(),
+            ..form()
+        }
+        .settings(&second)
+        .unwrap();
+        assert_eq!(rekeyed.bucket(old).unwrap().secret_key, "rotated");
+        assert_eq!(rekeyed.buckets.len(), 2);
         let local = StorageInput {
             place: "local".into(),
             ..StorageInput::default()
         };
-        let back = local.settings(&bucket).unwrap();
-        assert_eq!(back.place(), Place::Local);
-        assert_eq!(back.bucket(), bucket.bucket());
+        let back = local.settings(&rekeyed).unwrap();
+        assert_eq!(back.place(), super::super::Place::Local);
+        assert!(back.bucket(old).is_some());
     }
 
     #[test]
@@ -252,7 +266,7 @@ mod tests {
             secret_key: String::new(),
             place: "bucket".into(),
         };
-        let e = bad.bucket(None).unwrap_err();
+        let e = bad.bucket(&StorageSettings::default()).unwrap_err();
         let keys: Vec<&str> = e.keys().map(String::as_str).collect();
         assert_eq!(
             keys,

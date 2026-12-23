@@ -147,6 +147,11 @@ pub(super) async fn file(
 ) -> UiResult {
     let p = projects::find_for(&state.db, &user, &slug).await?;
     let f = form::read(&state, Filing::Team, req).await?;
-    let number = crate::tickets::file(&state.db, p.id, user.id, &f.stage, &f.ticket()).await?;
+    // The team's form has no page address.
+    let ticket = NewTicket {
+        page_url: None,
+        ..f.ticket()
+    };
+    let number = crate::tickets::file(&state.db, p.id, user.id, &f.stage, &ticket).await?;
     Ok(created(serde_json::json!({ "number": number })))
 }

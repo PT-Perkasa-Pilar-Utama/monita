@@ -20,9 +20,10 @@ use crate::{
     },
 };
 
-pub use store::{ImageRow, attach, list};
+pub use store::{ImageRow, list};
 
-/// How long a pending image waits for its ticket. A form takes seconds.
+/// How long a pending image waits for its ticket. Past it a ticket can no longer take the image, so
+/// `sweep` never deletes one that a slow form still needs.
 const PENDING_S: i64 = 3_600;
 
 /// Unpacking a large PNG takes about 100 MB, so one image is compressed at a time (Q67).
@@ -45,6 +46,12 @@ pub enum ImageError {
 /// Compresses one image and saves it with no ticket yet. Returns its row's id. `ref_id` is the
 /// reporter's; the team's images have none and no cap.
 pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result<i64, ImageError> {
+    // Asked again when the row is written; here it keeps a spent ref ID from costing any work.
+    if let Some(r) = ref_id
+        && !has_room(&state.db.read().await?, r, now()).await?
+    {
+        return Err(ImageError::DailyCap);
+    }
     let turn = COMPRESSING.acquire().await.context("compression closed")?;
     // The turn moves into the thread: a client that hangs up drops this future, not the work.
     let picture = tokio::task::spawn_blocking(move || {
@@ -52,7 +59,11 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
         lossless::compress(&data)
     })
     .await
-    .context("compression stopped")??;
+    .map_err(|e| {
+        // A panic is a file the encoder has no answer for, not a fault of the server.
+        tracing::error!(error = %e, "compressing an image failed");
+        PictureError::Broken
+    })??;
     let storage = Storage::open(state).await?;
     let key = format!(
         "{}/{}.{}",
@@ -70,7 +81,7 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
             {
                 return Ok(None);
             }
-            store::insert(c, &key, storage.place(), ref_id, &picture, at)
+            store::insert(c, &key, &storage.place(), ref_id, &picture, at)
                 .await
                 .map(Some)
         })
@@ -81,6 +92,11 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
         .await
         .map_err(ImageError::NotSaved)?;
     Ok(id)
+}
+
+/// Gives pending images to the ticket that is being written, in its transaction.
+pub async fn attach(c: &Connection, ticket_id: i64, images: &[i64], at: i64) -> anyhow::Result<()> {
+    store::attach(c, ticket_id, images, at - PENDING_S).await
 }
 
 /// Whether the ref ID may save one more image today: the ticket caps times the images of a ticket.
@@ -104,12 +120,12 @@ pub async fn open(
     number: i64,
     id: i64,
 ) -> anyhow::Result<Option<(String, Vec<u8>)>> {
-    let Some(file) = store::file(&state.db.read().await?, project_id, number, id).await? else {
+    let Some(file) = store::find(&state.db.read().await?, project_id, number, id).await? else {
         return Ok(None);
     };
     let data = Storage::open(state)
         .await?
-        .get(file.place, &file.key)
+        .get(&file.place, &file.key)
         .await?;
     if data.is_none() {
         tracing::warn!(key = file.key, "a ticket's image is missing from storage");
@@ -117,21 +133,28 @@ pub async fn open(
     Ok(data.map(|d| (file.mime, d)))
 }
 
-/// Deletes the images that no ticket took, and those of deleted projects. A store that does not
-/// answer stops the job, which then runs again in ten minutes.
+/// Deletes the images that no ticket took, and those of deleted projects. A file that cannot be
+/// deleted keeps its row, and the job then runs again in ten minutes.
 pub async fn sweep(state: &AppState, at: i64) -> anyhow::Result<()> {
     let storage = Storage::open(state).await?;
+    let mut after = 0;
+    let mut failed = Ok(());
     loop {
-        let batch = store::orphans(&state.db.read().await?, at - PENDING_S).await?;
-        for file in &batch {
-            storage.delete(file.place, &file.key).await?;
-            state
-                .db
-                .write(async |c| store::delete(c, &file.key).await)
-                .await?;
+        let batch = store::orphans(&state.db.read().await?, at - PENDING_S, after).await?;
+        for (id, file) in &batch {
+            after = *id;
+            match storage.delete(&file.place, &file.key).await {
+                Ok(()) => {
+                    state
+                        .db
+                        .write(async |c| store::delete(c, *id).await)
+                        .await?;
+                }
+                Err(e) => failed = Err(e.context("an image could not be deleted")),
+            }
         }
         if (batch.len() as i64) < caps::JOB_BATCH {
-            return Ok(());
+            return failed;
         }
     }
 }

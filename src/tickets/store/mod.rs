@@ -149,7 +149,7 @@ pub async fn insert_ticket(
         (project_id, number, ref_id, created_by, stage, t.title.trim(), t.description.trim(), t.page_url.as_deref(), at),
     )
     .await?;
-    super::images::attach(c, c.last_insert_rowid(), &t.images).await?;
+    super::images::attach(c, c.last_insert_rowid(), &t.images, at).await?;
     Ok(number)
 }
 

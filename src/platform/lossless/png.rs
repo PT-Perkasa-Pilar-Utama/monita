@@ -6,12 +6,14 @@ use super::{Clean, PictureError};
 
 pub const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// Chunks that change how the picture looks. A chunk whose name starts with a capital letter is
-/// part of the picture itself and always stays.
-const SHOWN: [&[u8; 4]; 14] = [
-    b"tRNS", b"gAMA", b"cHRM", b"sBIT", b"sRGB", b"iCCP", b"cICP", b"mDCV", b"cLLI", b"bKGD",
-    b"pHYs", b"acTL", b"fcTL", b"fdAT",
+/// The chunks that are the picture, and those that change how it looks.
+const KEPT: [&[u8; 4]; 13] = [
+    b"PLTE", b"IDAT", b"IEND", b"tRNS", b"gAMA", b"cHRM", b"sBIT", b"sRGB", b"iCCP", b"cICP",
+    b"mDCV", b"cLLI", b"pHYs",
 ];
+/// The frames of an animated picture. They stay only when `acTL` says so before the first pixel,
+/// as a browser reads them. The encoder takes any frame at its word and makes room for its size.
+const FRAMES: [&[u8; 4]; 2] = [b"fcTL", b"fdAT"];
 
 /// The most bytes the pixels may unpack to for `shrink`: 3840 x 2160 with transparency. Memory
 /// follows this number, about 3 times it (decision Q67).
@@ -22,6 +24,8 @@ const TIME: Duration = Duration::from_secs(5);
 pub fn clean(data: &[u8]) -> Option<Clean> {
     let mut out = SIGNATURE.to_vec();
     let mut size = None;
+    let mut pixels = false;
+    let mut animated = false;
     let mut rest = data.get(SIGNATURE.len()..)?;
     loop {
         // Length, name, body, checksum.
@@ -36,9 +40,16 @@ pub fn clean(data: &[u8]) -> Option<Clean> {
             }
             let at = |i: usize| Some(u32::from_be_bytes(chunk.get(i..i + 4)?.try_into().ok()?));
             size = Some((at(8)?, at(12)?));
-        }
-        if name[0].is_ascii_uppercase() || SHOWN.contains(&name) {
             out.extend_from_slice(chunk);
+        } else if name == b"acTL" && !pixels {
+            animated = true;
+            out.extend_from_slice(chunk);
+        } else if KEPT.contains(&name) || (animated && FRAMES.contains(&name)) {
+            pixels |= name == b"IDAT";
+            out.extend_from_slice(chunk);
+        } else if name[0].is_ascii_uppercase() {
+            // A second header, or a part of the picture that no browser knows.
+            return None;
         }
         if name == b"IEND" {
             break;
@@ -70,8 +81,7 @@ pub fn shrink(data: Vec<u8>) -> Result<Vec<u8>, PictureError> {
     }
 }
 
-/// `acTL` comes before the pixels in an animated PNG, right after the header in every encoder's
-/// output; the search stops at the first pixel chunk.
+/// `clean` leaves `acTL` only in an animated PNG, and before the pixels.
 fn animated(data: &[u8]) -> bool {
     let head = data
         .windows(4)
