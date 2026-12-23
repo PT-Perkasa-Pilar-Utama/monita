@@ -192,6 +192,7 @@ export {
   PaperPlaneTilt as Send,
   PaperPlaneRight as SendHorizontal,
   HardDrives as Server,
+  Image as ImageIcon,
   Gear as Settings,
   GearSix as Settings2,
   Table as Sheet,

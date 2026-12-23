@@ -52,6 +52,22 @@ test("with no mail server saved, a test email goes to the log and says so", asyn
   await expect(page.locator("#test-send").getByRole("status")).toContainText("No mail server is set, so the test went to Monita's log.");
 });
 
+test("Test connection says why a bucket did not take a file, and the server stays the store", async ({ page }) => {
+  await page.goto("/admin/image-storage");
+  await expect(page.getByRole("radio", { name: /This server/ })).toBeChecked();
+  await page.getByRole("radio", { name: /S3-compatible bucket/ }).click();
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByText("Enter the secret access key.")).toBeVisible();
+  await page.getByLabel("Endpoint URL").fill("http://127.0.0.1:9");
+  await page.getByLabel("Bucket name").fill("monita-images");
+  await page.getByLabel("Access key ID").fill("monita");
+  await page.getByLabel("Secret access key").fill("not-a-real-secret");
+  await page.getByRole("button", { name: "Test connection" }).click();
+  await expect(page.getByRole("status")).toContainText("Monita could not use the bucket.");
+  await page.reload();
+  await expect(page.getByRole("radio", { name: /This server/ })).toBeChecked();
+});
+
 test("a supervisor is invited, and a project owner cannot become one", async ({ page }) => {
   const email = `sup-${Date.now()}@monita.test`;
   await page.goto("/admin/users");

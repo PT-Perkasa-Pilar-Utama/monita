@@ -144,3 +144,45 @@ test("a reported ticket names the end of its ref ID, which the tech lead can rev
   await page.getByRole("alertdialog").getByRole("button", { name: /Revoke/ }).click();
   await expect(page.getByText("Revoked", { exact: true })).toBeVisible();
 });
+
+test("a reporter and the team attach images, and only the team sees them", async ({ page, browser }) => {
+  const slug = await apiProject(page, "Images");
+  const shot = "../tests/fixtures/shot.png";
+  const photo = "../tests/fixtures/photo.jpg";
+  const refId = (await apiSend<{ ref_id: string }>(page, "POST", `/api/ui/projects/${slug}/ref-ids`, {}, 201)).ref_id;
+
+  const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const v = await visitor.newPage();
+  await v.goto(`/status/${slug}/ticket`);
+  await v.locator("#r-ref").fill(refId);
+  await v.getByLabel("What went wrong").fill("Export button stays grey");
+  await v.getByLabel("What happened").fill("Seen on the March report.");
+  await v.getByLabel("Images").setInputFiles("package.json");
+  await expect(v.getByRole("alert")).toHaveText("package.json is not a PNG, JPEG or WebP image.");
+  await v.getByLabel("Images").setInputFiles([shot, photo]);
+  await expect(v.getByRole("img", { name: "shot.png" })).toBeVisible();
+  await v.getByRole("button", { name: "Remove photo.jpg" }).click();
+  await expect(v.getByRole("img", { name: "photo.jpg" })).toHaveCount(0);
+  await v.getByRole("button", { name: "Send report" }).click();
+  await expect(v.getByText("Thanks, your report is ticket #1.")).toBeVisible();
+  await expect(v.getByRole("img", { name: "shot.png" })).toHaveCount(0);
+
+  await page.goto(`/projects/${slug}/tickets/1`);
+  const image = page.getByRole("img", { name: "Image 1 of 1" });
+  await expect(image).toBeVisible();
+  // The browser decoded what the server compressed.
+  await expect.poll(() => image.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(120);
+  const src = (await image.getAttribute("src"))!;
+  expect((await v.request.get(src)).status()).toBe(401);
+  await visitor.close();
+
+  await page.goto(`/projects/${slug}/tickets`);
+  await page.getByRole("button", { name: "New ticket" }).click();
+  await page.locator("#ticket-title").fill("Totals are off by one");
+  await page.locator("#ticket-description").fill("See both pictures.");
+  await page.getByLabel("Images").setInputFiles([shot, photo]);
+  await page.getByRole("button", { name: "File ticket" }).click();
+  await expect(page.getByText("Ticket #2 filed.")).toBeVisible();
+  await page.getByRole("link", { name: /Totals are off by one/ }).click();
+  await expect(page.getByRole("list", { name: "Images" }).getByRole("listitem")).toHaveCount(2);
+});

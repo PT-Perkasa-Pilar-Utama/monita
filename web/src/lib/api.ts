@@ -38,7 +38,10 @@ export async function api<T>(path: string, method: Method = "GET", body?: unknow
   const clock = viewerClock();
   const init: RequestInit = { method, credentials: "same-origin", headers: { accept: "application/json", ...clock } };
   if (cache) init.cache = cache;
-  if (body !== undefined) {
+  if (body instanceof FormData) {
+    // The browser writes the content type itself, with the boundary between the parts.
+    init.body = body;
+  } else if (body !== undefined) {
     init.headers = { accept: "application/json", "content-type": "application/json", ...clock };
     init.body = JSON.stringify(body);
   }
@@ -56,7 +59,9 @@ function failure(res: Response, json: unknown, path: string): ApiError {
     const next = window.location.pathname + window.location.search;
     window.location.assign(`${BASE}/login?next=${encodeURIComponent(next)}`);
   }
-  return new ApiError(res.status, e?.code ?? "error", e?.message ?? `The server answered ${res.status}.`, e?.fields ?? {});
+  // A proxy in front of Monita refuses a large form with a page of its own, not the envelope.
+  const fallback = res.status === 413 ? "This is too large for the server, so attach fewer or smaller images." : `The server answered ${res.status}.`;
+  return new ApiError(res.status, e?.code ?? "error", e?.message ?? fallback, e?.fields ?? {});
 }
 
 /** Downloads the file at `/api/ui${path}` under the name the server gives it. A refusal comes

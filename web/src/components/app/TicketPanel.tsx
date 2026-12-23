@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api, ApiError, errorText } from "@/lib/api";
 import { stageLabel } from "@/lib/tickets";
 import { ago, day, stamp } from "@/lib/time";
-import type { TicketRow } from "@/lib/types";
+import type { TicketDetail, TicketImage, TicketRow } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 import { toast } from "sonner";
 
@@ -47,7 +47,22 @@ function RefIdLine({ t, path, onChanged }: { t: TicketRow; path: string; onChang
   );
 }
 
-function Body({ t, path, onChanged }: { t: TicketRow; path: string; onChanged: () => void }): ReactElement {
+/** The ticket's images, each whole in its box; one opens at its full size in a new tab. */
+function Images({ images, path }: { images: TicketImage[]; path: string }): ReactElement {
+  return (
+    <ul aria-label="Images" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,12rem),1fr))] gap-3 px-4 pb-4">
+      {images.map((i, n) => (
+        <li key={i.id}>
+          <a href={`/api/ui${path}/images/${i.id}`} target="_blank" rel="noreferrer" className="block rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring">
+            <img src={`/api/ui${path}/images/${i.id}`} width={i.width} height={i.height} alt={`Image ${n + 1} of ${images.length}`} loading="lazy" className="h-40 w-full rounded-md border bg-muted object-contain" />
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Body({ t, images, path, onChanged }: { t: TicketRow; images: TicketImage[]; path: string; onChanged: () => void }): ReactElement {
   const move: Move = async (to, reason) => {
     try {
       await api(`${path}/stage`, "PUT", { stage: to, close_reason: reason });
@@ -88,6 +103,7 @@ function Body({ t, path, onChanged }: { t: TicketRow; path: string; onChanged: (
                 <span className="text-muted-foreground">Only your team sees this.</span>
               </header>
               <p className="px-4 py-4 text-sm whitespace-pre-wrap break-words">{t.description}</p>
+              {images.length > 0 && <Images images={images} path={path} />}
               {t.page_url && (
                 <footer className="border-t px-4 py-2.5 text-[13px]">
                   <span className="text-muted-foreground">Page </span>
@@ -133,7 +149,7 @@ export function TicketPanel({
   onChanged: () => void;
 }): ReactElement {
   const path = number ? `/projects/${slug}/tickets/${encodeURIComponent(number)}` : null;
-  const res = useApi<TicketRow>(path);
+  const res = useApi<TicketDetail>(path);
   const own = res.data && String(res.data.number) === number ? res.data : undefined;
   const t = own ?? fallback;
   const changed = (): void => {
@@ -151,7 +167,8 @@ export function TicketPanel({
         }}
       >
         {t && path ? (
-          <Body t={t} path={path} onChanged={changed} />
+          // The board's copy of a ticket names no images; they come with the ticket's own read.
+          <Body t={t} images={own ? own.images : []} path={path} onChanged={changed} />
         ) : res.error?.status === 404 ? (
           <SheetHeader>
             <SheetTitle>This ticket does not exist.</SheetTitle>

@@ -47,7 +47,7 @@ export function ChoiceCards<T extends string>({
               )}
             >
               <RadioGroupItem value={c.value} id={`${id}-${c.value}`} disabled={off} className="mt-0.5" />
-              <span className="flex flex-col gap-1">
+              <span className="flex min-w-0 flex-col gap-1 wrap-anywhere">
                 <span className={cn("text-sm leading-none font-medium", off && "text-muted-foreground")}>{c.title}</span>
                 <span className="text-[13px] leading-snug text-muted-foreground">{c.unavailable ?? c.description}</span>
               </span>

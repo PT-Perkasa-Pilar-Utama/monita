@@ -80,6 +80,12 @@ export function ConnectApp({ slug }: { slug: string }): ReactElement {
             <p className="text-muted-foreground">
               This call needs no key, so the user's browser can send it, and the ticket lands in Triage. A ref ID files up to 5 tickets a day and the project up to 100.
             </p>
+            <p>To attach up to 4 images of 10 MB or less, send a form with the images last.</p>
+            <Code>{`curl -X POST ${origin}/api/v1/tickets \\
+  -F ref_id=rf_... \\
+  -F title="Checkout button does nothing" \\
+  -F description="I click Pay and nothing happens." \\
+  -F images=@screenshot.png`}</Code>
           </Step>
           <Step n={4} title="Show the user their tickets">
             <Code>{`curl ${origin}/api/v1/tickets/mine \\

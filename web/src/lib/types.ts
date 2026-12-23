@@ -400,6 +400,12 @@ export type TicketRow = {
   filed_by: string | null;
 };
 
+/** An image on a ticket. Its picture is at `/api/ui/projects/{slug}/tickets/{number}/images/{id}`. */
+export type TicketImage = { id: number; width: number; height: number };
+
+/** The ticket as its own page reads it. */
+export type TicketDetail = TicketRow & { images: TicketImage[] };
+
 export type StageCounts = Record<Stage, number>;
 
 export type TicketBoard = { tickets: TicketRow[]; counts: StageCounts };
@@ -496,6 +502,18 @@ export type MailView = {
   security: "tls" | "starttls" | "none" | null;
   has_password: boolean;
   skip_verify: boolean;
+};
+
+/** Where ticket images are saved. The bucket's fields are null until one is saved; its secret never
+ * comes back. */
+export type StorageView = {
+  place: "local" | "bucket";
+  folder: string;
+  endpoint: string | null;
+  region: string | null;
+  bucket: string | null;
+  access_key: string | null;
+  has_secret: boolean;
 };
 
 /** A sealed project secret, by name. Its value never reaches the browser. */

@@ -26,6 +26,7 @@ import { Overview } from "@/pages/project/Overview";
 import { DoneTickets } from "@/pages/project/DoneTickets";
 import { Tickets } from "@/pages/project/Tickets";
 import { Email } from "@/pages/admin/Email";
+import { ImageStorage } from "@/pages/admin/ImageStorage";
 import { Telegram } from "@/pages/admin/Telegram";
 import { RateLimits } from "@/pages/admin/RateLimits";
 import { System } from "@/pages/admin/System";
@@ -63,6 +64,7 @@ export default function App(): ReactElement {
             <Route path="/admin/limits" element={<RateLimits />} />
             <Route path="/admin/email" element={<Email />} />
             <Route path="/admin/telegram" element={<Telegram />} />
+            <Route path="/admin/image-storage" element={<ImageStorage />} />
             <Route path="/admin/locations" element={<Locations />} />
             <Route path="/admin/time-zone" element={<TimeZone />} />
             <Route path="/admin/system" element={<System />} />

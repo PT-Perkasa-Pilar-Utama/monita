@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { FormSheet, FormSheetBody } from "@/components/app/FormSheet";
+import { ImagesField } from "@/components/app/ImagesField";
 import { StageRing } from "@/components/app/TicketBoard";
 import { Plus } from "@/components/icons";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
+import { ticketBody } from "@/lib/ticketImages";
+import type { PickedImage } from "@/lib/ticketImages";
 import { STAGES } from "@/lib/tickets";
 import type { Stage } from "@/lib/types";
 import { toast } from "sonner";
@@ -22,12 +25,14 @@ export function NewTicketSheet({ slug, onFiled }: { slug: string; onFiled: (n: n
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [images, setImages] = useState<PickedImage[]>([]);
   const [stage, setStage] = useState<Stage>("backlog");
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const reset = (): void => {
     setTitle("");
     setDescription("");
+    setImages([]);
     setStage("backlog");
     setError(null);
   };
@@ -35,7 +40,7 @@ export function NewTicketSheet({ slug, onFiled }: { slug: string; onFiled: (n: n
     setBusy(true);
     setError(null);
     try {
-      const { number } = await api<{ number: number }>(`/projects/${slug}/tickets`, "POST", { title, description, stage });
+      const { number } = await api<{ number: number }>(`/projects/${slug}/tickets`, "POST", ticketBody({ title, description, stage }, images));
       toast.success(`Ticket #${number} filed.`);
       setOpen(false);
       reset();
@@ -108,6 +113,14 @@ export function NewTicketSheet({ slug, onFiled }: { slug: string; onFiled: (n: n
               />
               {err("description") && <FieldError>{err("description")}</FieldError>}
             </Field>
+            <ImagesField
+              images={images}
+              error={err("images")}
+              onChange={(v) => {
+                setImages(v);
+                clear("images");
+              }}
+            />
             <FieldSet data-invalid={err("stage") ? true : undefined}>
               <FieldLegend variant="label">Column</FieldLegend>
               <ToggleGroup type="single" variant="outline" value={stage} onValueChange={(v) => {

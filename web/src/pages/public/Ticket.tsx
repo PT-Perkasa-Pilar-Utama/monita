@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { useOutletContext } from "react-router-dom";
+import { ImagesField } from "@/components/app/ImagesField";
 import { MyTickets } from "@/components/app/MyTickets";
 import { CheckCircle } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
@@ -12,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
+import { ticketBody } from "@/lib/ticketImages";
+import type { PickedImage } from "@/lib/ticketImages";
 import type { MyTicket, PublicSite } from "@/lib/types";
 
 const asError = (e: unknown): ApiError => (e instanceof ApiError ? e : new ApiError(0, "error", errorText(e)));
@@ -27,6 +30,7 @@ function RefIdInput({ id, value, onChange, invalid }: { id: string; value: strin
 export function Ticket(): ReactElement {
   const project = useOutletContext<PublicSite>();
   const [form, setForm] = useState(EMPTY);
+  const [images, setImages] = useState<PickedImage[]>([]);
   const [sendError, setSendError] = useState<ApiError | null>(null);
   const [sending, setSending] = useState(false);
   const [made, setMade] = useState<number | null>(null);
@@ -59,10 +63,11 @@ export function Ticket(): ReactElement {
     setSendError(null);
     setMade(null);
     try {
-      const res = await api<{ number: number }>(`/public/${project.slug}/report`, "POST", form);
+      const res = await api<{ number: number }>(`/public/${project.slug}/report`, "POST", ticketBody(form, images));
       setMade(res.number);
       setLookup(form.ref_id);
       setForm({ ...EMPTY, ref_id: form.ref_id });
+      setImages([]);
       void show(form.ref_id);
     } catch (e) {
       setSendError(asError(e));
@@ -121,6 +126,14 @@ export function Ticket(): ReactElement {
                   <Textarea id="r-description" rows={6} aria-required aria-invalid={err("description") ? true : undefined} placeholder="What you did, what you expected, what happened." value={form.description} onChange={(e) => set("description", e.target.value)} />
                   {err("description") && <FieldError>{err("description")}</FieldError>}
                 </Field>
+                <ImagesField
+                  images={images}
+                  error={err("images")}
+                  onChange={(v) => {
+                    setImages(v);
+                    setSendError((e) => e && dropField(e, "images"));
+                  }}
+                />
                 <Field data-invalid={err("page_url") ? true : undefined}>
                   <FieldLabel htmlFor="r-url">Page where it happened</FieldLabel>
                   <Input id="r-url" type="url" className="font-mono" aria-invalid={err("page_url") ? true : undefined} value={form.page_url} onChange={(e) => set("page_url", e.target.value)} placeholder="https://" />
