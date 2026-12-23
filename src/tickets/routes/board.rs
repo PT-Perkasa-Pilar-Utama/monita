@@ -34,7 +34,29 @@ pub(super) async fn detail(
     let ticket = crate::tickets::find(&state.db, p.id, number)
         .await?
         .ok_or(UiError::NotFound)?;
-    Ok(data(ticket))
+    let images = crate::tickets::images::list(&state.db.read().await?, p.id, number).await?;
+    Ok(data(TicketDetail { ticket, images }))
+}
+
+/// The ticket with what only its own page shows.
+#[derive(serde::Serialize)]
+struct TicketDetail {
+    #[serde(flatten)]
+    ticket: crate::tickets::TicketRow,
+    images: Vec<crate::tickets::images::ImageRow>,
+}
+
+/// One image of the ticket, for those who may read the ticket (SEC-14).
+pub(super) async fn image(
+    State(state): State<AppState>,
+    CurrentUser(user): CurrentUser,
+    Path((slug, number, id)): Path<(String, i64, i64)>,
+) -> UiResult {
+    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let (mime, image) = crate::tickets::images::open(&state, p.id, number, id)
+        .await?
+        .ok_or(UiError::NotFound)?;
+    Ok(([(header::CONTENT_TYPE, mime)], image).into_response())
 }
 
 /// 204 when the ticket changed; an unknown ticket is 404.
@@ -116,27 +138,15 @@ pub(super) async fn issue_ref_id(
     })))
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-pub(super) struct FileForm {
-    title: String,
-    description: String,
-    stage: String,
-}
-
 /// The team files a ticket itself. 201 `{number}`.
 pub(super) async fn file(
     State(state): State<AppState>,
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
-    Body(f): Body<FileForm>,
+    req: Request,
 ) -> UiResult {
     let p = projects::find_for(&state.db, &user, &slug).await?;
-    let t = NewTicket {
-        title: f.title,
-        description: f.description,
-        page_url: None,
-    };
-    let number = crate::tickets::file(&state.db, p.id, user.id, &f.stage, &t).await?;
+    let f = form::read(&state, Filing::Team, req).await?;
+    let number = crate::tickets::file(&state.db, p.id, user.id, &f.stage, &f.ticket()).await?;
     Ok(created(serde_json::json!({ "number": number })))
 }

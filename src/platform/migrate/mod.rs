@@ -157,6 +157,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../../migrations/0050_report_schedules.sql"),
     ),
     (51, include_str!("../../../migrations/0051_postmortems.sql")),
+    (
+        52,
+        include_str!("../../../migrations/0052_ticket_images.sql"),
+    ),
 ];
 
 pub async fn run(db: &Db) -> anyhow::Result<()> {

@@ -29,8 +29,19 @@ pub(super) async fn preflight() -> Response {
 
 fn ticket_error(e: TicketError) -> Response {
     match e {
-        TicketError::Invalid(_) => {
+        TicketError::Invalid(_) | TicketError::Images(_) => {
             api_error(StatusCode::BAD_REQUEST, "invalid_request", &e.to_string())
+        }
+        TicketError::ImagesNotSaved(ref cause) => {
+            tracing::error!(
+                error = format!("{cause:#}"),
+                "saving a ticket's image failed"
+            );
+            api_error(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "storage_unavailable",
+                &e.to_string(),
+            )
         }
         TicketError::RefIdInvalid => api_error(
             StatusCode::UNPROCESSABLE_ENTITY,
@@ -99,40 +110,27 @@ pub(super) async fn issue_ref_id(
     }
 }
 
-#[derive(Deserialize)]
-pub(super) struct TicketBody {
-    ref_id: String,
-    title: String,
-    description: String,
-    page_url: Option<String>,
-}
-
-impl TicketBody {
-    fn ticket(&self) -> NewTicket {
-        NewTicket {
-            title: self.title.clone(),
-            description: self.description.clone(),
-            page_url: self
-                .page_url
-                .clone()
-                .map(|u| u.trim().to_string())
-                .filter(|u| !u.is_empty()),
-        }
-    }
-}
-
-pub(super) async fn api_submit(State(state): State<AppState>, body: Bytes) -> Response {
-    let Ok(req) = serde_json::from_slice::<TicketBody>(&body) else {
-        return cors(api_error(
+pub(super) async fn api_submit(State(state): State<AppState>, req: Request) -> Response {
+    cors(match submit(&state, req).await {
+        Ok(c) => (StatusCode::CREATED, Json(serde_json::json!({ "data": { "number": c.number, "stage": "triage", "created_at": c.created_at } }))).into_response(),
+        Err(FormError::Unreadable(_)) => api_error(
             StatusCode::BAD_REQUEST,
             "invalid_request",
-            "Body must be JSON with ref_id, title and description.",
-        ));
-    };
-    cors(match crate::tickets::submit(&state.db, &state.config.base_url, None, &req.ref_id, &req.ticket()).await {
-        Ok(c) => (StatusCode::CREATED, Json(serde_json::json!({ "data": { "number": c.number, "stage": "triage", "created_at": c.created_at } }))).into_response(),
-        Err(e) => ticket_error(e),
+            "Body must be JSON, or multipart/form-data with images, with ref_id, title and description.",
+        ),
+        Err(FormError::TooLarge) => api_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "too_large",
+            "The request body is over 128 KiB of text, or over 42 MB with images.",
+        ),
+        Err(FormError::Ticket(e)) => ticket_error(e),
     })
+}
+
+async fn submit(state: &AppState, req: Request) -> Result<crate::tickets::Created, FormError> {
+    let f = form::read(state, Filing::Reporter { project: None }, req).await?;
+    let base = &state.config.base_url;
+    Ok(crate::tickets::submit(&state.db, base, None, &f.ref_id, &f.ticket()).await?)
 }
 
 pub(super) async fn api_mine(State(state): State<AppState>, headers: HeaderMap) -> Response {

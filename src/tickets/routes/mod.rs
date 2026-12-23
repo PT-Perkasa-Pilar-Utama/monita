@@ -3,12 +3,13 @@
 
 mod api;
 mod board;
+mod form;
 mod public;
 
 use axum::{
     Json, Router,
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{Path, Query, Request, State},
     http::{HeaderMap, HeaderValue, StatusCode, header},
     response::{IntoResponse, Response},
     routing::{get, post, put},
@@ -25,6 +26,7 @@ use crate::{
     },
     projects::{self, ApiProject},
 };
+use form::{Filing, FormError};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -48,6 +50,10 @@ pub fn router() -> Router<AppState> {
         .route(
             "/api/ui/projects/{slug}/tickets/{number}",
             get(board::detail),
+        )
+        .route(
+            "/api/ui/projects/{slug}/tickets/{number}/images/{id}",
+            get(board::image),
         )
         .route(
             "/api/ui/projects/{slug}/tickets/{number}/stage",
@@ -75,6 +81,14 @@ impl From<TicketError> for UiError {
             TicketError::RefIdInvalid => UiError::field("ref_id", e.to_string()),
             TicketError::NeedReason => UiError::field("close_reason", e.to_string()),
             TicketError::DailyCap => UiError::DailyCap(e.to_string()),
+            TicketError::Images(_) => UiError::field("images", e.to_string()),
+            TicketError::ImagesNotSaved(ref cause) => {
+                tracing::error!(
+                    error = format!("{cause:#}"),
+                    "saving a ticket's image failed"
+                );
+                UiError::field("images", e.to_string())
+            }
             TicketError::Other(e) => UiError::Internal(e),
         }
     }

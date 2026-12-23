@@ -16,7 +16,8 @@ embed = ["rust-embed/debug-embed"]
 [dependencies]
 anyhow = "1.0"
 argon2 = "0.6"
-axum = "0.8"
+# `multipart` reads a ticket form that carries images.
+axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.23"
 clap = { version = "4.6", features = ["derive"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset"] }
@@ -40,6 +41,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
 # Compresses JSON answers (platform::compress).
 flate2 = "1.1"
+# Compresses the PNGs on a ticket without loss (platform::lossless). The default features are its command line
+# and slower searches.
+oxipng = { version = "10.2", default-features = false }
 
 # O_NOFOLLOW, so root never changes a file that a planted symlink in the data folder points at.
 # Already built for tokio; this names it directly.
@@ -56,6 +60,15 @@ tempfile = "3.27"
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
+debug = false
+
+# Unoptimised, these two take 8 s for a screenshot that a release compresses in 1 s.
+[profile.dev.package.oxipng]
+opt-level = 3
+debug = false
+
+[profile.dev.package.libdeflate-sys]
+opt-level = 3
 debug = false
 
 [profile.release]

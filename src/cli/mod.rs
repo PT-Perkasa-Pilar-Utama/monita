@@ -321,7 +321,9 @@ fn whereis(var: &dyn Fn(&str) -> Option<String>, env_path: Option<&Path>, what: 
 }
 
 fn init_tracing(config: &Config) {
-    let filter = tracing_subscriber::EnvFilter::new(&config.log_filter);
+    // The PNG encoder warns about harmless details of pictures that visitors upload.
+    let filter = tracing_subscriber::EnvFilter::new(&config.log_filter)
+        .add_directive("oxipng=error".parse().expect("a fixed directive"));
     let builder = tracing_subscriber::fmt().with_env_filter(filter);
     if config.log_json {
         builder.json().init();

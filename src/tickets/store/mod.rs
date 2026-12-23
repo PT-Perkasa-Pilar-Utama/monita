@@ -123,7 +123,7 @@ pub enum Filer {
     Member(i64),
 }
 
-/// Returns the new ticket's number. Safe as max + 1 because every write runs on the single
+/// Writes the ticket and gives it its images. Returns its number. Safe as max + 1 because every write runs on the single
 /// writer connection inside one transaction (spec 05 section 5.8.5).
 pub async fn insert_ticket(
     c: &Connection,
@@ -149,6 +149,7 @@ pub async fn insert_ticket(
         (project_id, number, ref_id, created_by, stage, t.title.trim(), t.description.trim(), t.page_url.as_deref(), at),
     )
     .await?;
+    super::images::attach(c, c.last_insert_rowid(), &t.images).await?;
     Ok(number)
 }
 

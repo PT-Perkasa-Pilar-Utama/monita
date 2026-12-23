@@ -114,6 +114,7 @@ pub fn router(state: AppState) -> Router {
         .merge(crate::status::routes::router())
         .merge(crate::platform::limits::router())
         .merge(crate::platform::mail_api::router())
+        .merge(crate::platform::storage::api::router())
         .nest("/api/v1/projects/{slug}", key_routes())
         .fallback(crate::platform::spa::fallback);
 

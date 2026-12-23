@@ -1,11 +1,14 @@
 //! tickets module: ref IDs, tickets, kanban, public board, the reporter's view.
 //! Spec: docs/technical-specs/05-module-definitions.md section 5.7, api-specs 08.
 
+mod filing;
+pub mod images;
 pub mod routes;
 mod store;
 
-use crate::platform::{db::Db, now, settings, token};
+use crate::platform::{db::Db, now, sql::Connection, token};
 
+pub use filing::{Created, NewTicket, check_filing, check_report, file, submit};
 pub use store::{MyTicket, PublicTicket, TicketRow};
 
 /// The board's columns in order. The page names them (web/src/lib/tickets.ts).
@@ -60,6 +63,14 @@ pub enum TicketError {
     DailyCap,
     #[error("Pick a close reason.")]
     NeedReason,
+    /// An image that is refused: its type, its size, or one too many.
+    #[error("{0}")]
+    Images(std::borrow::Cow<'static, str>),
+    /// The folder or the bucket did not take an image. The ticket is not filed.
+    #[error(
+        "Monita could not save the images, so try again, or remove them and send the ticket without them."
+    )]
+    ImagesNotSaved(#[source] anyhow::Error),
     #[error(transparent)]
     Other(#[from] anyhow::Error),
 }
@@ -77,127 +88,6 @@ pub async fn issue_ref_id(
     db.write(async |c| store::insert_ref(c, project_id, &hash, tail, single_use, t).await)
         .await?;
     Ok((raw, t))
-}
-
-pub struct NewTicket {
-    pub title: String,
-    pub description: String,
-    pub page_url: Option<String>,
-}
-
-impl NewTicket {
-    /// Every bad field at once, so a form can mark them all.
-    pub fn validate(&self) -> Result<(), TicketError> {
-        let mut bad = Vec::new();
-        if !(3..=120).contains(&self.title.trim().chars().count()) {
-            bad.push(("title", "The title needs 3 to 120 characters."));
-        }
-        if !(1..=10_000).contains(&self.description.trim().chars().count()) {
-            bad.push((
-                "description",
-                "The description needs 1 to 10 000 characters.",
-            ));
-        }
-        if self
-            .page_url
-            .as_ref()
-            .is_some_and(|u| !crate::platform::valid_http_url(u))
-        {
-            bad.push((
-                "page_url",
-                "The page URL must start with http:// or https://.",
-            ));
-        }
-        if bad.is_empty() {
-            Ok(())
-        } else {
-            Err(TicketError::Invalid(bad))
-        }
-    }
-}
-
-pub struct Created {
-    pub project_id: i64,
-    pub number: i64,
-    pub created_at: i64,
-}
-
-/// US-24. Order of checks: fields, then the ref ID (and, from a project's own form, that it
-/// belongs to that project), then the daily caps, so a revoked ID never learns the volume.
-/// One transaction: caps, numbering, insert, the single-use mark and the ticket webhook.
-pub async fn submit(
-    db: &Db,
-    base_url: &str,
-    only_project: Option<i64>,
-    ref_raw: &str,
-    t: &NewTicket,
-) -> Result<Created, TicketError> {
-    if ref_raw.trim().is_empty() {
-        let mut bad = vec![("ref_id", "Enter your ref ID.")];
-        if let Err(TicketError::Invalid(more)) = t.validate() {
-            bad.extend(more);
-        }
-        return Err(TicketError::Invalid(bad));
-    }
-    t.validate()?;
-    let hash = token::hash(ref_raw.trim());
-    let now = now();
-    let today = crate::platform::time::day_start(now);
-    db.write(async |c| {
-        let Some(r) = store::find_ref(c, &hash).await? else {
-            return Ok(Err(TicketError::RefIdInvalid));
-        };
-        if r.revoked_at.is_some()
-            || (r.single_use && r.used_at.is_some())
-            || only_project.is_some_and(|p| p != r.project_id)
-        {
-            return Ok(Err(TicketError::RefIdInvalid));
-        }
-        let per_ref = settings::get(c, "tickets_per_ref_per_day").await?;
-        let per_project = settings::get(c, "tickets_per_project_per_day").await?;
-        if store::count_since_for_ref(c, r.id, today).await? >= per_ref
-            || store::count_since_for_project(c, r.project_id, today).await? >= per_project
-        {
-            return Ok(Err(TicketError::DailyCap));
-        }
-        let number =
-            store::insert_ticket(c, r.project_id, store::Filer::Ref(r.id), "triage", t, now)
-                .await?;
-        if r.single_use {
-            store::use_ref(c, r.id, now).await?;
-        }
-        crate::notify::send_ticket(c, r.project_id, number, t.title.trim(), base_url).await?;
-        Ok(Ok(Created {
-            project_id: r.project_id,
-            number,
-            created_at: now,
-        }))
-    })
-    .await?
-}
-
-/// A team member files a ticket in any column but Done. No caps and no webhook: those guard
-/// against reporter traffic, and the team already knows. Returns the ticket's number.
-pub async fn file(
-    db: &Db,
-    project_id: i64,
-    user_id: i64,
-    stage: &str,
-    t: &NewTicket,
-) -> Result<i64, TicketError> {
-    t.validate()?;
-    if !STAGES[..3].contains(&stage) {
-        return Err(TicketError::Invalid(vec![(
-            "stage",
-            "Pick Triage, Backlog or In progress.",
-        )]));
-    }
-    let at = now();
-    Ok(db
-        .write(async |c| {
-            store::insert_ticket(c, project_id, store::Filer::Member(user_id), stage, t, at).await
-        })
-        .await?)
 }
 
 /// Page `page` (from 1) of one column, newest change first. `caps::TICKETS_PER_COLUMN` a page.
@@ -341,47 +231,13 @@ pub async fn revoke_ref(db: &Db, project_id: i64, number: i64) -> anyhow::Result
 /// US-30: tickets still in Triage with an id above `after_id`, for the digest. An id
 /// watermark, not a time, so a ticket written in the digest's own second is neither lost nor repeated.
 pub async fn new_in_triage_after(
-    c: &crate::platform::sql::Connection,
+    c: &Connection,
     project_id: i64,
     after_id: i64,
 ) -> anyhow::Result<(Vec<(i64, String)>, i64)> {
     store::new_in_triage_after(c, project_id, after_id).await
 }
 
-pub async fn max_id(c: &crate::platform::sql::Connection) -> anyhow::Result<i64> {
+pub async fn max_id(c: &Connection) -> anyhow::Result<i64> {
     store::max_id(c).await
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn t(title: &str, desc: &str, url: Option<&str>) -> NewTicket {
-        NewTicket {
-            title: title.into(),
-            description: desc.into(),
-            page_url: url.map(str::to_owned),
-        }
-    }
-
-    #[test]
-    fn validation_limits() {
-        assert!(
-            t("Checkout broken", "Nothing happens", None)
-                .validate()
-                .is_ok()
-        );
-        assert!(t("ab", "x", None).validate().is_err());
-        assert!(t("Fine title", " ", None).validate().is_err());
-        assert!(
-            t("Fine title", "x", Some("javascript:alert(1)"))
-                .validate()
-                .is_err()
-        );
-        assert!(
-            t("Fine title", "x", Some("https://shop.example/cart"))
-                .validate()
-                .is_ok()
-        );
-    }
 }

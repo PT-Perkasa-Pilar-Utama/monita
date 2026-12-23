@@ -18,6 +18,7 @@ enum Kind {
     Backup,
     Digest,
     Reports,
+    TicketImages,
 }
 
 struct Job {
@@ -66,6 +67,7 @@ async fn run_one(state: &AppState, job: &Job, t: i64) -> anyhow::Result<()> {
         Kind::Reports => {
             crate::reports::run_due(&state.db, &state.config.base_url, t).await?;
         }
+        Kind::TicketImages => crate::tickets::images::sweep(state, t).await?,
     }
     record(state, format!("last_{}_day", job.name), time::day(t)).await
 }
@@ -119,6 +121,11 @@ pub async fn run_due(state: &AppState, t: i64) {
             name: "reports",
             at_s: i64::from(state.config.digest_utc_hour) * 3_600,
             kind: Kind::Reports,
+        },
+        Job {
+            name: "ticket_images",
+            at_s: 20 * 60,
+            kind: Kind::TicketImages,
         },
     ];
     for job in &jobs {

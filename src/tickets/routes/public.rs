@@ -48,36 +48,26 @@ pub(super) async fn public_board(
     Ok(crate::platform::ui::public_cache(data(body)))
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-pub(super) struct ReportForm {
-    ref_id: String,
-    title: String,
-    description: String,
-    page_url: String,
-}
-
 /// US-24 from the project's own form: the ref ID must belong to this project. 201 `{number}`.
 pub(super) async fn report(
     State(state): State<AppState>,
     Path(slug): Path<String>,
-    Body(f): Body<ReportForm>,
+    req: Request,
 ) -> UiResult {
     let p = public_project(&state, &slug).await?;
     if !p.pages.report {
         return Err(UiError::NotFound);
     }
-    let ticket = NewTicket {
-        title: f.title,
-        description: f.description,
-        page_url: Some(f.page_url.trim().to_string()).filter(|u| !u.is_empty()),
+    let filing = Filing::Reporter {
+        project: Some(p.id),
     };
+    let f = form::read(&state, filing, req).await?;
     let made = crate::tickets::submit(
         &state.db,
         &state.config.base_url,
         Some(p.id),
         &f.ref_id,
-        &ticket,
+        &f.ticket(),
     )
     .await?;
     Ok(created(serde_json::json!({ "number": made.number })))

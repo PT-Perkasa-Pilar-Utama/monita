@@ -252,6 +252,11 @@ async fn view(state: &AppState) -> anyhow::Result<SystemView> {
             used: None,
         },
         Cap {
+            label: "Images on one ticket",
+            max: caps::IMAGES_PER_TICKET as i64,
+            used: None,
+        },
+        Cap {
             label: "Updates on one incident",
             max: caps::UPDATES_PER_INCIDENT,
             used: None,

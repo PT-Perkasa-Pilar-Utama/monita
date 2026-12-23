@@ -52,6 +52,7 @@ pub async fn handler(
     let _exclusive = state.gate.write().await;
     let result = async {
         state.db.drop_all_tables().await?;
+        super::storage::clear_images(&state)?;
         migrate::run(&state.db).await?;
         state
             .db
