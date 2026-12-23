@@ -58,13 +58,13 @@ The motto from the scope decision is: easy to integrate, simple features, lightw
 ## Evidence on Hand
 
 - The static demo with three sample projects (`seeds/demo.sql`, published at `/demo/`).
-- Screenshots in `docs/assets/screens/`: monitor, monitors, incident, heartbeat, status page (desktop and phone), status history, changelog and ticket board. `e2e/demo/snapshot.ts --screens` regenerates them.
+- Screenshots in `docs/assets/screens/`, each in light and dark: projects, monitor, monitors, incident, heartbeat, status page, changelog and ticket board, the status page on a phone in English and Indonesian, and the three phone screens of the outage on the landing page. `e2e/demo/snapshot.ts --screens` regenerates them, and `site/images.ts` draws the README images.
 - Moni, the mascot, and one scene per primitive in `docs/assets/brand/`, drawn from the app's components by `make brand`.
-- Measured on 2026-10-20 with the 1.0.1 release image in Docker Desktop on an Apple M1 (arm64): 500 monitors at a 60 s interval used 21.2 MiB of memory (median; 24.2 MiB peak, 17.6 MiB idle) and 0.8 % of one core. `docs/guide/install.md` turns this into the server requirements.
-- Measured on macOS arm64 on 2026-10-17: the release binary is 25,789,648 bytes, and memory use stayed between 20.5 and 23.3 MiB while 100 monitors ran every 30 seconds for 142 seconds. The v0.1.0 Linux release (x86-64, static) is 31,508,016 bytes, in a 12,919,831-byte archive, which is above the 30 MB target in NFR-07. Memory on Linux has not been measured.
+- Measured on 2026-12-23 with the published 1.3.0 image (arm64) in Docker on an Apple M1: 500 monitors at a 60 s interval used 3.8 MiB of memory by `docker stats` (10.8 MiB resident) and 0.7% of one core. The same run measured Uptime Kuma 2.5.13 and Gatus 5.38.0. `docs/assets/benchmark.json` holds the numbers for the landing page and the README image, and `docs/guide/benchmark.md` the method.
+- Binary sizes of the 1.3.0 release: Linux x86-64 13,885,496 bytes (6,749,915 as an archive), Linux arm64 12,222,296 bytes and macOS arm64 12,278,512 bytes, all under the 30 MB target in NFR-07.
 - A teammate can supply one real quote later. No quote exists yet; future pages must not invent one.
 - v0.1.0 was released on GitHub on 2026-10-17 with a Linux x86-64 archive. v1.0.0 is tagged on 2026-10-19; from v1.0.0 the archive is `monita_linux_amd64.tar.gz`, so `releases/latest/download/monita_linux_amd64.tar.gz` always fetches the newest. v1.0.1 (2026-10-19) adds archives for Linux arm64, macOS and Windows on amd64 and arm64; v1.0.0 got the Linux arm64 and macOS ones too, built from its tag. v1.1.0 (2026-10-21) adds TCP, DNS and ping checks, certificate warnings, chat alert formats, maintenance windows, two-factor sign-in and locations. v1.2.0 (2026-11-23) adds summary and incident reports as PDF, scheduled report emails, post-mortems and a compact Projects view. v1.3.0 (2026-12-23) adds images on tickets, image storage in the data folder or an S3-compatible bucket, and status pages in Indonesian.
-- There are no customers, user counts, testimonials, benchmarks against other tools, or press. Future pages must not invent them.
+- There are no customers, user counts, testimonials or press. Future pages must not invent them. Every number about another tool comes from `docs/guide/benchmark.md`.
 
 ## Product Principles
 

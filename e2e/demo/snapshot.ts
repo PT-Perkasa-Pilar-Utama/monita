@@ -16,6 +16,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import { landingShots } from "./landing";
 import { DEMO_ORIGIN, type Entry, type Recording, fileFor, pageLinks, recordable } from "../lib/demo-site";
 
 const ROOT = resolve(import.meta.dir, "../..");
@@ -68,7 +69,12 @@ async function main(): Promise<void> {
       // Taken after the crawl: an answer from its end must not read as the viewer's future.
       const capturedAt = Math.floor(Date.now() / 1000);
       await write(pages, { capturedAt, entries: Object.fromEntries([...(await entries())].sort(([a], [b]) => a.localeCompare(b))) });
-      if (screens !== -1) await screenshots(browser, cookie, process.argv[screens + 1] ?? "screens");
+      if (screens !== -1) {
+        const dir = process.argv[screens + 1] ?? "screens";
+        mkdirSync(dir, { recursive: true });
+        await landingShots(browser, cookie, join(dbDir, "monita.db"), dir, signedIn, visit);
+        await shareImage(browser, dir);
+      }
     } finally {
       await browser.close();
     }
@@ -104,9 +110,9 @@ async function signIn(): Promise<string> {
   return set.split(";")[0]!;
 }
 
-/** A light-scheme browser context with the super admin's session. */
-async function signedIn(browser: Browser, cookie: string, scale: number): Promise<BrowserContext> {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light", deviceScaleFactor: scale, timezoneId: ZONE });
+/** A browser context with the super admin's session. */
+async function signedIn(browser: Browser, cookie: string, scale: number, theme: "light" | "dark" = "light"): Promise<BrowserContext> {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, deviceScaleFactor: scale, timezoneId: ZONE });
   const [name, value] = cookie.split("=") as [string, string];
   await context.addCookies([{ name, value, domain: "127.0.0.1", path: "/" }]);
   // The demo and the screenshots show the pages, not the notes a first visit gets. boot.js does the same.
@@ -319,34 +325,12 @@ function check(dir: string): string[] {
   return broken;
 }
 
-/** The README and landing-page screenshots, from the live server so they match the demo, and the share image. */
-async function screenshots(browser: Browser, cookie: string, dir: string): Promise<void> {
-  const context = await signedIn(browser, cookie, 2);
-  const page = await context.newPage();
-  mkdirSync(dir, { recursive: true });
-  for (const [file, path] of [
-    ["monitor.png", "/projects/portal/monitors/2"],
-    ["status.png", "/status/payments"],
-    ["monitors.png", "/projects/portal/monitors"],
-    ["tickets.png", "/projects/portal/tickets"],
-    ["incident.png", "/projects/payments/incidents/6"],
-    ["heartbeat.png", "/projects/portal/heartbeats/1"],
-    ["history.png", "/status/payments/history"],
-    ["changelog.png", "/status/portal/changelog"],
-  ] as const) {
-    await visit(page, path);
-    await page.screenshot({ path: join(dir, file) });
-  }
-  // The status page as its users mostly read it: on a phone. The landing page's hero shows it.
-  const phone = await browser.newPage({ viewport: { width: 390, height: 760 }, deviceScaleFactor: 3, colorScheme: "light" });
-  await visit(phone, "/status/payments");
-  await phone.screenshot({ path: join(dir, "status-phone.png") });
-  await phone.close();
-  // The 1200x630 link-preview image, drawn from site/og.html and the monitors screenshot above.
-  const og = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1, colorScheme: "light" });
-  await og.goto(`file://${join(ROOT, "site/og.html")}`);
-  await og.waitForLoadState("networkidle");
-  await og.screenshot({ path: join(dir, "og.png") });
+/** The 1200x630 link-preview image, drawn from site/og.html and the projects screenshot (landing.ts). */
+async function shareImage(browser: Browser, dir: string): Promise<void> {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, deviceScaleFactor: 1 });
+  await page.goto(`file://${join(ROOT, "site/og.html")}`);
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: join(dir, "og.png") });
 }
 
 await main();

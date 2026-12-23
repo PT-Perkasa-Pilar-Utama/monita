@@ -48,9 +48,11 @@ monita/
 ├── static/                    theme.js, favicon.svg, fonts; embedded by rust-embed
 ├── tests/                     Rust integration tests (temp-file DB, fake adapters)
 ├── e2e/                       Playwright on Bun: package.json, playwright.config.ts, specs/, demo/ (online demo build and its smoke test)
-├── site/                      build.ts, landing page, site.css, docs.js: the GitHub Pages site
+├── site/                      build.ts, index.html with landing.css and landing.js, site.css, docs.js: the GitHub Pages site;
+│                              benchmark.ts and images.ts (the comparison table and the README images)
 ├── scripts/                   smoke-cli.sh: `setup`, `service` and `probe install` as root on CI;
-│                              parity/ (the parity kit, scripts/parity/README.md)
+│                              parity/ (the parity kit, scripts/parity/README.md);
+│                              benchmark/ (Monita beside Uptime Kuma and Gatus, docs/guide/benchmark.md)
 ├── deploy/                    monita.service and monita-probe.service (systemd), monita.env.example,
 │                              Dockerfile, nginx/ (a reverse-proxy config and compose file)
 ├── .githooks/                 pre-commit

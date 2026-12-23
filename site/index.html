@@ -3,94 +3,241 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Monita: site reliability for every project your team ships</title>
-<meta name="description" content="Monita checks your team's URLs and cron jobs, opens an incident after two failed checks, alerts the people you choose by email, chat or PagerDuty, and shows it on a public status page. You host it yourself.">
+<title>Monita: know it's down before your users do</title>
+<meta name="description" content="Monita checks the websites and scheduled jobs of every project your team ships, alerts the people you choose when one fails, and shows the outage on a public status page. It runs on your own server.">
 <!-- og -->
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script src="assets/theme.js"></script>
 <link rel="stylesheet" href="assets/app.css">
 <link rel="stylesheet" href="assets/site.css">
+<link rel="stylesheet" href="assets/landing.css">
 <script src="assets/app.js" defer></script>
 <script src="assets/landing.js" defer></script>
 </head>
 <body class="site">
 <!-- topbar -->
 <main class="landing">
-  <section class="lp-hero">
-    <h1>Site reliability for every project your team ships.</h1>
-    <p>Monita checks the URLs and cron jobs of every project your team runs. When one fails, it opens an incident, alerts the people you choose, and shows the outage on a public status page. You run it on your own server.</p>
-    <div class="lp-cta">
-      <a class="btn btn--accent" href="demo/">Open the live demo</a>
-      <a class="btn" href="#get">Install Monita</a>
-    </div>
-    <div class="lp-shot" data-tilt>
-      <button class="lp-frame" type="button" data-zoom="0" aria-label="Enlarge the monitor page screenshot">
-        <span class="lp-frame__bar"><span></span><span></span><span></span><b>monita.example.com/projects/portal/monitors/2</b></span>
-        <img src="assets/monitor.png" alt="What the team sees: a monitor page with its uptime, last check, mean response time, a response-time chart and availability" width="2880" height="1800">
-      </button>
-      <div class="lp-phone">
-        <img class="lp-phone__moni" src="assets/brand/moni-peek.svg" alt="" width="296" height="156">
-        <button class="lp-phone__screen" type="button" data-zoom="1" aria-label="Enlarge the status page screenshot">
-          <img src="assets/status-phone.png" alt="What users see on a phone: the Payments status page says Settlement export is down, with 90 days of uptime for each system" width="1170" height="2280">
-        </button>
+
+  <!-- One outage, from 02:14 to 02:21. The page starts at the headline; each step after it changes
+       the phone and the line behind it. Without JavaScript the steps read as a list. -->
+  <section class="story night" data-story data-step="0">
+    <div class="story__stage">
+      <div class="story__outage" aria-hidden="true"></div>
+      <svg class="story__line" viewBox="0 0 1600 270" preserveAspectRatio="none" aria-hidden="true">
+        <defs><clipPath id="drawn"><rect data-drawn x="0" y="0" width="420" height="270"/></clipPath></defs>
+        <g clip-path="url(#drawn)"><path class="story__fill" data-fill d=""/><path class="story__trace" data-trace d=""/></g>
+      </svg>
+      <span class="story__now" data-now aria-hidden="true"></span>
+
+      <div class="story__words">
+        <div class="story__hero" data-hero>
+          <h1>Know it’s down before your users do.</h1>
+          <p>Monita checks the websites and scheduled jobs of every project your team ships, alerts the people you choose when one fails, and shows the outage on a public status page. It runs on your own server.</p>
+          <div class="lp-cta">
+            <a class="btn btn--accent" href="demo/">Open the live demo</a>
+            <a class="btn" href="#install">Install Monita</a>
+          </div>
+        </div>
+        <ol class="story__steps">
+          <li data-at="1"><time>02:14:30</time><h2>One failed check wakes nobody up.</h2><p>Monita checks the Checkout API every 30 seconds. A single dropped request is common, so it waits for the next check.</p></li>
+          <li data-at="2"><time>02:15:00</time><h2>The second failure in a row sends the alert.</h2><p>It opens an incident and tells the people you chose by email, Slack, Google Chat, Discord, Telegram, ntfy or PagerDuty. Each monitor can set its own count, from 1 to 99.</p></li>
+          <li data-at="3"><time>02:16:00</time><h2>The alert opens on the cause.</h2><p>The incident shows what failed, since when, and everything your team has said about it, on the phone you already have in your hand.</p></li>
+          <li data-at="4"><time>02:18:00</time><h2>Your users read the news from you.</h2><p>Your team posts one update and it appears on the public status page, next to the system that is down, so people do not have to write and ask.</p></li>
+          <li data-at="5"><time>02:21:30</time><h2>The first good check closes the incident.</h2><p>Monita sends the recovery with how long it took, and the outage stays in the 90-day history that everyone can see.</p></li>
+        </ol>
+      </div>
+
+      <div class="phone" aria-hidden="true">
+        <div class="phone__screen">
+          <div class="phone__bar"><span data-clock>02:15</span><svg viewBox="0 0 54 14"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="5.5" width="3" height="7.5" rx="1"/><rect x="10" y="3" width="3" height="10" rx="1"/><rect x="15" y="0.5" width="3" height="12.5" rx="1"/><rect x="27.6" y="1.6" width="21.8" height="10.8" rx="3.2" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="29.4" y="3.4" width="15" height="7.2" rx="1.6"/><rect x="51" y="5" width="1.8" height="4" rx=".9" opacity=".5"/></svg></div>
+          <div class="phone__lock">
+            <p class="phone__date">Wednesday 23 December</p>
+            <p class="phone__time" data-clock>02:15</p>
+            <div class="note note--down">
+              <span class="note__app"><svg viewBox="0 0 20 20"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8a1.5 1.5 0 0 1-1.5 1.5H9l-4 3.2V14h-.5A1.5 1.5 0 0 1 3 12.5z"/></svg></span>
+              <p><b>On-call chat</b><i>now</i></p>
+              <p class="note__title"><span></span>Critical: Checkout API is down</p>
+              <p>Payments</p>
+              <p>Cause: HTTP 503, expected 2xx after 2 checks</p>
+            </div>
+            <img class="phone__moni" src="assets/brand/moni-peek.svg" alt="" width="296" height="156">
+          </div>
+          <img class="phone__shot" data-on="3" src="assets/story-incident.png" alt="" width="780" height="1588">
+          <img class="phone__shot" data-on="4" src="assets/story-down.png" alt="" width="780" height="1588">
+          <img class="phone__shot" data-on="5" src="assets/story-up.png" alt="" width="780" height="1588">
+          <div class="note note--up">
+            <span class="note__app"><svg viewBox="0 0 20 20"><path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v8a1.5 1.5 0 0 1-1.5 1.5H9l-4 3.2V14h-.5A1.5 1.5 0 0 1 3 12.5z"/></svg></span>
+            <p><b>On-call chat</b><i>now</i></p>
+            <p class="note__title"><span></span>Resolved: Checkout API is up</p>
+            <p>Payments</p>
+            <p>Down for: 6m 30s</p>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
-  <section class="lp-section" id="parts">
-    <h2>What Monita keeps for each project</h2>
-    <p class="lp-lead">A project in Monita has monitors, heartbeats, incidents, tickets and a changelog. Moni, the Monita mascot, shows what each one does. The same drawings sit at the foot of each page in the app.</p>
-    <ul class="lp-parts">
-      <li>
-        <!-- scene:monitors -->
-        <div><h3>Monitors</h3><p>Monita checks a health URL, a TCP port, a DNS name or a host by ping, every 30, 60, 180 or 300 seconds. An HTTP check can send a POST with headers, require a word in the body, and warn before its certificate expires. Add locations to check from more than one place.</p><a href="docs/monitors/">How monitors work</a></div>
-      </li>
-      <li>
-        <!-- scene:heartbeats -->
-        <div><h3>Heartbeats</h3><p>A scheduled job calls its ping URL when it finishes. If the call does not arrive within the period and the grace time, Monita opens an incident. A call to <code>/fail</code> opens one at once.</p><a href="docs/heartbeats/">How heartbeats work</a></div>
-      </li>
-      <li>
-        <!-- scene:incidents -->
-        <div><h3>Incidents</h3><p>Failed checks open an incident, an alert goes out by email and to Slack, Discord, Telegram, ntfy or PagerDuty, and the first passing check closes it. The team posts updates to the public status page, and plans maintenance windows that raise no alarm.</p><a href="docs/incidents/">How incidents work</a></div>
-      </li>
-      <li>
-        <!-- scene:tickets -->
-        <div><h3>Tickets</h3><p>Users report bugs from the status page or from your app. The tech lead sorts the reports on a ticket board. A report stays private until it leaves Triage, and its description never becomes public.</p><a href="docs/tickets/">How tickets work</a></div>
-      </li>
-      <li>
-        <!-- scene:changelog -->
-        <div><h3>Changelog</h3><p>The team writes each release into the project's changelog. Users read the releases on the status page, newest first.</p><a href="docs/changelog/">How the changelog works</a></div>
-      </li>
-    </ul>
-  </section>
-
-  <section class="lp-section" id="team">
-    <h2>Built for every team in the IT department</h2>
-    <p class="lp-lead">One Monita serves every project. Each tech lead runs their own projects, and the department sees all of them in one place.</p>
-    <ul class="lp-limits">
-      <li><b>Roles that match the department.</b> A super admin runs Monita, each tech lead manages the projects they own, and a supervisor sees every project without changing anything.</li>
-      <li><b>Alerts where your team already talks.</b> Each project has alert cards for email lists, Slack and Google Chat, Discord, Telegram, ntfy and PagerDuty, and each card listens to critical alerts, warnings or both. One shared Telegram bot connects a chat with a link.</li>
-      <li><b>Planned work stays quiet.</b> A maintenance window keeps its monitors and heartbeats from opening incidents or sending alerts, and the charts draw it as stripes. A window that runs long can get more time while it is active.</li>
-      <li><b>Checks from more than one place.</b> Run <code>monita probe</code> on another machine, and an incident opens only when enough places agree that a service is down.</li>
-      <li><b>Pause, pin and sort.</b> Pause or resume up to 100 monitors at once, pin the projects you watch most, and mark an incident as planned work or a false alarm so it leaves the uptime numbers.</li>
-      <li><b>Scripts and pipelines can drive it.</b> An API key can only issue ticket reference IDs, read a project, or also change its monitors, heartbeats, incidents and maintenance windows.</li>
-      <li><b>Sign-in with a second factor.</b> Anyone can add an authenticator app code to their password, with recovery codes for a lost phone.</li>
-      <li><b>Certificates do not expire by surprise.</b> An HTTPS monitor can warn 7, 14 or 30 days before its certificate runs out.</li>
-    </ul>
-  </section>
-
-  <section class="lp-section lp-get" id="get">
-    <div>
-      <h2>Small enough to run on a server you already have</h2>
-      <ul class="lp-motto">
-        <li><b>One program and one file.</b> Monita is a single binary that keeps all its data in one SQLite file. It does not need Docker, a separate database or a message queue.</li>
-        <li><b>Light on memory.</b> In a Docker test on a Mac, Monita used about 4 MiB of memory, as <code>docker stats</code> reports it, while it checked 500 URLs every minute. Uptime Kuma used 236 MiB in the same test. A server with 512 MB of memory and 5 GB of disk is enough to start. <a href="#benchmark">See the benchmark.</a></li>
-        <li><b>Easy to connect.</b> A project needs a health URL, one curl line per cron job and, for bug reports, two HTTP calls. <a href="#connect">See each one below.</a></li>
-        <li><b>Alerts survive a restart.</b> Monita saves every alert before it sends it, and it tries again after a failed delivery or a restart. A slow mail server never delays a check.</li>
-      </ul>
+  <section class="lp-wide">
+    <div class="lp-head">
+      <h2>One Monita watches every project you run.</h2>
+      <p>Each tech lead looks after their own projects, and the whole department sees them on one screen, with a line for each project's response time and a mark where something was down.</p>
     </div>
+    <figure class="lp-screen" data-grow><img class="by-day" src="assets/projects.png" alt="The Projects page with a chart of the last 24 hours for every project" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/projects-dark.png" alt="The Projects page with a chart of the last 24 hours for every project" width="2880" height="1800" loading="lazy"></figure>
+  </section>
+
+  <section class="lp-band lp-split" id="size">
+    <div class="lp-head">
+      <h2>The whole program is one <!-- fact:binary --> file.</h2>
+      <p>It keeps all its data in a single SQLite file beside it, so there is no database server or message queue to run. A small server that you already have is enough for it.</p>
+    </div>
+    <!-- scale -->
+  </section>
+
+  <section class="lp-wide" id="benchmark">
+    <div class="lp-head">
+      <h2>We measured it beside the tools you know.</h2>
+      <p>Monita, Uptime Kuma and Gatus each did the same work, alone in Docker on the same machine: 500 web checks every minute. Better Stack is a hosted service, so what we can compare is its price.</p>
+    </div>
+    <!-- benchmark -->
+  </section>
+
+  <section class="lp-band" id="look">
+    <div class="lp-head">
+      <h2>Take a closer look.</h2>
+      <p>These are the real pages, filled with the sample projects from the demo.</p>
+    </div>
+    <div class="look" data-looks>
+      <ul class="look__list">
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="true" aria-controls="look-0" data-look="0">Monitors</button></h3>
+          <div class="look__text" id="look-0"><p>Watch a website, a TCP port, a DNS name or a host by ping, every 30 seconds to 5 minutes. A web check can send headers and a body, look for a word in the answer, and warn you before the certificate expires.</p><a href="docs/monitors/">How monitors work</a></div>
+        </li>
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="false" aria-controls="look-1" data-look="1">Heartbeats</button></h3>
+          <div class="look__text" id="look-1" hidden><p>A scheduled job calls its own address when it finishes. When the call does not arrive in time, Monita opens an incident, and a call to <code>/fail</code> opens one at once.</p><a href="docs/heartbeats/">How heartbeats work</a></div>
+        </li>
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="false" aria-controls="look-2" data-look="2">Incidents</button></h3>
+          <div class="look__text" id="look-2" hidden><p>Each incident keeps its cause, its timeline and the updates your team posts. After it is resolved, you can write a post-mortem from a template and send it as a PDF.</p><a href="docs/incidents/">How incidents work</a></div>
+        </li>
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="false" aria-controls="look-3" data-look="3">Status page</button></h3>
+          <div class="look__text" id="look-3" hidden><p>Every project gets a public page with 90 days of uptime, current problems and past ones. You choose which systems and which tabs people see.</p><a href="docs/status-page/">How status pages work</a></div>
+        </li>
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="false" aria-controls="look-4" data-look="4">Tickets</button></h3>
+          <div class="look__text" id="look-4" hidden><p>People report bugs from the status page or from your own app, and your team sorts them on a board. A report stays private until it leaves Triage, and its description never becomes public.</p><a href="docs/tickets/">How tickets work</a></div>
+        </li>
+        <li class="look__item">
+          <h3><button type="button" aria-expanded="false" aria-controls="look-5" data-look="5">Changelog</button></h3>
+          <div class="look__text" id="look-5" hidden><p>Write what changed in each release, and people read it on the status page, one version at a time.</p><a href="docs/changelog/">How the changelog works</a></div>
+        </li>
+      </ul>
+      <div class="look__stage">
+        <figure class="look__shot is-on" data-shot="0"><img class="by-day" src="assets/monitor.png" alt="A monitor page with its uptime, last check, mean response time and a response-time chart" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/monitor-dark.png" alt="A monitor page with its uptime, last check, mean response time and a response-time chart" width="2880" height="1800" loading="lazy"></figure>
+        <figure class="look__shot" data-shot="1"><img class="by-day" src="assets/heartbeat.png" alt="A heartbeat page with its schedule, its deadline and the pings it received" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/heartbeat-dark.png" alt="A heartbeat page with its schedule, its deadline and the pings it received" width="2880" height="1800" loading="lazy"></figure>
+        <figure class="look__shot" data-shot="2"><img class="by-day" src="assets/incident.png" alt="An open incident with its cause, timeline and status updates" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/incident-dark.png" alt="An open incident with its cause, timeline and status updates" width="2880" height="1800" loading="lazy"></figure>
+        <figure class="look__shot" data-shot="3"><img class="by-day" src="assets/status.png" alt="A public status page with 90 days of uptime for each system" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/status-dark.png" alt="A public status page with 90 days of uptime for each system" width="2880" height="1800" loading="lazy"></figure>
+        <figure class="look__shot" data-shot="4"><img class="by-day" src="assets/tickets.png" alt="The ticket board with the Triage, Backlog, In progress and Done columns" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/tickets-dark.png" alt="The ticket board with the Triage, Backlog, In progress and Done columns" width="2880" height="1800" loading="lazy"></figure>
+        <figure class="look__shot" data-shot="5"><img class="by-day" src="assets/changelog.png" alt="The Changelog tab of a status page with the latest release" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/changelog-dark.png" alt="The Changelog tab of a status page with the latest release" width="2880" height="1800" loading="lazy"></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="lp-wide" id="team">
+    <div class="lp-head">
+      <h2>Built for a whole IT department.</h2>
+      <p>These are the parts you need once more than one person and more than one project depend on it.</p>
+    </div>
+    <div class="bento">
+      <article class="cell cell--lang">
+        <div class="cell__text"><h3>Status pages in two languages</h3><p>Turn on Indonesian for a project, and visitors switch between EN and ID, or open a link that already has the language in it.</p></div>
+        <div class="cell__phones"><div class="cell__phone"><img class="by-day" src="assets/phone-en.png" alt="A status page on a phone in English" width="780" height="1240" loading="lazy"><img class="by-night" src="assets/phone-en-dark.png" alt="A status page on a phone in English" width="780" height="1240" loading="lazy"></div><div class="cell__phone"><img class="by-day" src="assets/phone-id.png" alt="The same status page in Indonesian" width="780" height="1240" loading="lazy"><img class="by-night" src="assets/phone-id-dark.png" alt="The same status page in Indonesian" width="780" height="1240" loading="lazy"></div></div>
+      </article>
+      <article class="cell cell--places">
+        <svg viewBox="0 0 320 150" role="img" aria-label="Two of three places reach the service, so no incident opens"><path class="ln" d="M160 116 60 40M160 116V34"/><path class="ln ln--bad" d="M160 116 260 40"/><g class="ok"><circle cx="60" cy="36" r="16"/><path d="m53 36 5 5 9-10"/></g><g class="ok"><circle cx="160" cy="30" r="16"/><path d="m153 30 5 5 9-10"/></g><g class="bad"><circle cx="260" cy="36" r="16"/><path d="m254 30 12 12m0-12-12 12"/></g><g class="svc"><rect x="106" y="104" width="108" height="34" rx="10"/><text x="160" y="126" text-anchor="middle">Checkout API</text></g></svg>
+        <div class="cell__text"><h3>Checks from more than one place</h3><p>Run <code>monita probe</code> on another machine, and an incident opens only when enough places agree that a service is down.</p></div>
+      </article>
+      <article class="cell cell--quiet">
+        <div class="tape" aria-hidden="true"><span>Bank gateway upgrade</span><span>22:00 to 23:30</span></div>
+        <div class="cell__text"><h3>Planned work stays quiet</h3><p>A maintenance window opens no incident and sends no alert, and visitors see your message about it.</p></div>
+      </article>
+      <article class="cell cell--bug">
+        <div class="bug" aria-hidden="true"><p><b>#7</b> Export button stays grey</p><div><img class="by-day" src="assets/monitors.png" alt="" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/monitors-dark.png" alt="" width="2880" height="1800" loading="lazy"><img class="by-day" src="assets/phone-en.png" alt="" width="780" height="1240" loading="lazy"><img class="by-night" src="assets/phone-en-dark.png" alt="" width="780" height="1240" loading="lazy"><img class="by-day" src="assets/incident.png" alt="" width="2880" height="1800" loading="lazy"><img class="by-night" src="assets/incident-dark.png" alt="" width="2880" height="1800" loading="lazy"></div></div>
+        <div class="cell__text"><h3>Bug reports with pictures</h3><p>A report carries up to four images. Monita checks each one before it saves it, removes where a photo was taken, and shows it only to your team.</p></div>
+      </article>
+      <article class="cell cell--code">
+        <p class="code6" aria-hidden="true"><span>4</span><span>8</span><span>2</span><span>9</span><span>1</span><span>6</span></p>
+        <div class="cell__text"><h3>Sign-in with a second factor</h3><p>Anyone can add a code from an authenticator app, with recovery codes for a lost phone.</p></div>
+      </article>
+      <article class="cell cell--roles">
+        <dl><div><dt>Super admin</dt><dd>Runs Monita and invites people</dd></div><div><dt>Tech lead</dt><dd>Manages the projects they own</dd></div><div><dt>Supervisor</dt><dd>Sees every project and changes nothing</dd></div><div><dt>API key</dt><dd>Reads or changes one project</dd></div></dl>
+        <div class="cell__text"><h3>Everyone gets the access they need</h3><p>Three roles cover the department, and a key gives your scripts the same limits.</p></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="lp-band lp-split" id="connect">
+    <div class="lp-head">
+      <h2>Your project connects over plain HTTP.</h2>
+      <p>There is no library or agent to add. Monita calls your health address, and your jobs and your backend call Monita.</p>
+    </div>
+    <div class="lp-panel" data-tabs>
+<div class="lp-tabs">
+        <div class="lp-tabs__list" role="tablist" aria-label="Connections">
+          <button role="tab" type="button" id="tab-0" aria-controls="panel-0" aria-selected="true">Watch a URL</button>
+          <button role="tab" type="button" id="tab-1" aria-controls="panel-1" aria-selected="false">Report from a cron job</button>
+          <button role="tab" type="button" id="tab-2" aria-controls="panel-2" aria-selected="false">Alert your chat</button>
+          <button role="tab" type="button" id="tab-3" aria-controls="panel-3" aria-selected="false">Show status in your app</button>
+          <button role="tab" type="button" id="tab-4" aria-controls="panel-4" aria-selected="false">Take bug reports</button>
+        </div>
+        <div class="lp-tabs__panel" role="tabpanel" id="panel-0" aria-labelledby="tab-0">
+          <p>Add a monitor with your health URL in the dashboard. Every 30, 60, 180 or 300 seconds, Monita makes this request. An answer with a 2xx status within 10 seconds passes. You can also require a word in the body.</p>
+<pre class="code"><code class="language-sh">curl -fsS -m 10 https://shop.example.com/healthz</code></pre>
+        </div>
+        <div class="lp-tabs__panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>
+          <p>Add a heartbeat and copy its URL. The job calls the URL when it finishes. If the call does not arrive in time, Monita opens an incident. A call to <code>/fail</code> opens one at once, and the first kilobyte of its body becomes the cause.</p>
+<pre class="code"><code class="language-sh">0 2 * * * /opt/jobs/backup.sh &amp;&amp; curl -fsS -m 10 https://monita.example.com/ping/&lt;token&gt;</code></pre>
+        </div>
+        <div class="lp-tabs__panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
+          <p>Add an alert card in the project's alert settings and paste a Slack or Google Chat incoming-webhook URL. Monita posts JSON like this when an incident opens and when it closes. Other cards send to Discord, Telegram, ntfy, PagerDuty or a list of email addresses, and the project owner gets an email by default.</p>
+<pre class="code"><code class="language-json">{
+  "text": "[CRITICAL] Payments / API health is down: HTTP 503, expected 2xx after 2 checks",
+  "event": "incident.opened",
+  "project": "payments",
+  "source": "API health",
+  "severity": "critical",
+  "cause": "HTTP 503, expected 2xx after 2 checks",
+  "incident_url": "https://monita.example.com/projects/payments/incidents/42",
+  "at": 1792137600
+}</code></pre>
+        </div>
+        <div class="lp-tabs__panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
+          <p>Link to the project's public status page, or build your own page from its JSON. The endpoint is public and allows requests from any origin. The project's status page settings also offer an HTML template that reads it.</p>
+<pre class="code"><code class="language-sh">curl -s https://monita.example.com/api/v1/public/status/payments?days=30</code></pre>
+<pre class="code"><code class="language-json">{ "data": { "overall": "down", "items": [ { "name": "API health", "state": "down", "uptime_90d": 99.95 } ] } }</code></pre>
+        </div>
+        <div class="lp-tabs__panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" hidden>
+          <p>Your backend asks Monita for a reference ID with the project's API key and gives it to the user. The user then sends a ticket with it, from your app or from the status page. Monita stores only a hash of the ID, so it never learns who the user is.</p>
+<pre class="code"><code class="language-sh">curl -s -X POST https://monita.example.com/api/v1/ref-ids \
+  -H "Authorization: Bearer $MONITA_KEY" -H 'content-type: application/json' \
+  -d '{"single_use": false}'
+
+curl -s -X POST https://monita.example.com/api/v1/tickets -H 'content-type: application/json' \
+  -d '{"ref_id": "rf_...", "title": "Checkout button does nothing", "description": "I click Pay and nothing happens."}'</code></pre>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="lp-wide lp-split" id="install">
+    <div class="lp-head">
+      <h2>Install it on a server you already have.</h2>
+      <p>It takes 512 MB of memory and 5 GB of disk to start.</p>
+    </div>
+    <div class="lp-panel">
     <div class="lp-install" data-tabs>
-      <h3>Install</h3>
       <div class="lp-tabs__list" role="tablist" aria-label="Install on">
         <button role="tab" type="button" id="install-tab-0" aria-controls="install-panel-0" aria-selected="true">Linux</button>
         <button role="tab" type="button" id="install-tab-1" aria-controls="install-panel-1" aria-selected="false">macOS</button>
@@ -139,167 +286,26 @@ docker run --rm -it -v monita-data:/data -e MONITA_ENV=dev ghcr.io/pt-perkasa-pi
     </div>
   </section>
 
-  <section class="lp-section" id="benchmark">
-    <h2>Monita beside Uptime Kuma and Gatus</h2>
-    <p class="lp-lead">Each tool checked 500 URLs every 60 seconds against one local nginx, alone in Docker on an Apple M1 with 2 vCPU. Memory and CPU are what <code>docker stats</code> reported every 15 seconds for 5 minutes, after a 5-minute warm-up, on 2026-10-27.</p>
-    <div class="lp-bench" role="region" aria-label="Benchmark table" tabindex="0">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">500 checks a minute</th>
-            <th scope="col" class="lp-bench__us"><span class="lp-bench__tool"><img src="assets/brand/mark.svg" alt="" width="32" height="32">Monita 1.1.0</span></th>
-            <th scope="col"><span class="lp-bench__tool"><img class="lp-bench__kuma" src="assets/logos/uptime-kuma.svg" alt="" width="32" height="32">Uptime Kuma 2.5.6</span></th>
-            <th scope="col"><span class="lp-bench__tool"><img src="assets/logos/gatus.svg" alt="" width="32" height="32">Gatus</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr><th scope="row">Memory under load (median)</th><td class="lp-bench__us">3.6 MiB</td><td>236 MiB</td><td>45.5 MiB</td></tr>
-          <tr><th scope="row">CPU, share of one core</th><td class="lp-bench__us">0.7%</td><td>4.7%</td><td>3.3%</td></tr>
-          <tr><th scope="row">Checks done per minute, of 500</th><td class="lp-bench__us">500</td><td>464</td><td>500</td></tr>
-          <tr><th scope="row">Image download (arm64)</th><td class="lp-bench__us">6.5 MB</td><td>603 MB</td><td>24.5 MB</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="lp-bench__note">Uptime Kuma fell behind and did 464 of its 500 checks a minute. Gatus was the latest image, built on 2026-10-23. Checks of real sites over HTTPS cost more for every tool. The Uptime Kuma and Gatus logos belong to their projects.</p>
-  </section>
-
-  <section class="lp-section" id="connect">
-    <h2>How a project connects to Monita</h2>
-    <p class="lp-lead">Your project does not need a library or an agent. Monita calls your health URL, and your jobs and your backend call Monita over plain HTTP.</p>
-    <div class="lp-connect" data-tabs>
-      <svg class="lp-map" viewBox="0 0 560 360" role="img" aria-label="Your project's web server, cron jobs, app and backend on the left, Monita in the middle, and your team chat on the right, joined by the five connections listed beside the diagram.">
-        <rect class="lp-map__group" x="8" y="8" width="208" height="344" rx="14"/>
-        <text class="lp-map__title" x="24" y="34">Your project</text>
-        <g class="lp-map__node" data-node="0"><rect x="24" y="52" width="176" height="56" rx="10"/><text x="40" y="85">Web server</text></g>
-        <g class="lp-map__node" data-node="1"><rect x="24" y="128" width="176" height="56" rx="10"/><text x="40" y="161">Cron jobs</text></g>
-        <g class="lp-map__node" data-node="3"><rect x="24" y="204" width="176" height="56" rx="10"/><text x="40" y="237">Your app</text></g>
-        <g class="lp-map__node" data-node="4"><rect x="24" y="280" width="176" height="56" rx="10"/><text x="40" y="313">Your backend</text></g>
-        <rect class="lp-map__monita" x="300" y="150" width="120" height="120" rx="16"/>
-        <text class="lp-map__name" x="360" y="216" text-anchor="middle">Monita</text>
-        <g class="lp-map__node" data-node="2"><rect x="456" y="182" width="96" height="56" rx="10"/><text x="504" y="215" text-anchor="middle">Chat</text></g>
-        <path class="lp-map__link" data-link="0" id="link-0" d="M300 170 C 260 120, 240 80, 200 80"/>
-        <path class="lp-map__link" data-link="1" id="link-1" d="M200 156 C 250 156, 260 190, 300 190"/>
-        <path class="lp-map__link" data-link="2" id="link-2" d="M420 210 L 456 210"/>
-        <path class="lp-map__link" data-link="3" id="link-3" d="M200 232 C 250 232, 260 225, 300 225"/>
-        <path class="lp-map__link" data-link="4" id="link-4" d="M200 308 C 250 308, 270 260, 300 255"/>
-        <circle class="lp-map__dot" r="5"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#link-0"/></animateMotion></circle>
-        <circle class="lp-map__dot" r="5"><animateMotion dur="2.4s" begin="-1.9s" repeatCount="indefinite"><mpath href="#link-1"/></animateMotion></circle>
-        <circle class="lp-map__dot" r="5"><animateMotion dur="1.2s" begin="-0.3s" repeatCount="indefinite"><mpath href="#link-2"/></animateMotion></circle>
-        <circle class="lp-map__dot" r="5"><animateMotion dur="2.4s" begin="-1s" repeatCount="indefinite"><mpath href="#link-3"/></animateMotion></circle>
-        <circle class="lp-map__dot" r="5"><animateMotion dur="2.4s" begin="-0.5s" repeatCount="indefinite"><mpath href="#link-4"/></animateMotion></circle>
-      </svg>
-      <div class="lp-tabs">
-        <div class="lp-tabs__list" role="tablist" aria-label="Connections">
-          <button role="tab" type="button" id="tab-0" aria-controls="panel-0" aria-selected="true">Watch a URL</button>
-          <button role="tab" type="button" id="tab-1" aria-controls="panel-1" aria-selected="false">Report from a cron job</button>
-          <button role="tab" type="button" id="tab-2" aria-controls="panel-2" aria-selected="false">Alert your chat</button>
-          <button role="tab" type="button" id="tab-3" aria-controls="panel-3" aria-selected="false">Show status in your app</button>
-          <button role="tab" type="button" id="tab-4" aria-controls="panel-4" aria-selected="false">Take bug reports</button>
-        </div>
-        <div class="lp-tabs__panel" role="tabpanel" id="panel-0" aria-labelledby="tab-0">
-          <p>Add a monitor with your health URL in the dashboard. Every 30, 60, 180 or 300 seconds, Monita makes this request. An answer with a 2xx status within 10 seconds passes. You can also require a word in the body.</p>
-<pre class="code"><code class="language-sh">curl -fsS -m 10 https://shop.example.com/healthz</code></pre>
-        </div>
-        <div class="lp-tabs__panel" role="tabpanel" id="panel-1" aria-labelledby="tab-1" hidden>
-          <p>Add a heartbeat and copy its URL. The job calls the URL when it finishes. If the call does not arrive in time, Monita opens an incident. A call to <code>/fail</code> opens one at once, and the first kilobyte of its body becomes the cause.</p>
-<pre class="code"><code class="language-sh">0 2 * * * /opt/jobs/backup.sh &amp;&amp; curl -fsS -m 10 https://monita.example.com/ping/&lt;token&gt;</code></pre>
-          <div class="lp-track">
-            <canvas data-track aria-label="Pings arriving on a timeline. Three pings are missing, the deadline passes, and the next ping closes the incident." role="img"></canvas>
-            <p class="lp-track__state" data-track-state>Pings arriving on time</p>
-          </div>
-        </div>
-        <div class="lp-tabs__panel" role="tabpanel" id="panel-2" aria-labelledby="tab-2" hidden>
-          <p>Add an alert card in the project's alert settings and paste a Slack or Google Chat incoming-webhook URL. Monita posts JSON like this when an incident opens and when it closes. Other cards send to Discord, Telegram, ntfy, PagerDuty or a list of email addresses, and the project owner gets an email by default.</p>
-<pre class="code"><code class="language-json">{
-  "text": "[CRITICAL] Payments / API health is down: HTTP 503, expected 2xx after 2 checks",
-  "event": "incident.opened",
-  "project": "payments",
-  "source": "API health",
-  "severity": "critical",
-  "cause": "HTTP 503, expected 2xx after 2 checks",
-  "incident_url": "https://monita.example.com/projects/payments/incidents/42",
-  "at": 1792137600
-}</code></pre>
-        </div>
-        <div class="lp-tabs__panel" role="tabpanel" id="panel-3" aria-labelledby="tab-3" hidden>
-          <p>Link to the project's public status page, or build your own page from its JSON. The endpoint is public and allows requests from any origin. The project's status page settings also offer an HTML template that reads it.</p>
-<pre class="code"><code class="language-sh">curl -s https://monita.example.com/api/v1/public/status/payments?days=30</code></pre>
-<pre class="code"><code class="language-json">{ "data": { "overall": "down", "items": [ { "name": "API health", "state": "down", "uptime_90d": 99.95 } ] } }</code></pre>
-        </div>
-        <div class="lp-tabs__panel" role="tabpanel" id="panel-4" aria-labelledby="tab-4" hidden>
-          <p>Your backend asks Monita for a reference ID with the project's API key and gives it to the user. The user then sends a ticket with it, from your app or from the status page. Monita stores only a hash of the ID, so it never learns who the user is.</p>
-<pre class="code"><code class="language-sh">curl -s -X POST https://monita.example.com/api/v1/ref-ids \
-  -H "Authorization: Bearer $MONITA_KEY" -H 'content-type: application/json' \
-  -d '{"single_use": false}'
-
-curl -s -X POST https://monita.example.com/api/v1/tickets -H 'content-type: application/json' \
-  -d '{"ref_id": "rf_...", "title": "Checkout button does nothing", "description": "I click Pay and nothing happens."}'</code></pre>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="lp-section">
-    <h2>What Monita does when a check fails</h2>
-    <p class="lp-lead">This is the sequence for an HTTP monitor that checks every 30 seconds. A single failed check does not alert anyone, because one dropped request is common. The second failure in a row opens the incident. Each monitor can set its own count, from 1 to 99.</p>
-    <div class="lp-sim" data-sim>
-      <div class="lp-term">
-        <div class="lp-term__bar"><span></span><span></span><span></span><b>api.example.com/healthz</b></div>
-        <ol class="lp-log" data-log></ol>
-      </div>
-      <ol class="lp-steps">
-        <li data-step><b>The first check fails</b><span>HTTP 503. Monita waits for the next check.</span></li>
-        <li data-step><b>The second check fails</b><span>Two in a row open an automatic incident.</span></li>
-        <li data-step><b>Your team hears about it</b><span>An email to the addresses you list and a webhook to Slack, Discord, Telegram, ntfy or PagerDuty, through an outbox that retries.</span></li>
-        <li data-step><b>Users see it</b><span>The status page shows the incident and every update the team posts.</span></li>
-        <li data-step><b>The first passing check closes it</b><span>Monita sends a recovery alert with the downtime.</span></li>
-      </ol>
-    </div>
-  </section>
-
-  <section class="lp-section">
-    <h2>The pages your team and your users see</h2>
-    <p class="lp-lead">These screenshots come from the demo. Select one to see it at full size.</p>
-    <div class="lp-gallery">
-      <button type="button" data-zoom="2"><img src="assets/monitors.png" alt="The monitors of a project, each with its state, interval and response time" width="2880" height="1800" loading="lazy"><span>Every monitor of a project, with its state and response time</span></button>
-      <button type="button" data-zoom="3"><img src="assets/incident.png" alt="An open incident with its cause, timeline and status updates" width="2880" height="1800" loading="lazy"><span>An open incident with its cause and the updates the team posted</span></button>
-      <button type="button" data-zoom="4"><img src="assets/heartbeat.png" alt="A heartbeat with its schedule, last ping and the list of pings" width="2880" height="1800" loading="lazy"><span>A heartbeat with its deadline and the pings it received</span></button>
-      <button type="button" data-zoom="5"><img src="assets/status.png" alt="A project's public status page with 90 days of uptime per service" width="2880" height="1800" loading="lazy"><span>The public status page with 90 days of uptime</span></button>
-      <button type="button" data-zoom="6"><img src="assets/tickets.png" alt="The ticket board with triage, backlog, in progress and done" width="2880" height="1800" loading="lazy"><span>The ticket board where the tech lead sorts bug reports</span></button>
-      <button type="button" data-zoom="7"><img src="assets/changelog.png" alt="The Changelog tab of a status page with a project's latest release and its changes" width="2880" height="1800" loading="lazy"><span>The releases a project publishes on its status page</span></button>
-    </div>
-  </section>
-
-  <section class="lp-section">
-    <h2>What Monita does not do</h2>
-    <p class="lp-lead">Read these before you install it. Each one is a choice for version 1, and some of them can change.</p>
+  <section class="lp-band" id="limits">
+    <div class="lp-head"><h2>Read this before you install it.</h2></div>
     <ul class="lp-limits">
-      <li><b>It reads A and AAAA answers only.</b> A DNS check does not look at MX, TXT or CNAME records.</li>
-      <li><b>A ping check sends one echo.</b> It reports whether the host answered and how fast, not packet loss over many echoes.</li>
-      <li><b>It alerts by email, chat and PagerDuty.</b> It does not send text messages or make phone calls itself, and it has no on-call rotation of its own.</li>
-      <li><b>It signs people in with an email, a password and an optional authenticator code.</b> Single sign-on is not in version 1.</li>
-      <li><b>It keeps single checks for 7 days.</b> Daily summaries stay for good, so the uptime history stays complete.</li>
+      <li><h3>It does not phone you.</h3><p>Alerts go out by email, chat and PagerDuty. Better Stack calls and texts the person on duty and keeps a rota, and Monita does neither.</p></li>
+      <li><h3>It knows fewer services.</h3><p>Uptime Kuma sends to more than 90 notification services and checks things like game servers and Docker containers. Monita covers the ones listed on this page.</p></li>
+      <li><h3>It lives where you put it.</h3><p>If the server that runs Monita goes down, Monita goes down with it, so let <a href="docs/operations/">something outside watch it</a>.</p></li>
+      <li><h3>It has no single sign-on.</h3><p>People sign in with an email, a password and an optional authenticator code.</p></li>
+      <li><h3>It keeps single checks for 7 days.</h3><p>The daily summaries stay for good, so the uptime history is complete.</p></li>
+      <li><h3>It reads two kinds of DNS answer.</h3><p>A DNS check looks at A and AAAA records, and not at MX, TXT or CNAME.</p></li>
     </ul>
   </section>
 
   <section class="lp-final">
-    <img class="lp-final__moni" src="assets/brand/moni-friends.svg" alt="" width="1200" height="230" loading="lazy">
-    <h2>See it with real data first</h2>
-    <p>The demo is a copy of Monita with three sample projects, open incidents, a ticket board and changelogs. It runs in your browser and needs no account.</p>
+    <img src="assets/brand/moni-friends.svg" alt="" width="1200" height="230" loading="lazy">
+    <h2>Look around before you install anything.</h2>
+    <p>The demo is the real app with three sample projects. It runs in your browser, needs no account and saves nothing.</p>
     <div class="lp-cta"><a class="btn btn--accent" href="demo/">Open the live demo</a><a class="btn" href="docs/">Read the documentation</a></div>
   </section>
 
-  <dialog class="lp-zoom" data-zoom-dialog aria-label="Screenshot">
-    <img src="assets/monitor.png" alt="" width="2880" height="1800">
-    <p></p>
-    <div class="lp-zoom__nav">
-      <button class="btn" type="button" data-zoom-step="-1">Previous</button>
-      <button class="btn" type="button" data-zoom-step="1">Next</button>
-      <button class="btn" type="button" data-zoom-close>Close</button>
-    </div>
-  </dialog>
-
-  <footer class="foot-l"><span>MIT licensed. Made by PT. Perkasa Pilar Utama.</span><nav><a href="docs/">Documentation</a><a href="demo/">Demo</a><a href="https://github.com/PT-Perkasa-Pilar-Utama/monita">GitHub</a></nav></footer>
+  <footer class="foot-l"><span>MIT licensed. Made by PT. Perkasa Pilar Utama.</span><nav><a href="docs/">Documentation</a><a href="docs/benchmark/">Benchmark</a><a href="demo/">Demo</a><a href="https://github.com/PT-Perkasa-Pilar-Utama/monita">GitHub</a></nav></footer>
 </main>
 </body>
 </html>

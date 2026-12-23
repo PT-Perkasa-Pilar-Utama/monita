@@ -10,8 +10,8 @@ Layout: admin = a 56px top bar and a 44px project tab bar in one sticky band, th
 @font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("/static/fonts/geist-mono-latin-400.woff2") format("woff2"); }
 @font-face { font-family: "Geist Mono"; font-style: normal; font-weight: 500; font-display: swap; src: url("/static/fonts/geist-mono-latin-500.woff2") format("woff2"); }
 /* @fonts-end */
-:root {
-  /* Scheme: dark (Lunear) */
+:root, .night {
+  /* Scheme: dark (Lunear). `.night` keeps it whatever the theme: the top of the landing page. */
   --bg: #08090a;
   --bg-2: #0f1011;
   --fg: #f7f8f8;
@@ -87,8 +87,6 @@ Layout: admin = a 56px top bar and a 44px project tab bar in one sticky band, th
   --ease: cubic-bezier(.25, .46, .45, .94);
   --dur: 160ms;
 
-  /* The sticky top bar and tab bar together; sticky panels sit under it. */
-  --bar-h: 101px;
   --nav-current: color-mix(in srgb, var(--accent) 14%, transparent);
   /* A card that sits on the page: the active side link and the active top-bar area. */
   --raised: var(--bg-3);

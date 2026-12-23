@@ -9,6 +9,7 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { benchmark, binary, scale } from "./benchmark";
 import { highlight } from "./highlight";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -27,7 +28,7 @@ export function ogTags(title: string, description: string, path: string): string
 <meta property="og:image" content="${SITE_URL}assets/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Monita: find out a service is down before your users write to you.">
+<meta property="og:image:alt" content="Monita: know it's down before your users do.">
 <meta name="twitter:card" content="summary_large_image">`;
 }
 
@@ -316,17 +317,6 @@ function versioned(html: string, assets: string): string {
   });
 }
 
-// The landing page's primitive scenes (make brand), inline so their --art-* colours follow the
-// theme. site.css holds the keyframes once, so each file's own <style> is dropped.
-function scenes(html: string): string {
-  return html.replace(/<!-- scene:(\w+) -->/g, (_, kind: string) =>
-    readFileSync(join(ROOT, `docs/assets/brand/scene-${kind}.svg`), "utf8")
-      .trim()
-      .replace(/<style>[\s\S]*?<\/style>/, "")
-      .replace(/ width="560" height="200"/, ' class="lp-parts__art"'),
-  );
-}
-
 function main(): void {
   const files = readdirSync(GUIDE).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3));
   const listed = new Set(GROUPS.flatMap((g) => g.pages));
@@ -339,25 +329,27 @@ function main(): void {
   for (const f of readdirSync(join(ROOT, "static/fonts"))) save(join(assets, "fonts", f), readFileSync(join(ROOT, "static/fonts", f)));
   copyFileSync(join(ROOT, "site/app.js"), join(assets, "app.js"));
   for (const f of ["theme.js", "favicon.svg"]) copyFileSync(join(ROOT, "static", f), join(assets, f));
-  for (const f of ["site.css", "docs.js", "landing.js"]) copyFileSync(join(import.meta.dir, f), join(assets, f));
+  for (const f of ["site.css", "docs.js", "landing.css", "landing.js"]) copyFileSync(join(import.meta.dir, f), join(assets, f));
   // The brand files (make brand), for the Brand page's previews and downloads.
   mkdirSync(join(assets, "brand"), { recursive: true });
   for (const f of readdirSync(join(ROOT, "docs/assets/brand"))) copyFileSync(join(ROOT, "docs/assets/brand", f), join(assets, "brand", f));
   for (const f of readdirSync(join(ROOT, "docs/assets/screens"))) copyFileSync(join(ROOT, "docs/assets/screens", f), join(assets, f));
-  // Other projects' logos for the landing page's benchmark table (site/logos/README.md).
-  mkdirSync(join(assets, "logos"), { recursive: true });
-  for (const f of readdirSync(join(import.meta.dir, "logos")).filter((f) => f.endsWith(".svg"))) copyFileSync(join(import.meta.dir, "logos", f), join(assets, "logos", f));
 
   const page = (file: string, html: string) => save(file, versioned(codeBlocks(html), assets));
   const pages = new Map([...listed].map((slug) => [slug, load(slug)]));
   for (const p of pages.values()) page(join(OUT, "docs", p.slug, "index.html"), pageHtml(pages, p));
   page(join(OUT, "docs", "index.html"), overview(pages));
-  page(join(OUT, "index.html"), scenes(readFileSync(join(import.meta.dir, "index.html"), "utf8")).replace("<!-- topbar -->", topbar("", "home"))
+  const landing = readFileSync(join(import.meta.dir, "index.html"), "utf8")
+    .replace("<!-- topbar -->", topbar("", "home"))
+    .replace("<!-- fact:binary -->", binary)
+    .replace("<!-- scale -->", scale())
+    .replace("<!-- benchmark -->", benchmark())
     .replace("<!-- og -->", ogTags(
-      "Monita: site reliability for every project your team ships",
-      "Monita checks your team's URLs and cron jobs, opens an incident after two failed checks, alerts the people you choose by email, chat or PagerDuty, and shows it on a public status page. You host it yourself.",
+      "Monita: know it's down before your users do",
+      "Monita checks the websites and scheduled jobs of every project your team ships, alerts the people you choose when one fails, and shows the outage on a public status page. It runs on your own server.",
       "",
-    )));
+    ));
+  page(join(OUT, "index.html"), landing);
   console.log(`site: ${pages.size} guide pages in ${OUT}`);
 }
 
