@@ -1,5 +1,5 @@
 {
-  "binary": "9.5 MB",
+  "binary": "9.4 MB",
   "tools": [
     {
       "key": "monita",
@@ -98,7 +98,7 @@
       "better": "lower",
       "cells": {
         "monita": {
-          "value": "9.7 MB",
+          "value": "9.6 MB",
           "note": "(5.0 MB)"
         },
         "arbo": {
@@ -207,7 +207,7 @@
       "about": "The same download once it is unpacked.",
       "unit": "MB",
       "values": {
-        "monita": 9.7,
+        "monita": 9.6,
         "arbo": 10.9,
         "kuma": 1782,
         "gatus": 51.6

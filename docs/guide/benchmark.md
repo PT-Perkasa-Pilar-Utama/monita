@@ -7,12 +7,12 @@ Monita, ARBO, Uptime Kuma and Gatus did the same work on the same machine at the
 | Resident memory (median) | 9.2 MiB | 18.6 MiB | 248 MiB | 75.0 MiB | — |
 | Processor, share of one core | 0.7% | 2.0% | 10.1% | 2.9% | — |
 | Checks completed per minute, of 500 | 500 | 500 | 500 | 500 | — |
-| Unpacked image (download) | 9.7 MB (5.0 MB) | 10.9 MB (5.0 MB) | 1.8 GB (619 MB) | 51.6 MB (26.4 MB) | — |
+| Unpacked image (download) | 9.6 MB (5.0 MB) | 10.9 MB (5.0 MB) | 1.8 GB (619 MB) | 51.6 MB (26.4 MB) | — |
 | Start to first answer, with 500 monitors | 0.16 s | 0.15 s | 1.69 s | 0.17 s | — |
 | Shortest interval between checks | 30 s | 30 s | 20 s | Any | 30 s |
 | Price a month for 500 monitors and 1 responder | $0 | $0 | $0 | $0 | $239 |
 
-Measured on 24 December 2026. The image size is that of Monita 1.4.1, which is 0.7 MB larger than 1.4.0 because its checks use HTTP/2 again.
+Measured on 24 December 2026. The image size is that of Monita 1.4.1, which is 0.6 MB larger than 1.4.0 because its checks use HTTP/2 again.
 
 ## What each tool did
 

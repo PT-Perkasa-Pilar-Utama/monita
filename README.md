@@ -39,7 +39,7 @@ Monita checks the websites and scheduled jobs of every project your team ships, 
 
 ## Benchmark
 
-<a href="docs/guide/benchmark.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.png"><img src="docs/assets/benchmark.png" alt="Benchmark. memory: Monita 9.2 MiB, ARBO 18.6 MiB, Uptime Kuma 248 MiB, Gatus 75.0 MiB; processor: Monita 0.7%, ARBO 2.0%, Uptime Kuma 10.1%, Gatus 2.9%; size on disk: Monita 9.7 MB (4.7 MB), ARBO 10.9 MB (5.0 MB), Uptime Kuma 1.8 GB (619 MB), Gatus 51.6 MB (26.4 MB); price a month: $0 for each of these, Better Stack $239" width="100%"></picture></a>
+<a href="docs/guide/benchmark.md"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/assets/benchmark-dark.png"><img src="docs/assets/benchmark.png" alt="Benchmark. memory: Monita 9.2 MiB, ARBO 18.6 MiB, Uptime Kuma 248 MiB, Gatus 75.0 MiB; processor: Monita 0.7%, ARBO 2.0%, Uptime Kuma 10.1%, Gatus 2.9%; size on disk: Monita 9.6 MB (4.7 MB), ARBO 10.9 MB (5.0 MB), Uptime Kuma 1.8 GB (619 MB), Gatus 51.6 MB (26.4 MB); price a month: $0 for each of these, Better Stack $239" width="100%"></picture></a>
 
 Each self-hosted tool ran in Docker on the same machine and checked 500 addresses every minute. Better Stack is hosted, so only its price and interval compare, and its price includes phone calls and text messages. [How we measured it](docs/guide/benchmark.md), with the script to repeat it.
 

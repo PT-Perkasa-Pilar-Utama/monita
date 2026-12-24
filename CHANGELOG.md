@@ -16,7 +16,7 @@ Checks use HTTP/2 again. If you run 1.4.0, upgrade to this version. There are no
 
 ### Changed
 
-- **Size**: the Linux x86-64 program is 9.5 MB with the HTTP/2 client. It was 8.8 MB in 1.4.0 and 13.9 MB in 1.3.0.
+- **Size**: the Linux x86-64 program is 9.4 MB with the HTTP/2 client. It was 8.8 MB in 1.4.0 and 13.9 MB in 1.3.0.
 
 ## [1.4.0] - 2026-12-24
 
