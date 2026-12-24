@@ -4,46 +4,38 @@
 
 use axum::{
     extract::Path,
-    http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header},
+    http::{HeaderMap, Method, StatusCode, Uri, header},
     response::{IntoResponse, Response},
 };
 use rust_embed::Embed;
+
+use super::compress;
 
 #[derive(Embed)]
 #[folder = "web/dist/"]
 struct Web;
 
 /// `/assets/<name>-<hash>.<ext>`: the name carries the content hash, so caching is safe for a year.
-/// The `.br` or `.gz` copy that `web/build.ts` made goes out when the browser takes it.
+/// `web/build.ts` leaves only the `.gz` copy, which goes out as it is to a client that takes gzip.
 pub async fn asset(Path(path): Path<String>, headers: HeaderMap) -> Response {
-    let name = format!("assets/{path}");
-    let Some(file) = Web::get(&name) else {
+    let Some(file) = Web::get(&format!("assets/{path}.gz")) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let mime = file.metadata.mimetype().to_string();
-    let packed = super::compress::precompressed(&headers)
-        .find_map(|(suffix, coding)| Web::get(&format!("{name}{suffix}")).map(|f| (f, coding)));
-    let (data, coding) = match packed {
-        Some((f, coding)) => (f.data, Some(coding)),
-        None => (file.data, None),
-    };
-    let mut res = (
-        [
-            (header::CONTENT_TYPE, mime),
-            (
-                header::CACHE_CONTROL,
-                "public, max-age=31536000, immutable".to_string(),
-            ),
-            (header::VARY, "accept-encoding".to_string()),
-        ],
-        data,
-    )
-        .into_response();
-    if let Some(coding) = coding {
-        res.headers_mut()
-            .insert(header::CONTENT_ENCODING, HeaderValue::from_static(coding));
+    let head = [
+        (header::CONTENT_TYPE, super::assets::content_type(&path)),
+        (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+        (header::VARY, "accept-encoding"),
+    ];
+    if compress::accepts(&headers, "gzip") {
+        return (head, [(header::CONTENT_ENCODING, "gzip")], file.data).into_response();
     }
-    res
+    match compress::gunzip(&file.data) {
+        Ok(plain) => (head, plain).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, path, "an embedded web file does not unpack");
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
 }
 
 /// The page shell for any GET no route claims. API and machine paths stay 404.
@@ -80,5 +72,37 @@ pub async fn fallback(method: Method, uri: Uri) -> Response {
             "The web frontend is not built, so run `make web` and build Monita again.",
         )
             .into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Without `make web` there are no files, and the loop has nothing to check.
+    #[tokio::test]
+    async fn an_asset_goes_out_packed_or_plain_as_the_client_asks() {
+        for file in Web::iter().filter_map(|f| f.strip_prefix("assets/").map(str::to_owned)) {
+            let name = file
+                .strip_suffix(".gz")
+                .expect("web/build.ts keeps only the gzip copy")
+                .to_owned();
+            let get = async |headers: HeaderMap| {
+                let res = asset(Path(name.clone()), headers).await;
+                assert_eq!(res.status(), StatusCode::OK);
+                assert_ne!(res.headers()["content-type"], "application/octet-stream");
+                assert_eq!(res.headers()["vary"], "accept-encoding");
+                let coding = res.headers().get("content-encoding").cloned();
+                let body = axum::body::to_bytes(res.into_body(), usize::MAX).await;
+                (coding, body.unwrap())
+            };
+            let mut gzip = HeaderMap::new();
+            gzip.insert("accept-encoding", "gzip, br".parse().unwrap());
+            let (coding, packed) = get(gzip).await;
+            assert_eq!(coding.unwrap(), "gzip");
+            let (coding, plain) = get(HeaderMap::new()).await;
+            assert!(coding.is_none());
+            assert_eq!(plain, compress::gunzip(&packed).unwrap());
+        }
     }
 }

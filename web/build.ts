@@ -1,5 +1,4 @@
 import { readdir } from "node:fs/promises";
-import { brotliCompressSync, constants, gzipSync } from "node:zlib";
 
 // Builds the frontend into web/dist: hashed files under assets/, index.html for the team app and
 // status.html for the public pages, which share the core in a chunk. Monita embeds the folder
@@ -11,12 +10,29 @@ const BASE = (process.env["MONITA_BASE"] ?? "").replace(/\/$/, "");
 const OUT = BASE ? "./dist-demo" : "./dist";
 await Bun.$`rm -rf ${OUT}`;
 
+// Every Phosphor icon carries six weights and the pages draw two (web/src/mount.tsx sets the default),
+// so the other four are cut out of each icon's file. A new weight needs its name taken off this list.
+const UNUSED_WEIGHTS = ["bold", "duotone", "light", "thin"];
+const weightEntry = new RegExp(`^  \\[\\n    "(?:${UNUSED_WEIGHTS.join("|")})",\\n[\\s\\S]*?^  \\],?\\n`, "gm");
+const twoWeights: Bun.BunPlugin = {
+  name: "two-icon-weights",
+  setup(build) {
+    build.onLoad({ filter: /@phosphor-icons[\\/]react[\\/]dist[\\/]defs[\\/][^\\/]+\.js$/ }, async ({ path }) => {
+      const text = await Bun.file(path).text();
+      const found = text.match(weightEntry)?.length ?? 0;
+      if (found !== UNUSED_WEIGHTS.length) throw new Error(`${path}: found ${found} unused weights, expected ${UNUSED_WEIGHTS.length}`);
+      return { contents: text.replace(weightEntry, ""), loader: "js" };
+    });
+  },
+};
+
 const result = await Bun.build({
   entrypoints: ["./src/main.tsx", "./src/public.tsx"],
   outdir: OUT,
   target: "browser",
   splitting: true,
   minify: true,
+  plugins: [twoWeights],
   naming: { entry: "assets/[name]-[hash].[ext]", chunk: "assets/[name]-[hash].[ext]", asset: "assets/[name]-[hash].[ext]" },
   define: { "process.env.NODE_ENV": JSON.stringify("production"), "process.env.MONITA_BASE": JSON.stringify(BASE) },
 });
@@ -85,13 +101,14 @@ ${preload.join("\n")}
 await Bun.write(`${OUT}/index.html`, await page(entryOf("main")));
 await Bun.write(`${OUT}/status.html`, await page(entryOf("public")));
 
-// Each file also ships as .br and .gz, which Monita sends to a browser that takes them
-// (src/platform/spa.rs): the JS goes from 1 MB to about 240 KB.
+// Monita embeds each file once, as gzip, and sends it as it is (src/platform/spa.rs): every browser
+// takes gzip, over plain HTTP too, and the JS goes from 1 MB to about 290 KB. A raw copy would add
+// 1 MB to the binary and a brotli copy 250 KB, to save a first visit about 40 KB.
 for (const name of BASE ? [] : await readdir(`${OUT}/assets`)) {
   if (!/\.(js|css)$/.test(name)) continue;
   const path = `${OUT}/assets/${name}`;
   const raw = new Uint8Array(await Bun.file(path).arrayBuffer());
-  await Bun.write(`${path}.br`, brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } }));
-  await Bun.write(`${path}.gz`, gzipSync(raw, { level: 9 }));
+  await Bun.write(`${path}.gz`, Bun.gzipSync(raw, { level: 12, library: "libdeflate" }));
+  await Bun.file(path).delete();
 }
 console.log(`web: ${result.outputs.length} files, entries ${rel(entryOf("main"))} and ${rel(entryOf("public"))}`);

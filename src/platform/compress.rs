@@ -1,5 +1,5 @@
 //! Compressed answers. JSON goes out as gzip, which every browser takes, over plain HTTP too.
-//! The web bundle ships precompressed as `.br` and `.gz` (`web/build.ts`), picked by `asset`.
+//! The web bundle is embedded as gzip only (`web/build.ts`) and goes out as it is (`spa::asset`).
 
 use axum::{
     body::Body,
@@ -101,11 +101,12 @@ fn gzip(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
     z.finish()
 }
 
-/// The precompressed copy of a web file to send: its file suffix and its `Content-Encoding`.
-pub fn precompressed(headers: &HeaderMap) -> impl Iterator<Item = (&'static str, &'static str)> {
-    [(".br", "br"), (".gz", "gzip")]
-        .into_iter()
-        .filter(move |(_, coding)| accepts(headers, coding))
+/// An embedded web file for the rare client that does not take gzip.
+pub fn gunzip(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    flate2::read::GzDecoder::new(bytes).read_to_end(&mut out)?;
+    Ok(out)
 }
 
 #[cfg(test)]

@@ -11,6 +11,18 @@ use rust_embed::Embed;
 #[folder = "static/"]
 struct Static;
 
+/// The `Content-Type` of an embedded file, by its extension: `web/build.ts` and `static/` hold no
+/// other kind (`every_embedded_file_has_a_content_type`).
+pub fn content_type(name: &str) -> &'static str {
+    match name.rsplit_once('.').map(|(_, ext)| ext) {
+        Some("js") => "text/javascript",
+        Some("css") => "text/css",
+        Some("svg") => "image/svg+xml",
+        Some("woff2") => "font/woff2",
+        _ => "application/octet-stream",
+    }
+}
+
 /// A year-long cache in a release build: `web/build.ts` puts a content hash in the theme script's
 /// URL, and the favicon and the fonts never change under their names.
 pub async fn serve(Path(path): Path<String>) -> Response {
@@ -24,10 +36,23 @@ pub async fn serve(Path(path): Path<String>) -> Response {
     };
     (
         [
-            (header::CONTENT_TYPE, file.metadata.mimetype().to_string()),
-            (header::CACHE_CONTROL, cache.to_string()),
+            (header::CONTENT_TYPE, content_type(&path)),
+            (header::CACHE_CONTROL, cache),
         ],
         file.data,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_embedded_file_has_a_content_type() {
+        assert!(Static::iter().count() > 0);
+        for name in Static::iter() {
+            assert_ne!(content_type(&name), "application/octet-stream", "{name}");
+        }
+    }
 }
