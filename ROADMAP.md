@@ -12,7 +12,7 @@ For released work, see [CHANGELOG.md](CHANGELOG.md).
 
 ## Done in 1.4
 
-- A Linux program of 8.8 MB with the pages inside, down from 13.9 MB, at about the same speed.
+- A Linux program of 9.5 MB with the pages inside, down from 13.9 MB, at about the same speed.
 - Pages that show only what needs a look: badges for exceptions, one panel at a time, and less text.
 
 ## Done in 1.3

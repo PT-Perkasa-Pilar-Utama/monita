@@ -1,5 +1,5 @@
 {
-  "binary": "8.8 MB",
+  "binary": "9.5 MB",
   "tools": [
     {
       "key": "monita",
@@ -93,13 +93,13 @@
     },
     {
       "name": "Size on disk",
-      "about": "With the download in brackets",
+      "about": "Monita 1.4.1, download in brackets",
       "unit": "Unpacked image",
       "better": "lower",
       "cells": {
         "monita": {
-          "value": "9.0 MB",
-          "note": "(4.7 MB)"
+          "value": "9.7 MB",
+          "note": "(5.0 MB)"
         },
         "arbo": {
           "value": "10.9 MB",
@@ -195,7 +195,7 @@
       "about": "What a server downloads to run each one.",
       "unit": "MB",
       "values": {
-        "monita": 4.7,
+        "monita": 5.0,
         "arbo": 5.0,
         "kuma": 618.9,
         "gatus": 26.4
@@ -207,7 +207,7 @@
       "about": "The same download once it is unpacked.",
       "unit": "MB",
       "values": {
-        "monita": 9.0,
+        "monita": 9.7,
         "arbo": 10.9,
         "kuma": 1782,
         "gatus": 51.6
@@ -226,5 +226,5 @@
       }
     }
   ],
-  "note": "Measured on 24 December 2026 in Docker on an Intel laptop, each tool with two processor cores of its own. ARBO is a rewrite of Monita 1.3.0 in the Blood language. Better Stack is a hosted service, so it has no program to measure. Its price is the published one, billed yearly, and it includes phone calls and text messages, which Monita does not send. The self-hosted tools need a server of your own. <a href=\"docs/benchmark/\">How we measured it</a>"
+  "note": "Measured on 24 December 2026 in Docker on an Intel laptop, each tool with two processor cores of its own. The size on disk is that of Monita 1.4.1. ARBO is a rewrite of Monita 1.3.0 in the Blood language. Better Stack is a hosted service, so it has no program to measure. Its price is the published one, billed yearly, and it includes phone calls and text messages, which Monita does not send. The self-hosted tools need a server of your own. <a href=\"docs/benchmark/\">How we measured it</a>"
 }

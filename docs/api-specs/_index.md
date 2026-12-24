@@ -1,7 +1,7 @@
 # Monita v1.4: API Specification
 
-**Version:** 1.4.0  
-**Date:** 2026-12-24  
+**Version:** 1.4.1  
+**Date:** 2026-12-25  
 **Author:** snowfluke  
 **Status:** Approved for build  
 **Phase:** 2 Design  

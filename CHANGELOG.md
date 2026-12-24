@@ -6,11 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-25
+
+Checks use HTTP/2 again. If you run 1.4.0, upgrade to this version. There are no migrations.
+
+### Fixed
+
+- **Checks share a connection again**: 1.4.0 sent every check over HTTP/1.1, so monitors of the same site each opened a connection of their own. On a network that drops some new connections, checks of healthy sites failed. Checks now use HTTP/2 where the server offers it, as in 1.3.0, and the checks of one server share a connection. A server that speaks only HTTP/2 can have an HTTP monitor again.
+
+### Changed
+
+- **Size**: the Linux x86-64 program is 9.5 MB with the HTTP/2 client. It was 8.8 MB in 1.4.0 and 13.9 MB in 1.3.0.
+
 ## [1.4.0] - 2026-12-24
 
 A smaller program and calmer pages. There are no migrations.
 
-**Before you upgrade:** HTTP checks now go out over HTTP/1.1. Web servers answer it even when they prefer HTTP/2. If you watch a server that speaks only HTTP/2, such as a bare gRPC service, make its monitor a TCP check, or it reads as down.
+**Use 1.4.1 instead.** In 1.4.0, HTTP checks go out over HTTP/1.1. On a network that drops some new connections, checks of healthy sites can fail, and a server that speaks only HTTP/2 reads as down.
 
 ### Changed
 
@@ -211,7 +223,8 @@ The first stable release. See the [release notes](https://github.com/PT-Perkasa-
 
 The first release: HTTP monitors, heartbeats, automatic and manual incidents, email and webhook alerts through an outbox, public status pages with a status JSON, bug tickets with ref IDs, and the `monita` command line for setup and the systemd service.
 
-[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.4.1...HEAD
+[1.4.1]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.1.0...v1.2.0
