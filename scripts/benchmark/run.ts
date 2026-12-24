@@ -1,8 +1,11 @@
 /**
- * Measures Monita, Uptime Kuma and Gatus on the same work: 500 HTTP checks every 60 seconds against
+ * Measures Monita, ARBO, Uptime Kuma and Gatus on the same work: 500 HTTP checks every 60 seconds against
  * one nginx, each tool alone in Docker. Method and limits: docs/guide/benchmark.md.
  *
- *   bun scripts/benchmark/run.ts [--context <docker context>] [--only monita] [--warm 300] [--measure 300]
+ *   bun scripts/benchmark/run.ts [--context <docker context>] [--only monita,arbo] [--warm 300] [--measure 300]
+ *
+ * `--image <image>` with one `--only` tool measures that image instead, such as a Monita that is not
+ * released yet. ARBO has no public image and runs on x86-64 only, so its own Dockerfile builds it here.
  *
  * It writes target/benchmark/<tool>.json and removes what it started. The checks are counted from
  * nginx's own log, so no tool reports on itself.
@@ -15,6 +18,7 @@ const { values: arg } = parseArgs({
   options: {
     context: { type: "string" },
     only: { type: "string" },
+    image: { type: "string" },
     warm: { type: "string", default: "300" },
     measure: { type: "string", default: "300" },
   },
@@ -55,6 +59,8 @@ const url = (n: number): string => `http://${TARGET}/m/${n}`;
 type Tool = {
   name: string;
   image: string;
+  /** A Git URL that `docker build` takes, for a tool whose registry has no public image. */
+  build?: string;
   port: number;
   /** A path that answers 200 once the tool is up. */
   health: string;
@@ -65,6 +71,21 @@ type Tool = {
 
 const start = (t: Tool): Promise<string> => docker(["run", "-d", "--name", TOOL, "--network", NET, "-v", `${DATA}:${t.run[0]}`, ...t.run.slice(1), t.image]);
 const waitUp = (t: Tool): Promise<string> => inTarget(`until curl -sfL -m 2 -o /dev/null http://${TOOL}:${t.port}${t.health}; do sleep 0.2; done`);
+
+/** Signs in and adds the 500 checks. ARBO is a rewrite of Monita and answers the same calls. */
+async function addThroughApi(t: Tool, email: string, password: string): Promise<void> {
+  // A project holds 100 monitors, so 500 take five projects.
+  await inTarget(`
+    set -e; B=http://${TOOL}:${t.port}; J=/tmp/jar
+    send() { curl -sf -b $J -c $J -H "Origin: $B" -H 'content-type: application/json' "$@"; }
+    send -d '{"email":"${email}","password":"${password}"}' $B/api/ui/login
+    for p in 1 2 3 4 5; do
+      slug=$(send -d "{\\"name\\":\\"Bench $p\\",\\"homepage_url\\":\\"https://example.com\\"}" $B/api/ui/projects | sed 's/.*"slug":"\\([^"]*\\)".*/\\1/')
+      for n in $(seq $(( (p - 1) * 100 + 1 )) $(( p * 100 ))); do
+        send -o /dev/null -d "{\\"name\\":\\"check $n\\",\\"kind\\":\\"http\\",\\"url\\":\\"http://${TARGET}/m/$n\\",\\"interval_s\\":\\"60\\",\\"timeout_s\\":\\"10\\",\\"expected_status\\":\\"2xx\\",\\"severity\\":\\"warning\\",\\"is_public\\":false,\\"method\\":\\"GET\\"}" $B/api/ui/projects/$slug/monitors
+      done
+    done`);
+}
 
 const TOOLS: Record<string, Tool> = {
   monita: {
@@ -78,17 +99,22 @@ const TOOLS: Record<string, Tool> = {
       await docker(["run", "--rm", "-i", "-v", `${DATA}:/data`, "-e", "MONITA_ENV=dev", this.image, "admin", "create", "--email", email], `${password}\n`);
       await start(this);
       await waitUp(this);
-      // A project holds 100 monitors, so 500 take five projects.
-      await inTarget(`
-        set -e; B=http://${TOOL}:7466; J=/tmp/jar
-        send() { curl -sf -b $J -c $J -H "Origin: $B" -H 'content-type: application/json' "$@"; }
-        send -d '{"email":"${email}","password":"${password}"}' $B/api/ui/login
-        for p in 1 2 3 4 5; do
-          slug=$(send -d "{\\"name\\":\\"Bench $p\\",\\"homepage_url\\":\\"https://example.com\\"}" $B/api/ui/projects | sed 's/.*"slug":"\\([^"]*\\)".*/\\1/')
-          for n in $(seq $(( (p - 1) * 100 + 1 )) $(( p * 100 ))); do
-            send -o /dev/null -d "{\\"name\\":\\"check $n\\",\\"kind\\":\\"http\\",\\"url\\":\\"http://${TARGET}/m/$n\\",\\"interval_s\\":\\"60\\",\\"timeout_s\\":\\"10\\",\\"expected_status\\":\\"2xx\\",\\"severity\\":\\"warning\\",\\"is_public\\":false,\\"method\\":\\"GET\\"}" $B/api/ui/projects/$slug/monitors
-          done
-        done`);
+      await addThroughApi(this, email, password);
+    },
+  },
+  arbo: {
+    name: "ARBO",
+    image: "arbo-monitor:0.1.1",
+    build: "https://github.com/ARBO-TEAM/arbo-monitor.git#v0.1.1",
+    port: 7466,
+    health: "/healthz",
+    run: ["/data", "-e", "ARBO_ENV=dev", "-e", `ARBO_BASE_URL=http://${TOOL}:7466`],
+    async setUp() {
+      const [email, password] = ["bench@example.com", "benchmark-password"];
+      await docker(["run", "--rm", "-i", "-v", `${DATA}:/data`, "-e", "ARBO_ENV=dev", this.image, "admin", "create", "--email", email], `${password}\n`);
+      await start(this);
+      await waitUp(this);
+      await addThroughApi(this, email, password);
     },
   },
   kuma: {
@@ -161,6 +187,14 @@ async function downloadBytes(image: string): Promise<number> {
 }
 type Layers = { layers: { size: number }[] };
 
+/** The same for an image built here, which no registry has compressed. */
+async function packedBytes(image: string): Promise<number> {
+  const p = Bun.spawn(["docker", ...(arg.context ? ["--context", arg.context] : []), "save", image], { stdout: "pipe" });
+  let n = 0;
+  for await (const chunk of p.stdout.pipeThrough(new CompressionStream("gzip"))) n += chunk.length;
+  return n;
+}
+
 /** The image's files once unpacked. */
 async function unpackedBytes(image: string): Promise<number> {
   const id = await docker(["create", image]);
@@ -175,13 +209,16 @@ async function unpackedBytes(image: string): Promise<number> {
 }
 
 async function measure(key: string): Promise<void> {
-  const t = TOOLS[key]!;
+  const t = TOOLS[key];
+  if (!t) throw new Error(`no tool "${key}": pick from ${Object.keys(TOOLS).join(", ")}`);
+  if (arg.image) t.image = arg.image;
   console.log(`${t.name}: ${t.image}`);
   await clean();
-  await online(() => docker(["pull", "-q", t.image]));
+  const local = t.build !== undefined || arg.image !== undefined;
+  if (!arg.image) await online(() => docker(t.build ? ["build", "-q", "-t", t.image, t.build] : ["pull", "-q", t.image]));
   // The size needs the registry, and a tag's size never changes, so a failed lookup leaves a gap in
   // the result and does not cost the run.
-  const download = await online(() => downloadBytes(t.image)).catch((e: Error) => {
+  const download = await (local ? packedBytes(t.image) : online(() => downloadBytes(t.image))).catch((e: Error) => {
     console.error(`  no download size: ${e.message.slice(0, 120)}`);
     return null;
   });
@@ -239,6 +276,7 @@ nginx -s reload`);
   console.log(JSON.stringify(result, null, 1));
 }
 
+if (arg.image && (!arg.only || arg.only.includes(","))) throw new Error("--image goes with one --only tool");
 try {
   for (const key of arg.only ? arg.only.split(",") : Object.keys(TOOLS)) await measure(key);
 } finally {
