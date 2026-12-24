@@ -14,7 +14,7 @@ A smaller program and calmer pages. There are no migrations.
 
 ### Changed
 
-- **Size**: the Linux x86-64 program is 8.7 MB, down from 13.9 MB, and answers every page as fast as before.
+- **Size**: the Linux x86-64 program is 8.8 MB, down from 13.9 MB. With 3 million stored checks, the project overview and the status page take about 6% longer and the monitor list about 6% less.
 - **Container image**: it holds the program, the CA certificates and nothing else, so it has no time zone files and no shell. It runs as the same non-root user, and your volumes work as they are.
 - **States**: only an exception is a badge. Up, Active, Running, Resolved and Fixed are plain green text, so Down and Issue stand out in a list. The coloured bars on the left of cards and menus are gone.
 - **Forms**: a question or a guide that you open from a side panel stays in that panel, and what you typed is kept. The post-mortem example shows under each heading of the form.
