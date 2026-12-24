@@ -19,8 +19,9 @@ argon2 = "0.6"
 # `multipart` reads a ticket form that carries images.
 axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.23"
-clap = { version = "4.6", features = ["derive"] }
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "charset"] }
+# Without `color` and `suggestions`: plain help text is enough for a dozen commands.
+clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
 getrandom = "0.4"
 # Already in the tree through axum: the gate on a ticket form's body implements its trait.
 http-body = "1.1"
@@ -28,7 +29,7 @@ http-body = "1.1"
 # The two-factor setup QR (v1.1).
 qrcode = { version = "0.15", default-features = false, features = ["std", "svg"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "pool", "hostname", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier"] }
-rust-embed = { version = "8.13", features = ["mime-guess"] }
+rust-embed = "8.13"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha1_smol = "1.0"
@@ -38,7 +39,8 @@ socket2 = "0.6"
 thiserror = "2.0"
 tokio = { version = "1.53", features = ["macros", "rt-multi-thread", "net", "process", "signal", "sync", "time"] }
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+# `MONITA_LOG` is read as `Targets`; `env-filter` would add a regex engine.
+tracing-subscriber = { version = "0.3", features = ["json"] }
 # SQLite itself, compiled in (`bundled`), so the binary needs no system library.
 rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
 # Compresses JSON answers (platform::compress).
@@ -56,6 +58,10 @@ zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 # Already built for tokio; this names it directly.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+# A query that answers a page of rows and its counts returns a tuple, named at the call.
+[lints.clippy]
+type_complexity = "allow"
 
 [dev-dependencies]
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "json"] }
@@ -86,10 +92,40 @@ opt-level = 3
 debug = false
 
 [profile.release]
-# Size over speed: fat LTO and opt-level "s" cut the binary by a quarter (25.8 to 19.4 MB on
-# macOS arm64). The checks wait on the network, not the CPU. The cost measured was an Argon2
-# sign-in hash at 20 ms instead of 16 ms. Measure again before changing either value.
+# Size over speed (NFR-07): the checks wait on the network, not the CPU. A panic still unwinds: an
+# upload that breaks a decoder, or a job that fails, must not end the server.
 lto = "fat"
-opt-level = "s"
+opt-level = "z"
 codegen-units = 1
 strip = true
+
+# The work that keeps a CPU busy stays at the level v1.3.0 shipped with.
+[profile.release.package.argon2]
+opt-level = "s"
+
+[profile.release.package.blake2]
+opt-level = "s"
+
+[profile.release.package.libsqlite3-sys]
+opt-level = "s"
+
+[profile.release.package.libdeflate-sys]
+opt-level = "s"
+
+[profile.release.package.miniz_oxide]
+opt-level = "s"
+
+[profile.release.package.oxipng]
+opt-level = "s"
+
+[profile.release.package.png]
+opt-level = "s"
+
+[profile.release.package.fdeflate]
+opt-level = "s"
+
+[profile.release.package.image-webp]
+opt-level = "s"
+
+[profile.release.package.zune-jpeg]
+opt-level = "s"

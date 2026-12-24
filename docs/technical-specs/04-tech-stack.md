@@ -45,7 +45,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 
 | Component | Technology | Justification |
 | --- | --- | --- |
-| Database | SQLite through rusqlite 0.43, SQLite compiled in (`bundled`) | The most tested database engine; one file, no server. Standard SQLite features only (decision Q47). |
+| Database | SQLite through rusqlite 0.43, SQLite compiled in (`bundled`) without full-text search, R-tree and extension loading (`.cargo/config.toml`) | The most tested database engine; one file, no server. Standard SQLite features only (decision Q47). |
 | Migrations | `platform::migrate`, numbered `.sql` files embedded with `include_str!` | No sqlx. See [06 section 6.6](06-data-model.md#66-migrations-and-seeding). |
 
 ## 4.5 Testing and CI

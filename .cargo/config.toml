@@ -1,0 +1,23 @@
+# SQLite without the parts Monita never calls: full-text search, R-tree, extension loading, planner
+# samples and a few introspection tables. `bundled` turns them on; these flags come after its own.
+[env]
+LIBSQLITE3_FLAGS = """
+-USQLITE_ENABLE_FTS3 -USQLITE_ENABLE_FTS3_PARENTHESIS -USQLITE_ENABLE_FTS5 -USQLITE_ENABLE_RTREE
+-USQLITE_ENABLE_DBSTAT_VTAB -USQLITE_ENABLE_STAT4 -USQLITE_ENABLE_COLUMN_METADATA -USQLITE_SOUNDEX
+-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION
+"""
+# No unwind tables for the C code in the Linux binaries: a panic never passes through it.
+CFLAGS_x86_64_unknown_linux_musl = "-fno-asynchronous-unwind-tables -fno-unwind-tables"
+CFLAGS_aarch64_unknown_linux_musl = "-fno-asynchronous-unwind-tables -fno-unwind-tables"
+
+# The release binaries for Linux. Relative relocations are packed (RELR): the static binary keeps its
+# random load address, and the table goes from 490 KB to a few. Functions with the same machine code
+# are kept once. Both need lld, which comes with the Rust toolchain.
+[target.'cfg(all(target_os = "linux", target_env = "musl"))']
+rustflags = ["-Clinker-flavor=ld.lld", "-Clink-arg=--pack-dyn-relocs=relr", "-Clink-arg=--icf=all"]
+
+[target.x86_64-unknown-linux-musl]
+linker = "rust-lld"
+
+[target.aarch64-unknown-linux-musl]
+linker = "rust-lld"
