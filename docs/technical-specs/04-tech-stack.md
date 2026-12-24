@@ -17,7 +17,7 @@ Every row was confirmed in the design grill on 2026-10-16.
 | Cookies | axum-extra 0.12 (`cookie` feature) | Session cookie handling. |
 | Forms and JSON | serde 1, serde_json 1 | Standard. |
 | Embedded files | rust-embed 8 | The built React app (`web/dist`), the theme script, the favicon and the fonts live inside the binary. |
-| HTTP client | reqwest 0.13, `rustls` | Probes and webhooks. No OpenSSL. |
+| HTTP client | reqwest 0.13, `rustls` | Probes and webhooks, over HTTP/1.1. No OpenSSL. |
 | Email | lettre 0.11, `tokio1-rustls` | SMTP. |
 | Password hash | argon2 0.6 | Default Argon2id parameters. |
 | Random tokens | getrandom 0.4 | Tokens and offsets, from the OS. |
