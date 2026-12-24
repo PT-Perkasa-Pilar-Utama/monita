@@ -155,16 +155,16 @@ fn overall_of(items: &[ItemStatus]) -> &'static str {
     }
 }
 
-async fn items(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Items>> {
-    let Some(project) = projects::find_public(db, slug).await? else {
+fn items(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Items>> {
+    let Some(project) = projects::find_public(db, slug)? else {
         return Ok(None);
     };
     let t = now();
-    let off = crate::platform::settings::utc_offset(&db.read().await?).await?;
+    let off = crate::platform::settings::utc_offset(&db.read()?)?;
     let first_day = time::day_start_at(t, off) - (days as i64 - 1) * 86_400;
-    let public = checks::public_items(db, project.id).await?;
-    let states = incidents::states_for(db, project.id).await?;
-    let intervals = history::intervals(db, project.id, first_day, t).await?;
+    let public = checks::public_items(db, project.id)?;
+    let states = incidents::states_for(db, project.id)?;
+    let intervals = history::intervals(db, project.id, first_day, t)?;
 
     let items: Vec<ItemStatus> = public
         .iter()
@@ -206,7 +206,7 @@ async fn items(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Items>
             )
         })
         .collect();
-    let maintenance = maintenance(db, project.id, &refs, t).await?;
+    let maintenance = maintenance(db, project.id, &refs, t)?;
     Ok(Some(Items {
         project,
         items,
@@ -218,13 +218,13 @@ async fn items(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Items>
 }
 
 /// Active windows with the public items they cover; a window that covers none stays private.
-async fn maintenance(
+fn maintenance(
     db: &Db,
     project_id: i64,
     refs: &[(ItemRef, String)],
     t: i64,
 ) -> anyhow::Result<Vec<MaintenanceStatus>> {
-    let active = crate::maintenance::active(&db.read().await?, project_id, t).await?;
+    let active = crate::maintenance::active(&db.read()?, project_id, t)?;
     Ok(active
         .into_iter()
         .filter_map(|w| {
@@ -246,7 +246,7 @@ async fn maintenance(
 
 /// Public incidents of `which`, as wire types: public item names, no author, at most `limit`.
 /// None when the project turned its Incidents tab off.
-async fn incidents(
+fn incidents(
     db: &Db,
     it: &Items,
     which: history::Touching,
@@ -263,8 +263,7 @@ async fn incidents(
             .map(|(_, n)| n.clone())
             .unwrap_or_default()
     };
-    Ok(history::public(db, it.project.id, &refs, which, limit)
-        .await?
+    Ok(history::public(db, it.project.id, &refs, which, limit)?
         .into_iter()
         .map(|i| IncidentStatus {
             id: i.id,
@@ -302,8 +301,8 @@ fn status(it: Items, incidents: Vec<IncidentStatus>) -> Status {
 
 /// The JSON: items over the last `days` days in the admin's offset, and incidents started in
 /// them or still open.
-pub async fn load(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Status>> {
-    let Some(it) = items(db, slug, days).await? else {
+pub fn load(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Status>> {
+    let Some(it) = items(db, slug, days)? else {
         return Ok(None);
     };
     let first_day = time::day_start_at(now(), it.off) - (days as i64 - 1) * 86_400;
@@ -312,8 +311,7 @@ pub async fn load(db: &Db, slug: &str, days: usize) -> anyhow::Result<Option<Sta
         &it,
         history::Touching::Window(first_day),
         caps::PUBLIC_INCIDENTS,
-    )
-    .await?;
+    )?;
     Ok(Some(status(it, list)))
 }
 
@@ -324,13 +322,13 @@ pub struct PageData {
     pub recent: Vec<IncidentStatus>,
 }
 
-pub async fn page(db: &Db, slug: &str) -> anyhow::Result<Option<PageData>> {
-    let Some(it) = items(db, slug, 90).await? else {
+pub fn page(db: &Db, slug: &str) -> anyhow::Result<Option<PageData>> {
+    let Some(it) = items(db, slug, 90)? else {
         return Ok(None);
     };
-    let open = incidents(db, &it, history::Touching::Open, caps::OPEN_INCIDENTS).await?;
+    let open = incidents(db, &it, history::Touching::Open, caps::OPEN_INCIDENTS)?;
     let week = history::Touching::ResolvedSince(now() - 7 * 86_400);
-    let recent = incidents(db, &it, week, caps::PUBLIC_RECENT).await?;
+    let recent = incidents(db, &it, week, caps::PUBLIC_RECENT)?;
     Ok(Some(PageData {
         status: status(it, open),
         recent,
@@ -339,15 +337,12 @@ pub async fn page(db: &Db, slug: &str) -> anyhow::Result<Option<PageData>> {
 
 /// One page of the incident history, older than the `(started_at, id)` cursor. None also when
 /// the project turned its Incidents tab off.
-pub async fn history_page(
+pub fn history_page(
     db: &Db,
     slug: &str,
     before: Option<(i64, i64)>,
 ) -> anyhow::Result<Option<(ProjectRef, Vec<IncidentStatus>)>> {
-    let Some(it) = items(db, slug, 1)
-        .await?
-        .filter(|it| it.project.pages.incidents)
-    else {
+    let Some(it) = items(db, slug, 1)?.filter(|it| it.project.pages.incidents) else {
         return Ok(None);
     };
     let list = incidents(
@@ -355,8 +350,7 @@ pub async fn history_page(
         &it,
         history::Touching::Before(before),
         caps::PUBLIC_HISTORY_PAGE,
-    )
-    .await?;
+    )?;
     let project = ProjectRef {
         name: it.project.name,
         slug: it.project.slug,

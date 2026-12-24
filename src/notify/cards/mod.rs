@@ -121,39 +121,39 @@ fn check(f: &CardForm<'_>) -> Result<Saved, AlertError> {
 
 /// Checks the form, that the global Telegram bot is set for a card that uses it, and that the
 /// card's chat is one the project's own connect link found.
-async fn checked(db: &Db, project_id: i64, f: &CardForm<'_>) -> Result<Saved, AlertError> {
+fn checked(db: &Db, project_id: i64, f: &CardForm<'_>) -> Result<Saved, AlertError> {
     let saved = check(f)?;
     if saved.kind == "telegram_bot" {
-        if telegram::bot_name(db).await?.is_none() {
+        if telegram::bot_name(db)?.is_none() {
             return Err(AlertError::NoBot);
         }
         let chat = saved.key.as_deref().unwrap_or_default();
-        if !telegram::chat_proved(db, project_id, chat).await? {
+        if !telegram::chat_proved(db, project_id, chat)? {
             return Err(AlertError::UnprovedChat);
         }
     }
     Ok(saved)
 }
 
-pub async fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<AlertCard>> {
-    store::list(&db.read().await?, project_id).await
+pub fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<AlertCard>> {
+    store::list(&db.read()?, project_id)
 }
 
 /// A new card, on. Returns its id.
 pub async fn create(db: &Db, project_id: i64, f: &CardForm<'_>) -> Result<i64, AlertError> {
-    let saved = checked(db, project_id, f).await?;
-    db.write(async |c| {
-        if store::own_count(c, project_id, saved.incidents()).await? >= caps::ALERT_CARDS {
+    let saved = checked(db, project_id, f)?;
+    db.write(|c| {
+        if store::own_count(c, project_id, saved.incidents())? >= caps::ALERT_CARDS {
             return Ok(Err(AlertError::Full));
         }
-        Ok(Ok(store::insert(c, project_id, &saved).await?))
+        Ok(Ok(store::insert(c, project_id, &saved)?))
     })
     .await?
 }
 
 /// Rejects the owner's cards and a card of another project.
-async fn own_card(c: &Connection, project_id: i64, id: i64) -> Result<AlertCard, AlertError> {
-    match store::one(c, project_id, id).await? {
+fn own_card(c: &Connection, project_id: i64, id: i64) -> Result<AlertCard, AlertError> {
+    match store::one(c, project_id, id)? {
         None => Err(AlertError::NotFound),
         Some(card) if card.fixed => Err(AlertError::Fixed),
         Some(card) => Ok(card),
@@ -162,27 +162,27 @@ async fn own_card(c: &Connection, project_id: i64, id: i64) -> Result<AlertCard,
 
 /// A card stays in its section, so the cap of each section holds.
 pub async fn update(db: &Db, project_id: i64, id: i64, f: &CardForm<'_>) -> Result<(), AlertError> {
-    let saved = checked(db, project_id, f).await?;
-    db.write(async |c| {
-        match own_card(c, project_id, id).await {
+    let saved = checked(db, project_id, f)?;
+    db.write(|c| {
+        match own_card(c, project_id, id) {
             Err(e) => return Ok(Err(e)),
             Ok(card) if (card.section == "incidents") != saved.incidents() => {
                 return Ok(Err(AlertError::NotFound));
             }
             Ok(_) => {}
         }
-        store::update(c, project_id, id, &saved).await?;
+        store::update(c, project_id, id, &saved)?;
         Ok(Ok(()))
     })
     .await?
 }
 
 pub async fn delete(db: &Db, project_id: i64, id: i64) -> Result<(), AlertError> {
-    db.write(async |c| {
-        if let Err(e) = own_card(c, project_id, id).await {
+    db.write(|c| {
+        if let Err(e) = own_card(c, project_id, id) {
             return Ok(Err(e));
         }
-        store::delete(c, project_id, id).await?;
+        store::delete(c, project_id, id)?;
         Ok(Ok(()))
     })
     .await?
@@ -191,7 +191,7 @@ pub async fn delete(db: &Db, project_id: i64, id: i64) -> Result<(), AlertError>
 /// Every card has a switch, the owner's too. Off keeps the card's settings.
 pub async fn set_enabled(db: &Db, project_id: i64, id: i64, on: bool) -> Result<(), AlertError> {
     let found = db
-        .write(async |c| store::set_enabled(c, project_id, id, on).await)
+        .write(|c| store::set_enabled(c, project_id, id, on))
         .await?;
     if found {
         Ok(())
@@ -201,47 +201,45 @@ pub async fn set_enabled(db: &Db, project_id: i64, id: i64, on: bool) -> Result<
 }
 
 /// A new project's owner cards. Runs inside the caller's write.
-pub async fn create_owner_cards(c: &Connection, project_id: i64) -> anyhow::Result<()> {
-    store::create_owner_cards(c, project_id).await
+pub fn create_owner_cards(c: &Connection, project_id: i64) -> anyhow::Result<()> {
+    store::create_owner_cards(c, project_id)
 }
 
 /// Queues one alert to every card that is on and listens to `what`. An address in several cards
 /// gets one email. False when no card listens: the alert then goes nowhere, which is no error,
 /// and the check, ping, incident or ticket that caused it goes on as usual.
-pub(super) async fn queue_alert(
+pub(super) fn queue_alert(
     c: &Connection,
     project_id: i64,
     slug: &str,
     what: Listen,
     msg: &Composed,
 ) -> anyhow::Result<bool> {
-    let cards = store::listening(c, project_id, what).await?;
+    let cards = store::listening(c, project_id, what)?;
     let at = now();
     let mut emails: Vec<String> = Vec::new();
     for card in &cards {
         match card.kind.as_str() {
-            "owner_email" => emails.extend(crate::projects::owner_email(c, project_id).await?),
+            "owner_email" => emails.extend(crate::projects::owner_email(c, project_id)?),
             "email" => emails.extend(card.emails.iter().cloned()),
-            _ => queue_webhook(c, card, slug, msg, at).await?,
+            _ => queue_webhook(c, card, slug, msg, at)?,
         }
     }
     emails.sort();
     emails.dedup();
     for to in &emails {
-        super::store::queue(c, "email", to, Some(&msg.subject), &msg.text, at).await?;
+        super::store::queue(c, "email", to, Some(&msg.subject), &msg.text, at)?;
     }
     Ok(!cards.is_empty())
 }
 
 /// Is the owner's daily digest card on?
-pub(super) async fn digest_on(c: &Connection, project_id: i64) -> anyhow::Result<bool> {
-    Ok(!store::listening(c, project_id, Listen::Digest)
-        .await?
-        .is_empty())
+pub(super) fn digest_on(c: &Connection, project_id: i64) -> anyhow::Result<bool> {
+    Ok(!store::listening(c, project_id, Listen::Digest)?.is_empty())
 }
 
 /// One webhook card's call for one alert, in the card's format.
-async fn queue_webhook(
+fn queue_webhook(
     c: &Connection,
     card: &AlertCard,
     slug: &str,
@@ -251,7 +249,7 @@ async fn queue_webhook(
     let Some(url) = card.url.as_deref() else {
         return Ok(());
     };
-    super::queue_webhook(c, &card.kind, url, card.key.as_deref(), slug, msg, at).await
+    super::queue_webhook(c, &card.kind, url, card.key.as_deref(), slug, msg, at)
 }
 
 /// The card's test button: one test message to that card alone, on or off. Returns how many
@@ -262,33 +260,32 @@ pub async fn send_test(
     id: i64,
     base_url: &str,
 ) -> Result<usize, AlertError> {
-    db.write(async |c| {
+    db.write(|c| {
         let (Some(card), Some((name, slug))) = (
-            store::one(c, project_id, id).await?,
-            crate::projects::name_slug(c, project_id).await?,
+            store::one(c, project_id, id)?,
+            crate::projects::name_slug(c, project_id)?,
         ) else {
             return Ok(Err(AlertError::NotFound));
         };
         let at = now();
         let mut msg = super::compose::test_alert(&name, &slug, &card.name, base_url, at);
         let emails: Vec<String> = match card.kind.as_str() {
-            "owner_email" => crate::projects::owner_email(c, project_id)
-                .await?
+            "owner_email" => crate::projects::owner_email(c, project_id)?
                 .into_iter()
                 .collect(),
             "email" => card.emails.clone(),
             _ => {
-                queue_webhook(c, &card, &slug, &msg, at).await?;
+                queue_webhook(c, &card, &slug, &msg, at)?;
                 // A PagerDuty test opens an incident there; resolve it at once.
                 if card.kind == "pagerduty" {
                     msg.resolves = true;
-                    queue_webhook(c, &card, &slug, &msg, at).await?;
+                    queue_webhook(c, &card, &slug, &msg, at)?;
                 }
                 return Ok(Ok(1));
             }
         };
         for to in &emails {
-            super::store::queue(c, "email", to, Some(&msg.subject), &msg.text, at).await?;
+            super::store::queue(c, "email", to, Some(&msg.subject), &msg.text, at)?;
         }
         Ok(Ok(emails.len()))
     })

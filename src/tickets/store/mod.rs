@@ -58,7 +58,7 @@ pub struct MyTicket {
     pub updated_at: i64,
 }
 
-pub async fn insert_ref(
+pub fn insert_ref(
     c: &Connection,
     project_id: i64,
     hash: &str,
@@ -70,13 +70,16 @@ pub async fn insert_ref(
         "INSERT INTO ref_ids (project_id, token_hash, single_use, created_at, tail) VALUES (?1, ?2, ?3, ?4, ?5)",
         (project_id, hash, single_use, at, tail),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
-pub async fn find_ref(c: &Connection, hash: &str) -> anyhow::Result<Option<RefRow>> {
-    let mut rows = c.query("SELECT id, project_id, single_use, used_at, revoked_at FROM ref_ids WHERE token_hash = ?1", [hash]).await?;
-    Ok(match rows.next().await? {
+pub fn find_ref(c: &Connection, hash: &str) -> anyhow::Result<Option<RefRow>> {
+    let mut rows = c.query(
+        "SELECT id, project_id, single_use, used_at, revoked_at FROM ref_ids WHERE token_hash = ?1",
+        [hash],
+    )?;
+    Ok(match rows.next() {
         Some(r) => Some(RefRow {
             id: r.get(0)?,
             project_id: r.get(1)?,
@@ -88,33 +91,26 @@ pub async fn find_ref(c: &Connection, hash: &str) -> anyhow::Result<Option<RefRo
     })
 }
 
-pub async fn use_ref(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
-    c.execute("UPDATE ref_ids SET used_at = ?1 WHERE id = ?2", (at, id))
-        .await?;
+pub fn use_ref(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
+    c.execute("UPDATE ref_ids SET used_at = ?1 WHERE id = ?2", (at, id))?;
     Ok(())
 }
 
-pub async fn count_since_for_ref(c: &Connection, ref_id: i64, since: i64) -> anyhow::Result<i64> {
+pub fn count_since_for_ref(c: &Connection, ref_id: i64, since: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM tickets WHERE ref_id = ?1 AND created_at >= ?2",
         (ref_id, since),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }
 
-pub async fn count_since_for_project(
-    c: &Connection,
-    project_id: i64,
-    since: i64,
-) -> anyhow::Result<i64> {
+pub fn count_since_for_project(c: &Connection, project_id: i64, since: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM tickets WHERE project_id = ?1 AND created_at >= ?2",
         (project_id, since),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }
 
@@ -126,7 +122,7 @@ pub enum Filer {
 
 /// Writes the ticket and gives it its images. Returns its number. Safe as max + 1 because every write runs on the single
 /// writer connection inside one transaction (spec 05 section 5.8.5).
-pub async fn insert_ticket(
+pub fn insert_ticket(
     c: &Connection,
     project_id: i64,
     by: Filer,
@@ -138,8 +134,7 @@ pub async fn insert_ticket(
         c,
         "SELECT coalesce(max(number), 0) + 1 FROM tickets WHERE project_id = ?1",
         [project_id],
-    )
-    .await?
+    )?
     .unwrap_or(1);
     let (ref_id, created_by) = match by {
         Filer::Ref(id) => (Some(id), None),
@@ -149,8 +144,8 @@ pub async fn insert_ticket(
         "INSERT INTO tickets (project_id, number, ref_id, created_by, stage, title, description, page_url, created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9)",
         (project_id, number, ref_id, created_by, stage, t.title.trim(), t.description.trim(), t.page_url.as_deref(), at),
     )
-    .await?;
-    super::images::attach(c, c.last_insert_rowid(), ref_id, &t.images, at).await?;
+    ?;
+    super::images::attach(c, c.last_insert_rowid(), ref_id, &t.images, at)?;
     Ok(number)
 }
 
@@ -181,8 +176,15 @@ fn row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<TicketRow>
 /// after years of tickets. `stage_counts` gives the column totals.
 const NEWEST_PER_STAGE: &str = "(SELECT *, row_number() OVER (PARTITION BY stage ORDER BY updated_at DESC, id DESC) AS rn FROM tickets WHERE project_id = ?1) t";
 
-pub async fn board(c: &Connection, project_id: i64) -> anyhow::Result<Vec<TicketRow>> {
-    crate::platform::db::query_all(c, format!("SELECT {COLS} FROM {NEWEST_PER_STAGE} {WHO} WHERE t.rn <= ?2 ORDER BY t.updated_at DESC"), (project_id, caps::TICKETS_PER_COLUMN), row).await
+pub fn board(c: &Connection, project_id: i64) -> anyhow::Result<Vec<TicketRow>> {
+    crate::platform::db::query_all(
+        c,
+        &format!(
+            "SELECT {COLS} FROM {NEWEST_PER_STAGE} {WHO} WHERE t.rn <= ?2 ORDER BY t.updated_at DESC"
+        ),
+        (project_id, caps::TICKETS_PER_COLUMN),
+        row,
+    )
 }
 
 fn public_row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<PublicTicket> {
@@ -196,77 +198,88 @@ fn public_row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Pub
 }
 
 /// One page of one column, in the board's order, for Show more and the Done list.
-pub async fn column_page(
+pub fn column_page(
     c: &Connection,
     project_id: i64,
     stage: &str,
     offset: i64,
 ) -> anyhow::Result<Vec<TicketRow>> {
-    crate::platform::db::query_all(c, format!("SELECT {COLS} FROM tickets t {WHO} WHERE t.project_id = ?1 AND t.stage = ?2 ORDER BY t.updated_at DESC, t.id DESC LIMIT ?3 OFFSET ?4"), (project_id, stage, caps::TICKETS_PER_COLUMN, offset), row).await
+    crate::platform::db::query_all(
+        c,
+        &format!(
+            "SELECT {COLS} FROM tickets t {WHO} WHERE t.project_id = ?1 AND t.stage = ?2 ORDER BY t.updated_at DESC, t.id DESC LIMIT ?3 OFFSET ?4"
+        ),
+        (project_id, stage, caps::TICKETS_PER_COLUMN, offset),
+        row,
+    )
 }
 
 /// The same page with public fields only (SEC-14). The caller never asks for Triage.
-pub async fn public_column_page(
+pub fn public_column_page(
     c: &Connection,
     project_id: i64,
     stage: &str,
     offset: i64,
 ) -> anyhow::Result<Vec<PublicTicket>> {
-    crate::platform::db::query_all(c, "SELECT number, coalesce(public_title, title), stage, created_at, updated_at FROM tickets WHERE project_id = ?1 AND stage = ?2 AND stage != 'triage' ORDER BY updated_at DESC, id DESC LIMIT ?3 OFFSET ?4", (project_id, stage, caps::TICKETS_PER_COLUMN, offset), public_row).await
+    crate::platform::db::query_all(
+        c,
+        "SELECT number, coalesce(public_title, title), stage, created_at, updated_at FROM tickets WHERE project_id = ?1 AND stage = ?2 AND stage != 'triage' ORDER BY updated_at DESC, id DESC LIMIT ?3 OFFSET ?4",
+        (project_id, stage, caps::TICKETS_PER_COLUMN, offset),
+        public_row,
+    )
 }
 
 /// (stage, tickets in it) for the stages that have any.
-pub async fn stage_counts(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(String, i64)>> {
+pub fn stage_counts(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(String, i64)>> {
     crate::platform::db::query_all(
         c,
         "SELECT stage, count(*) FROM tickets WHERE project_id = ?1 GROUP BY stage",
         [project_id],
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
-    .await
 }
 
-pub async fn find(
-    c: &Connection,
-    project_id: i64,
-    number: i64,
-) -> anyhow::Result<Option<TicketRow>> {
-    let mut rows = c
-        .query(
-            format!("SELECT {COLS} FROM tickets t {WHO} WHERE t.project_id = ?1 AND t.number = ?2"),
-            (project_id, number),
-        )
-        .await?;
-    Ok(match rows.next().await? {
+pub fn find(c: &Connection, project_id: i64, number: i64) -> anyhow::Result<Option<TicketRow>> {
+    let mut rows = c.query(
+        &format!("SELECT {COLS} FROM tickets t {WHO} WHERE t.project_id = ?1 AND t.number = ?2"),
+        (project_id, number),
+    )?;
+    Ok(match rows.next() {
         Some(r) => Some(row(&r)?),
         None => None,
     })
 }
 
-pub async fn public_board(c: &Connection, project_id: i64) -> anyhow::Result<Vec<PublicTicket>> {
+pub fn public_board(c: &Connection, project_id: i64) -> anyhow::Result<Vec<PublicTicket>> {
     crate::platform::db::query_all(
         c,
-        format!("SELECT t.number, coalesce(t.public_title, t.title), t.stage, t.created_at, t.updated_at FROM {NEWEST_PER_STAGE}
+        &format!("SELECT t.number, coalesce(t.public_title, t.title), t.stage, t.created_at, t.updated_at FROM {NEWEST_PER_STAGE}
          WHERE t.stage != 'triage' AND t.rn <= ?2 ORDER BY t.updated_at DESC"),
         (project_id, caps::TICKETS_PER_COLUMN),
         public_row,
     )
-    .await
 }
 
 /// The reporter sees their own title, never the description.
-pub async fn by_ref(c: &Connection, ref_id: i64) -> anyhow::Result<Vec<MyTicket>> {
-    crate::platform::db::query_all(c, "SELECT number, title, stage, close_reason, created_at, updated_at FROM tickets WHERE ref_id = ?1 ORDER BY created_at DESC LIMIT 100", [ref_id], |r| Ok(MyTicket {
-            number: r.get(0)?,
-            title: r.get(1)?,
-            stage: r.get(2)?,
-            close_reason: r.get(3)?,
-            created_at: r.get(4)?,
-            updated_at: r.get(5)?,
-        })).await
+pub fn by_ref(c: &Connection, ref_id: i64) -> anyhow::Result<Vec<MyTicket>> {
+    crate::platform::db::query_all(
+        c,
+        "SELECT number, title, stage, close_reason, created_at, updated_at FROM tickets WHERE ref_id = ?1 ORDER BY created_at DESC LIMIT 100",
+        [ref_id],
+        |r| {
+            Ok(MyTicket {
+                number: r.get(0)?,
+                title: r.get(1)?,
+                stage: r.get(2)?,
+                close_reason: r.get(3)?,
+                created_at: r.get(4)?,
+                updated_at: r.get(5)?,
+            })
+        },
+    )
 }
 
-pub async fn set_stage(
+pub fn set_stage(
     c: &Connection,
     project_id: i64,
     number: i64,
@@ -279,11 +292,11 @@ pub async fn set_stage(
             "UPDATE tickets SET stage = ?1, close_reason = ?2, updated_at = ?3 WHERE project_id = ?4 AND number = ?5",
             (stage, reason, at, project_id, number),
         )
-        .await?;
+        ?;
     Ok(n > 0)
 }
 
-pub async fn set_public_title(
+pub fn set_public_title(
     c: &Connection,
     project_id: i64,
     number: i64,
@@ -292,11 +305,11 @@ pub async fn set_public_title(
 ) -> anyhow::Result<bool> {
     let n = c
         .execute("UPDATE tickets SET public_title = ?1, updated_at = ?2 WHERE project_id = ?3 AND number = ?4", (title, at, project_id, number))
-        .await?;
+        ?;
     Ok(n > 0)
 }
 
-pub async fn revoke_ref_of(
+pub fn revoke_ref_of(
     c: &Connection,
     project_id: i64,
     number: i64,
@@ -307,42 +320,44 @@ pub async fn revoke_ref_of(
             "UPDATE ref_ids SET revoked_at = coalesce(revoked_at, ?1) WHERE id = (SELECT ref_id FROM tickets WHERE project_id = ?2 AND number = ?3)",
             (at, project_id, number),
         )
-        .await?;
+        ?;
     Ok(n > 0)
 }
 
 /// The first `caps::DIGEST_LINES` triage tickets after `after_id`, and how many there are in all.
-pub async fn new_in_triage_after(
+pub fn new_in_triage_after(
     c: &Connection,
     project_id: i64,
     after_id: i64,
 ) -> anyhow::Result<(Vec<(i64, String)>, i64)> {
-    let rows = crate::platform::db::query_all(c, "SELECT number, title FROM tickets WHERE project_id = ?1 AND stage = 'triage' AND id > ?2 ORDER BY number LIMIT ?3", (project_id, after_id, caps::DIGEST_LINES), |r| Ok((r.get(0)?, r.get(1)?))).await?;
+    let rows = crate::platform::db::query_all(
+        c,
+        "SELECT number, title FROM tickets WHERE project_id = ?1 AND stage = 'triage' AND id > ?2 ORDER BY number LIMIT ?3",
+        (project_id, after_id, caps::DIGEST_LINES),
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
     let total = crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM tickets WHERE project_id = ?1 AND stage = 'triage' AND id > ?2",
         (project_id, after_id),
-    )
-    .await?
+    )?
     .unwrap_or(0);
     Ok((rows, total))
 }
 
-pub async fn max_id(c: &Connection) -> anyhow::Result<i64> {
+pub fn max_id(c: &Connection) -> anyhow::Result<i64> {
     Ok(
-        crate::platform::db::query_i64(c, "SELECT coalesce(max(id), 0) FROM tickets", ())
-            .await?
+        crate::platform::db::query_i64(c, "SELECT coalesce(max(id), 0) FROM tickets", ())?
             .unwrap_or(0),
     )
 }
 
 /// Tickets of a project not yet done, for its tab count.
-pub async fn open_count(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
+pub fn open_count(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM tickets WHERE project_id = ?1 AND stage != 'done'",
         [project_id],
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }

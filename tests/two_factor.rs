@@ -438,12 +438,11 @@ async fn a_waiting_key_expires_and_retention_clears_it() {
     let now = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "UPDATE users SET totp_pending_expires_at = ?1 WHERE email = 'rina@x.co'",
                 [now],
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await
@@ -464,15 +463,14 @@ async fn a_waiting_key_expires_and_retention_clears_it() {
 
     app.state
         .db
-        .write(async |c| monita::accounts::purge_expired(c, now, 100).await)
+        .write(|c| monita::accounts::purge_expired(c, now, 100))
         .await
         .unwrap();
     let left = monita::platform::db::query_i64(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT count(*) FROM users WHERE totp_pending IS NOT NULL",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(left, Some(0));
 }

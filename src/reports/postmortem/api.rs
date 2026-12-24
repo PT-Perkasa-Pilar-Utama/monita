@@ -55,11 +55,9 @@ async fn read(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    crate::incidents::find(&state.db, p.id, id)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    Ok(data(super::view(&state.db, p.id, id).await?))
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    crate::incidents::find(&state.db, p.id, id)?.ok_or(UiError::NotFound)?;
+    Ok(data(super::view(&state.db, p.id, id)?))
 }
 
 /// `action` is `save` or `publish`; the sections ride beside it.
@@ -80,7 +78,7 @@ async fn apply(
     text: &Text,
     off: i64,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, user, slug).await?;
+    let p = projects::find_for(&state.db, user, slug)?;
     let mv = Move {
         action,
         text,
@@ -149,8 +147,8 @@ async fn recipients(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    Ok(data(super::recipients(&state.db, p.id).await?))
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    Ok(data(super::recipients(&state.db, p.id)?))
 }
 
 #[derive(Deserialize, Default)]
@@ -166,7 +164,7 @@ async fn save_recipients(
     Path(slug): Path<String>,
     Body(f): Body<ListForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::save_recipients(&state.db, p.id, f.enabled, &f.emails)
         .await
         .map_err(refused)?;

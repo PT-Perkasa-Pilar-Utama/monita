@@ -56,7 +56,7 @@ async fn run(
     kind: SourceKind,
     f: BatchForm,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, user, slug).await?;
+    let p = projects::find_for(&state.db, user, slug)?;
     let action = Action::parse(f.action.trim())
         .ok_or_else(|| UiError::field("action", "Pick pause, resume or delete."))?;
     match batch::apply(

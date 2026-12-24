@@ -145,7 +145,7 @@ pub(super) async fn api_mine(State(state): State<AppState>, headers: HeaderMap) 
             "Send the ref ID in the X-Ref-Id header.",
         ));
     };
-    cors(match crate::tickets::mine(&state.db, ref_id, None).await {
+    cors(match crate::tickets::mine(&state.db, ref_id, None) {
         Ok(list) => Json(serde_json::json!({ "data": list })).into_response(),
         Err(e) => ticket_error(e),
     })

@@ -23,25 +23,19 @@ pub struct Series {
     pub mean_ms: Option<i64>,
 }
 
-pub async fn monitor(
-    db: &Db,
-    m: &Monitor,
-    range: Range,
-    now: i64,
-    off: i64,
-) -> anyhow::Result<Series> {
+pub fn monitor(db: &Db, m: &Monitor, range: Range, now: i64, off: i64) -> anyhow::Result<Series> {
     let w = Window::new(range, now, off);
-    let c = db.read().await?;
+    let c = db.read()?;
     let buckets = match range {
-        Range::Month => month(&c, SourceKind::Monitor, m.id, &w, now).await?,
-        _ => store::check_buckets(&c, m.id, w.from, w.step, w.buckets).await?,
+        Range::Month => month(&c, SourceKind::Monitor, m.id, &w, now)?,
+        _ => store::check_buckets(&c, m.id, w.from, w.step, w.buckets)?,
     };
     let item = ItemRef {
         kind: SourceKind::Monitor,
         id: m.id,
     };
-    let down = history::spans(&c, item, w.from, w.end(), now).await?;
-    let windows = crate::maintenance::spans(&c, SourceKind::Monitor, m.id, w.from, w.end()).await?;
+    let down = history::spans(&c, item, w.from, w.end(), now)?;
+    let windows = crate::maintenance::spans(&c, SourceKind::Monitor, m.id, w.from, w.end())?;
     // Bridge the empty buckets between two checks; break where checks stopped.
     let max_gap = (m.interval_s / w.step).max(1) as usize + 1;
     let mut chart = chart::latency(range, &w, &buckets, max_gap, m.created_at, now, &down);
@@ -49,7 +43,7 @@ pub async fn monitor(
     Ok(series(chart, range, &buckets))
 }
 
-pub async fn heartbeat(
+pub fn heartbeat(
     db: &Db,
     hb: &Heartbeat,
     range: Range,
@@ -57,25 +51,24 @@ pub async fn heartbeat(
     off: i64,
 ) -> anyhow::Result<Series> {
     let w = Window::new(range, now, off);
-    let c = db.read().await?;
+    let c = db.read()?;
     let buckets = match range {
-        Range::Month => month(&c, SourceKind::Heartbeat, hb.id, &w, now).await?,
-        _ => store::ping_buckets(&c, hb.id, w.from, w.step, w.buckets).await?,
+        Range::Month => month(&c, SourceKind::Heartbeat, hb.id, &w, now)?,
+        _ => store::ping_buckets(&c, hb.id, w.from, w.step, w.buckets)?,
     };
     let item = ItemRef {
         kind: SourceKind::Heartbeat,
         id: hb.id,
     };
-    let down = history::spans(&c, item, w.from, w.end(), now).await?;
-    let windows =
-        crate::maintenance::spans(&c, SourceKind::Heartbeat, hb.id, w.from, w.end()).await?;
+    let down = history::spans(&c, item, w.from, w.end(), now)?;
+    let windows = crate::maintenance::spans(&c, SourceKind::Heartbeat, hb.id, w.from, w.end())?;
     let mut chart = chart::pings(range, &w, &buckets, hb.created_at, now, &down);
     chart.held = chart::held(&w, now, &windows);
     Ok(series(chart, range, &buckets))
 }
 
 /// One bucket per day: the rollup for the days before today, the raw rows for today.
-async fn month(
+fn month(
     c: &crate::platform::sql::Connection,
     kind: SourceKind,
     id: i64,
@@ -85,8 +78,7 @@ async fn month(
     let days: Vec<String> = (0..w.buckets)
         .map(|i| time::day(w.from + i as i64 * w.step))
         .collect();
-    let mut out: Vec<Bucket> = store::daily(c, kind, id, &days[0], w.buckets)
-        .await?
+    let mut out: Vec<Bucket> = store::daily(c, kind, id, &days[0], w.buckets)?
         .into_iter()
         .filter_map(|(day, total, ok, avg_ms)| {
             let index = days.iter().position(|d| *d == day)?;
@@ -100,8 +92,8 @@ async fn month(
         .collect();
     let today = time::day_start(now);
     let raw = match kind {
-        SourceKind::Monitor => store::check_buckets(c, id, today, 86_400, 1).await?,
-        SourceKind::Heartbeat => store::ping_buckets(c, id, today, 86_400, 1).await?,
+        SourceKind::Monitor => store::check_buckets(c, id, today, 86_400, 1)?,
+        SourceKind::Heartbeat => store::ping_buckets(c, id, today, 86_400, 1)?,
     };
     out.extend(raw.into_iter().map(|b| Bucket {
         index: w.buckets - 1,
@@ -131,7 +123,7 @@ fn series(chart: Chart, range: Range, buckets: &[Bucket]) -> Series {
 /// The Overview's chart (v1.1 Q39): every monitor and heartbeat of the project over the last day,
 /// in 15-minute slots. Paused ones read nothing; the chart counts them apart. The viewer's pins
 /// come first (Q48).
-pub async fn project(
+pub fn project(
     db: &Db,
     project_id: i64,
     viewer: Option<i64>,
@@ -140,14 +132,14 @@ pub async fn project(
 ) -> anyhow::Result<chart::overview::OverviewChart> {
     use chart::overview::{BeatSeries, MonitorSeries, overview};
     let w = Window::new(Range::Day, now, off);
-    let states = crate::incidents::team_states_for(db, project_id).await?;
-    let down = history::intervals(db, project_id, w.from, now).await?;
+    let states = crate::incidents::team_states_for(db, project_id)?;
+    let down = history::intervals(db, project_id, w.from, now)?;
     let down_of = |kind, id| down.get(&(kind, id)).cloned().unwrap_or_default();
-    let monitors = super::list_monitors(db, project_id).await?;
-    let beats = super::heartbeat::list(db, project_id).await?;
-    let pinned_m = super::pins::ids(db, viewer, project_id, SourceKind::Monitor).await?;
-    let pinned_h = super::pins::ids(db, viewer, project_id, SourceKind::Heartbeat).await?;
-    let c = db.read().await?;
+    let monitors = super::list_monitors(db, project_id)?;
+    let beats = super::heartbeat::list(db, project_id)?;
+    let pinned_m = super::pins::ids(db, viewer, project_id, SourceKind::Monitor)?;
+    let pinned_h = super::pins::ids(db, viewer, project_id, SourceKind::Heartbeat)?;
+    let c = db.read()?;
     let mut ms = Vec::with_capacity(monitors.len());
     for m in monitors {
         let incident = states.get(&(SourceKind::Monitor, m.id)).copied();
@@ -155,7 +147,7 @@ pub async fn project(
         let buckets = if state == "paused" {
             Vec::new()
         } else {
-            store::check_buckets(&c, m.id, w.from, w.step, w.buckets).await?
+            store::check_buckets(&c, m.id, w.from, w.step, w.buckets)?
         };
         ms.push(MonitorSeries {
             pinned: pinned_m.contains(&m.id),
@@ -175,7 +167,7 @@ pub async fn project(
         let buckets = if state == "paused" {
             Vec::new()
         } else {
-            store::ping_buckets(&c, h.id, w.from, w.step, w.buckets).await?
+            store::ping_buckets(&c, h.id, w.from, w.step, w.buckets)?
         };
         let since = h.last_ping_at.unwrap_or(h.created_at);
         bs.push(BeatSeries {
@@ -197,7 +189,7 @@ pub async fn project(
 /// its monitors' automatic incidents. A project with heartbeats also gets a lane: their pings
 /// together, and the time they missed or failed. Paused monitors and heartbeats read nothing.
 // One slot read per monitor and heartbeat: 400 for two full projects, 41 ms in a release build.
-pub async fn projects(
+pub fn projects(
     db: &Db,
     projects: &[(i64, String)],
     pinned: &[i64],
@@ -209,17 +201,17 @@ pub async fn projects(
     let mut series = Vec::with_capacity(projects.len());
     let mut lanes = Vec::new();
     for (id, name) in projects {
-        let states = crate::incidents::team_states_for(db, *id).await?;
-        let down = history::intervals(db, *id, w.from, now).await?;
-        let monitors = super::list_monitors(db, *id).await?;
-        let beats = super::heartbeat::list(db, *id).await?;
+        let states = crate::incidents::team_states_for(db, *id)?;
+        let down = history::intervals(db, *id, w.from, now)?;
+        let monitors = super::list_monitors(db, *id)?;
+        let beats = super::heartbeat::list(db, *id)?;
         let mut state = "unknown";
         let mut worse = |s: &'static str| {
             if rank(s) < rank(state) {
                 state = s;
             }
         };
-        let c = db.read().await?;
+        let c = db.read()?;
         let mut sums: Vec<(i64, i64, i64, i64)> = vec![(0, 0, 0, 0); w.buckets];
         let mut interval_s = 300;
         for m in &monitors {
@@ -229,7 +221,7 @@ pub async fn projects(
                 continue;
             }
             interval_s = interval_s.min(m.interval_s);
-            for b in store::check_buckets(&c, m.id, w.from, w.step, w.buckets).await? {
+            for b in store::check_buckets(&c, m.id, w.from, w.step, w.buckets)? {
                 let s = &mut sums[b.index.min(w.buckets - 1)];
                 s.0 += b.total;
                 s.1 += b.ok;
@@ -255,7 +247,7 @@ pub async fn projects(
             }
             let since = h.last_ping_at.unwrap_or(h.created_at);
             due = due.max((now - since) * 100 / (h.period_s + h.grace_s).max(1));
-            for b in store::ping_buckets(&c, h.id, w.from, w.step, w.buckets).await? {
+            for b in store::ping_buckets(&c, h.id, w.from, w.step, w.buckets)? {
                 let p = &mut pings[b.index.min(w.buckets - 1)];
                 p.0 += b.total;
                 p.1 += b.ok;
@@ -328,9 +320,9 @@ pub async fn projects(
 
 /// The project's monitors and heartbeats that exist now, so a chart can drop a deleted one's
 /// incidents.
-pub async fn source_keys(
+pub fn source_keys(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<std::collections::HashSet<(crate::incidents::SourceKind, i64)>> {
-    super::store::source_keys(&db.read().await?, project_id, false).await
+    super::store::source_keys(&db.read()?, project_id, false)
 }

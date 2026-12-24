@@ -29,7 +29,7 @@ pub(super) fn router() -> Router<AppState> {
 }
 
 async fn list(State(state): State<AppState>, _: AdminUser) -> UiResult {
-    let rows = locations::list(&state.db).await?;
+    let rows = locations::list(&state.db)?;
     Ok(data(
         serde_json::json!({ "locations": rows, "max": caps::LOCATIONS }),
     ))
@@ -65,9 +65,9 @@ async fn rotate(State(state): State<AppState>, _: AdminUser, Path(id): Path<i64>
 
 /// The monitors that check from the location, each with its project for a link.
 async fn monitors(State(state): State<AppState>, _: AdminUser, Path(id): Path<i64>) -> UiResult {
-    let rows = locations::monitors_of(&state.db, id).await?;
+    let rows = locations::monitors_of(&state.db, id)?;
     let ids: Vec<i64> = rows.iter().map(|r| r.1).collect();
-    let projects = crate::projects::by_ids(&state.db, &ids).await?;
+    let projects = crate::projects::by_ids(&state.db, &ids)?;
     let list: Vec<serde_json::Value> = rows
         .into_iter()
         .filter_map(|(mid, pid, name)| {

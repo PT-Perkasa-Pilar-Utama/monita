@@ -116,7 +116,7 @@ fn monitor(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Monito
     })
 }
 
-pub async fn insert_monitor(
+pub fn insert_monitor(
     c: &Connection,
     project_id: i64,
     m: &MonitorInput,
@@ -139,15 +139,15 @@ pub async fn insert_monitor(
             next,
         ),
     )
-    .await?;
+    ?;
     let id = c.last_insert_rowid();
-    set_switches(c, id, m).await?;
+    set_switches(c, id, m)?;
     Ok(id)
 }
 
 /// The columns later migrations added, beside the main write. Sign-in fields another kind does
 /// not use are cleared.
-async fn set_switches(c: &Connection, id: i64, m: &MonitorInput) -> anyhow::Result<()> {
+fn set_switches(c: &Connection, id: i64, m: &MonitorInput) -> anyhow::Result<()> {
     let kind = m.auth_kind();
     let trimmed = |v: &Option<String>| {
         v.as_deref()
@@ -178,11 +178,11 @@ async fn set_switches(c: &Connection, id: i64, m: &MonitorInput) -> anyhow::Resu
             m.quorum.max(1),
         ),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
-pub async fn update_monitor(
+pub fn update_monitor(
     c: &Connection,
     project_id: i64,
     id: i64,
@@ -211,59 +211,51 @@ pub async fn update_monitor(
                 project_id,
             ),
         )
-        .await?;
+        ?;
     if changed > 0 {
-        set_switches(c, id, m).await?;
+        set_switches(c, id, m)?;
     }
     Ok(changed > 0)
 }
 
 /// The certificate expiry an HTTPS check saw, and the expiry a warning went out for when it did.
-pub async fn set_cert(
-    c: &Connection,
-    id: i64,
-    expires_at: i64,
-    warned: bool,
-) -> anyhow::Result<()> {
+pub fn set_cert(c: &Connection, id: i64, expires_at: i64, warned: bool) -> anyhow::Result<()> {
     c.execute(
         "UPDATE monitors SET cert_expires_at = ?1,
            cert_warned_for = CASE WHEN ?2 THEN ?1 ELSE cert_warned_for END
          WHERE id = ?3",
         (expires_at, warned, id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
-pub async fn delete_monitor(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
+pub fn delete_monitor(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
     c.execute(
         "DELETE FROM monitors WHERE id = ?1 AND project_id = ?2",
         (id, project_id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
-async fn many(
+fn many(
     c: &Connection,
     sql: String,
     params: impl crate::platform::sql::IntoParams,
 ) -> anyhow::Result<Vec<Monitor>> {
-    crate::platform::db::query_all(c, sql, params, monitor).await
+    crate::platform::db::query_all(c, &sql, params, monitor)
 }
 
-pub async fn list_monitors(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Monitor>> {
+pub fn list_monitors(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Monitor>> {
     many(
         c,
         format!("SELECT {COLS} {FROM} WHERE m.project_id = ?1 ORDER BY m.name LIMIT ?2"),
         (project_id, caps::MONITORS_PER_PROJECT),
     )
-    .await
 }
 
 /// Claims up to `limit` of a location's due checks by moving each one interval ahead, and
 /// returns their monitors.
-pub async fn claim_for_location(
+pub fn claim_for_location(
     c: &Connection,
     location_id: i64,
     at: i64,
@@ -277,8 +269,7 @@ pub async fn claim_for_location(
              ORDER BY ml.next_check_at LIMIT ?3"
         ),
         (location_id, at, limit),
-    )
-    .await?;
+    )?;
     for m in &due {
         c.execute(
             // Claims the probe never answered expire with their newest one: a stale count starts
@@ -293,59 +284,45 @@ pub async fn claim_for_location(
                 super::locations::STALE_AFTER
             ),
             (at + m.interval_s, at, m.id, location_id),
-        )
-        .await?;
+        )?;
     }
     Ok(due)
 }
 
-pub async fn find_monitor(
-    c: &Connection,
-    project_id: i64,
-    id: i64,
-) -> anyhow::Result<Option<Monitor>> {
+pub fn find_monitor(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<Monitor>> {
     Ok(many(
         c,
         format!("SELECT {COLS} {FROM} WHERE m.project_id = ?1 AND m.id = ?2"),
         (project_id, id),
-    )
-    .await?
+    )?
     .pop())
 }
 
 /// Pauses, or resumes with a check due at once.
-pub async fn set_monitor_paused(
-    c: &Connection,
-    id: i64,
-    paused: bool,
-    at: i64,
-) -> anyhow::Result<()> {
+pub fn set_monitor_paused(c: &Connection, id: i64, paused: bool, at: i64) -> anyhow::Result<()> {
     if paused {
-        c.execute("UPDATE monitors SET paused_at = ?1 WHERE id = ?2", (at, id))
-            .await?;
+        c.execute("UPDATE monitors SET paused_at = ?1 WHERE id = ?2", (at, id))?;
     } else {
         c.execute(
             "UPDATE monitors SET paused_at = NULL, next_check_at = ?1 WHERE id = ?2",
             (at, id),
-        )
-        .await?;
+        )?;
     }
     Ok(())
 }
 
 /// A read-only probe, so an idle tick never waits for the writer.
-pub async fn any_due(c: &Connection, at: i64) -> anyhow::Result<bool> {
+pub fn any_due(c: &Connection, at: i64) -> anyhow::Result<bool> {
     let n = crate::platform::db::query_i64(
         c,
         "SELECT EXISTS (SELECT 1 FROM monitors WHERE next_check_at <= ?1 AND paused_at IS NULL)",
         [at],
-    )
-    .await?;
+    )?;
     Ok(n == Some(1))
 }
 
 /// Up to `limit` due monitors, each project's oldest first, then each project's second, and so on.
-pub async fn due(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Monitor>> {
+pub fn due(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Monitor>> {
     many(
         c,
         format!(
@@ -356,38 +333,34 @@ pub async fn due(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Moni
         ),
         (at, limit),
     )
-    .await
 }
 
 /// Claims monitors by moving their `next_check_at` one interval ahead.
-pub async fn claim(c: &Connection, at: i64, picked: &[Monitor]) -> anyhow::Result<()> {
+pub fn claim(c: &Connection, at: i64, picked: &[Monitor]) -> anyhow::Result<()> {
     for m in picked {
         c.execute(
             "UPDATE monitors SET next_check_at = ?1 WHERE id = ?2",
             (at + m.interval_s, m.id),
-        )
-        .await?;
+        )?;
     }
     Ok(())
 }
 
 /// Whether the monitor still exists and is not paused.
-pub async fn checks_now(c: &Connection, id: i64) -> anyhow::Result<bool> {
+pub fn checks_now(c: &Connection, id: i64) -> anyhow::Result<bool> {
     let n = crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM monitors WHERE id = ?1 AND paused_at IS NULL",
         [id],
-    )
-    .await?;
+    )?;
     Ok(n == Some(1))
 }
 
-pub async fn count_monitors(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
+pub fn count_monitors(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM monitors WHERE project_id = ?1",
         [project_id],
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }

@@ -65,11 +65,9 @@ impl FromRequestParts<AppState> for ProbeLocation {
             .filter(|(scheme, _)| scheme.eq_ignore_ascii_case("bearer"))
             .map(|(_, token)| token)
             .ok_or_else(unauthorized)?;
-        let conn = state.db.read().await.map_err(internal)?;
+        let conn = state.db.read().map_err(internal)?;
         // An unknown token is not limited: tokens are random, so guessing one is hopeless (Q45).
-        let Some((id, last_seen_at)) = locations::authenticate(&conn, raw)
-            .await
-            .map_err(internal)?
+        let Some((id, last_seen_at)) = locations::authenticate(&conn, raw).map_err(internal)?
         else {
             return Err(unauthorized());
         };
@@ -130,7 +128,7 @@ async fn work(
         if !jobs.is_empty() || left.is_zero() || *stopping.borrow() {
             return Ok(data(serde_json::json!({ "jobs": jobs })));
         }
-        let nap = locations::nap(&state.db, at.id).await?.min(left);
+        let nap = locations::nap(&state.db, at.id)?.min(left);
         tokio::select! {
             _ = tokio::time::sleep(nap) => {}
             _ = stopping.wait_for(|s| *s) => {}

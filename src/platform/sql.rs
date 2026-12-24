@@ -1,6 +1,7 @@
 //! The SQLite connection every store uses: rusqlite underneath, called the way the stores read,
-//! `c.query(sql, params).await?` and `rows.next().await?`. Each call runs to its end on the
-//! calling thread, as a file read does, and holds the connection's lock only for that call, so a
+//! `c.query(sql, params)?`, then a loop over the rows. Each call runs to its end on the calling thread, as
+//! a file read does, so no store function is `async`: an `async fn` that never waits still costs a
+//! state machine at every call. The connection's lock is held only for that call, so a
 //! `&Connection` can live across an `.await` in a handler. `query` collects its rows before it
 //! returns: every multi-row query has a `LIMIT` (CLAUDE.md, no unbounded list).
 
@@ -96,10 +97,19 @@ impl Connection {
     }
 
     /// Runs a statement that returns rows and collects them.
-    pub async fn query(&self, sql: impl AsRef<str>, params: impl IntoParams) -> Result<Rows> {
-        let values = params.into_values()?;
+    pub fn query(&self, sql: &str, params: impl IntoParams) -> Result<Rows> {
+        self.query_values(sql, params.into_values()?)
+    }
+
+    /// Runs a statement that returns no rows; answers how many rows it changed.
+    pub fn execute(&self, sql: &str, params: impl IntoParams) -> Result<u64> {
+        self.execute_values(sql, params.into_values()?)
+    }
+
+    // The two above are compiled once for each kind of parameter list, these once.
+    fn query_values(&self, sql: &str, values: Vec<Value>) -> Result<Rows> {
         let conn = self.lock();
-        let mut stmt = conn.prepare_cached(sql.as_ref())?;
+        let mut stmt = conn.prepare_cached(sql)?;
         let width = stmt.column_count();
         let mut rows = stmt.query(rusqlite::params_from_iter(values))?;
         let mut out = VecDeque::new();
@@ -112,17 +122,15 @@ impl Connection {
         Ok(Rows(out))
     }
 
-    /// Runs a statement that returns no rows; answers how many rows it changed.
-    pub async fn execute(&self, sql: impl AsRef<str>, params: impl IntoParams) -> Result<u64> {
-        let values = params.into_values()?;
+    fn execute_values(&self, sql: &str, values: Vec<Value>) -> Result<u64> {
         let conn = self.lock();
-        let mut stmt = conn.prepare_cached(sql.as_ref())?;
+        let mut stmt = conn.prepare_cached(sql)?;
         Ok(stmt.execute(rusqlite::params_from_iter(values))? as u64)
     }
 
     /// Runs several statements, such as a migration file.
-    pub async fn execute_batch(&self, sql: impl AsRef<str>) -> Result<()> {
-        self.lock().execute_batch(sql.as_ref())
+    pub fn execute_batch(&self, sql: &str) -> Result<()> {
+        self.lock().execute_batch(sql)
     }
 
     pub fn last_insert_rowid(&self) -> i64 {
@@ -143,9 +151,11 @@ impl Connection {
 /// The rows of one `query`.
 pub struct Rows(VecDeque<Row>);
 
-impl Rows {
-    pub async fn next(&mut self) -> Result<Option<Row>> {
-        Ok(self.0.pop_front())
+impl Iterator for Rows {
+    type Item = Row;
+
+    fn next(&mut self) -> Option<Row> {
+        self.0.pop_front()
     }
 }
 
@@ -241,11 +251,10 @@ mod tests {
         Connection::new(rusqlite::Connection::open_in_memory().unwrap())
     }
 
-    #[tokio::test]
-    async fn params_rows_and_types_round_trip() {
+    #[test]
+    fn params_rows_and_types_round_trip() {
         let c = conn();
         c.execute_batch("CREATE TABLE t (i INTEGER, s TEXT, b BLOB, f REAL, n INTEGER)")
-            .await
             .unwrap();
         let blob = vec![0_u8, 1, 255];
         let n = c
@@ -253,24 +262,18 @@ mod tests {
                 "INSERT INTO t VALUES (?1, ?2, ?3, ?4, ?5)",
                 (7_i64, "seven", blob.clone(), 0.5_f64, None::<i64>),
             )
-            .await
             .unwrap();
         assert_eq!(n, 1);
         assert_eq!(c.last_insert_rowid(), 1);
         c.execute("INSERT INTO t (i, s) VALUES (?1, ?2)", [8_i64, 9])
-            .await
             .unwrap();
         c.execute("INSERT INTO t (s) VALUES (?1)", vec!["v".to_string()])
-            .await
             .unwrap();
-        c.execute("INSERT INTO t (i) VALUES (?1)", (true,))
-            .await
-            .unwrap();
+        c.execute("INSERT INTO t (i) VALUES (?1)", (true,)).unwrap();
         let mut rows = c
             .query("SELECT i, s, b, f, n FROM t ORDER BY rowid", ())
-            .await
             .unwrap();
-        let first = rows.next().await.unwrap().unwrap();
+        let first = rows.next().unwrap();
         assert_eq!(first.get::<i64>(0).unwrap(), 7);
         assert_eq!(first.get::<String>(1).unwrap(), "seven");
         assert_eq!(first.get::<Vec<u8>>(2).unwrap(), blob);
@@ -278,23 +281,23 @@ mod tests {
         assert_eq!(first.get::<Option<i64>>(4).unwrap(), None);
         assert!(first.get::<i64>(4).is_err(), "NULL reads only as an Option");
         assert!(first.get::<i64>(9).is_err(), "a missing column is an error");
-        let second = rows.next().await.unwrap().unwrap();
+        let second = rows.next().unwrap();
         assert_eq!(
             second.get::<String>(1).unwrap(),
             "9",
             "a TEXT column stores a number as text"
         );
-        rows.next().await.unwrap().unwrap();
-        assert!(rows.next().await.unwrap().unwrap().get::<bool>(0).unwrap());
-        assert!(rows.next().await.unwrap().is_none());
+        rows.next().unwrap();
+        assert!(rows.next().unwrap().get::<bool>(0).unwrap());
+        assert!(rows.next().is_none());
     }
 
-    #[tokio::test]
-    async fn a_select_through_execute_is_an_error() {
+    #[test]
+    fn a_select_through_execute_is_an_error() {
         let c = conn();
-        assert!(c.execute("SELECT 1", ()).await.is_err());
+        assert!(c.execute("SELECT 1", ()).is_err());
         assert!(c.is_autocommit().unwrap());
-        c.execute_batch("BEGIN").await.unwrap();
+        c.execute_batch("BEGIN").unwrap();
         assert!(!c.is_autocommit().unwrap());
     }
 }

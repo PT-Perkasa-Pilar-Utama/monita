@@ -188,10 +188,10 @@ fn server_rows(c: &Config) -> Vec<(&'static str, String)> {
 }
 
 async fn view(state: &AppState) -> anyhow::Result<SystemView> {
-    let c = state.db.read().await?;
-    let current = settings::all(&c).await?;
-    let utc_offset_min = settings::utc_offset(&c).await?;
-    let saved_mail = settings::mail(&c).await?;
+    let c = state.db.read()?;
+    let current = settings::all(&c)?;
+    let utc_offset_min = settings::utc_offset(&c)?;
+    let saved_mail = settings::mail(&c)?;
     drop(c);
     let limits = META
         .iter()
@@ -219,7 +219,7 @@ async fn view(state: &AppState) -> anyhow::Result<SystemView> {
         })
         .collect();
     let now = now();
-    let users = accounts::list_users(&state.db).await?.len() as i64;
+    let users = accounts::list_users(&state.db)?.len() as i64;
     let caps = vec![
         Cap {
             label: "User accounts",
@@ -276,7 +276,7 @@ async fn view(state: &AppState) -> anyhow::Result<SystemView> {
             config.smtp_url.as_deref(),
             &config.mail_from,
         ),
-        email: notify::email_health(&state.db, now - EMAIL_DAYS * 86_400).await?,
+        email: notify::email_health(&state.db, now - EMAIL_DAYS * 86_400)?,
         email_days: EMAIL_DAYS,
         server: server_rows(config),
         caps,
@@ -307,10 +307,7 @@ async fn save_time_zone(
             "Pick a time zone from the list.",
         ));
     }
-    state
-        .db
-        .write(async |c| settings::set_utc_offset(c, min).await)
-        .await?;
+    state.db.write(|c| settings::set_utc_offset(c, min)).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -345,9 +342,9 @@ async fn save(
     }
     state
         .db
-        .write(async |c| {
+        .write(|c| {
             for (key, value) in &parsed {
-                settings::set(c, key, *value).await?;
+                settings::set(c, key, *value)?;
             }
             Ok(())
         })

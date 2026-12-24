@@ -84,14 +84,14 @@ pub enum MaintenanceError {
 type Edit = (String, String, i64, i64, Option<Vec<ItemRef>>);
 
 /// Checks an edit of window `id` against its state at `now` on the caller's connection.
-async fn check_edit(
+fn check_edit(
     c: &Connection,
     project_id: i64,
     id: i64,
     f: &WindowInput,
     now: i64,
 ) -> Result<Edit, MaintenanceError> {
-    let Some((s, e)) = store::times(c, project_id, id).await? else {
+    let Some((s, e)) = store::times(c, project_id, id)? else {
         return Err(MaintenanceError::NotFound);
     };
     match state(s, e, now) {
@@ -101,7 +101,7 @@ async fn check_edit(
             Ok((title, message, s, end, None))
         }
         State::Scheduled => {
-            let names = crate::checks::source_names(c, project_id).await?;
+            let names = crate::checks::source_names(c, project_id)?;
             let (title, message, s, e, items) = validate(f, &names, now)?;
             Ok((title, message, s, e, Some(items)))
         }
@@ -117,22 +117,20 @@ pub async fn update(
     f: &WindowInput,
     now: i64,
 ) -> Result<(), MaintenanceError> {
-    check_edit(&db.read().await?, project_id, id, f, now).await?;
-    db.write(
-        async |c| match check_edit(c, project_id, id, f, now).await {
-            Ok((title, message, s, e, items)) => {
-                store::update(c, id, &title, &message, s, e, items.as_deref()).await?;
-                Ok(Ok(()))
-            }
-            Err(err) => Ok(Err(err)),
-        },
-    )
+    check_edit(&db.read()?, project_id, id, f, now)?;
+    db.write(|c| match check_edit(c, project_id, id, f, now) {
+        Ok((title, message, s, e, items)) => {
+            store::update(c, id, &title, &message, s, e, items.as_deref())?;
+            Ok(Ok(()))
+        }
+        Err(err) => Ok(Err(err)),
+    })
     .await?
 }
 
 /// One window of the project, or None.
-pub async fn one(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Window>> {
-    store::one(&db.read().await?, project_id, id).await
+pub fn one(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Window>> {
+    store::one(&db.read()?, project_id, id)
 }
 
 /// Plans a window. The form is checked on a read connection first, so a refused form never takes
@@ -143,25 +141,20 @@ pub async fn create(
     f: &WindowInput,
     now: i64,
 ) -> Result<i64, MaintenanceError> {
-    let read = db.read().await?;
-    validate(
-        f,
-        &crate::checks::source_names(&read, project_id).await?,
-        now,
-    )?;
-    if store::open_count(&read, project_id, now).await? >= caps::OPEN_WINDOWS_PER_PROJECT {
+    let read = db.read()?;
+    validate(f, &crate::checks::source_names(&read, project_id)?, now)?;
+    if store::open_count(&read, project_id, now)? >= caps::OPEN_WINDOWS_PER_PROJECT {
         return Err(MaintenanceError::Full);
     }
     drop(read);
-    db.write(async |c| {
-        if store::open_count(c, project_id, now).await? >= caps::OPEN_WINDOWS_PER_PROJECT {
+    db.write(|c| {
+        if store::open_count(c, project_id, now)? >= caps::OPEN_WINDOWS_PER_PROJECT {
             return Ok(Err(MaintenanceError::Full));
         }
-        match validate(f, &crate::checks::source_names(c, project_id).await?, now) {
+        match validate(f, &crate::checks::source_names(c, project_id)?, now) {
             Ok((title, message, s, e, items)) => Ok(Ok(store::insert(
                 c, project_id, &title, &message, s, e, &items, now,
-            )
-            .await?)),
+            )?)),
             Err(err) => Ok(Err(err)),
         }
     })
@@ -170,14 +163,14 @@ pub async fn create(
 
 /// Deletes a scheduled window. An active one ends instead; an ended one stays as a record.
 pub async fn delete(db: &Db, project_id: i64, id: i64, now: i64) -> Result<(), MaintenanceError> {
-    db.write(async |c| {
-        let Some((s, e)) = store::times(c, project_id, id).await? else {
+    db.write(|c| {
+        let Some((s, e)) = store::times(c, project_id, id)? else {
             return Ok(Err(MaintenanceError::NotFound));
         };
         if state(s, e, now) != State::Scheduled {
             return Ok(Err(MaintenanceError::Started));
         }
-        store::delete(c, id).await?;
+        store::delete(c, id)?;
         Ok(Ok(()))
     })
     .await?
@@ -185,14 +178,14 @@ pub async fn delete(db: &Db, project_id: i64, id: i64, now: i64) -> Result<(), M
 
 /// End now: an active window's end becomes `now`, so the next failure opens an incident.
 pub async fn end_now(db: &Db, project_id: i64, id: i64, now: i64) -> Result<(), MaintenanceError> {
-    db.write(async |c| {
-        let Some((s, e)) = store::times(c, project_id, id).await? else {
+    db.write(|c| {
+        let Some((s, e)) = store::times(c, project_id, id)? else {
             return Ok(Err(MaintenanceError::NotFound));
         };
         if state(s, e, now) != State::Active {
             return Ok(Err(MaintenanceError::NotActive));
         }
-        store::set_end(c, id, now).await?;
+        store::set_end(c, id, now)?;
         Ok(Ok(()))
     })
     .await?
@@ -230,14 +223,14 @@ impl State {
 }
 
 /// One page of the windows that match `f`, and how many match in all.
-pub async fn page(
+pub fn page(
     db: &Db,
     project_id: i64,
     page: i64,
     f: &Filter,
     now: i64,
 ) -> anyhow::Result<(Vec<Window>, i64)> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let offset = (page.max(1) - 1).saturating_mul(caps::WINDOWS_PAGE);
     let state = f.state.map_or("", State::as_str);
     Ok((
@@ -251,32 +244,26 @@ pub async fn page(
             f.oldest,
             caps::WINDOWS_PAGE,
             offset,
-        )
-        .await?,
-        store::count(&c, project_id, &f.q, state, now, (f.from, f.to)).await?,
+        )?,
+        store::count(&c, project_id, &f.q, state, now, (f.from, f.to))?,
     ))
 }
 
 /// The end of the latest-ending active window that covers the source, on the caller's
 /// connection, or None. `incidents::observe` calls it before it opens an incident.
-pub async fn covers(
-    c: &Connection,
-    kind: SourceKind,
-    id: i64,
-    at: i64,
-) -> anyhow::Result<Option<i64>> {
-    store::covers(c, kind, id, at).await
+pub fn covers(c: &Connection, kind: SourceKind, id: i64, at: i64) -> anyhow::Result<Option<i64>> {
+    store::covers(c, kind, id, at)
 }
 
 /// The active window that covers one source and ends last, for its page's stamp, or None.
-pub async fn covering(
+pub fn covering(
     db: &Db,
     project_id: i64,
     kind: SourceKind,
     id: i64,
     at: i64,
 ) -> anyhow::Result<Option<Window>> {
-    let windows = store::active(&db.read().await?, project_id, at).await?;
+    let windows = store::active(&db.read()?, project_id, at)?;
     Ok(windows
         .into_iter()
         .filter(|w| w.items.iter().any(|i| i.kind == kind && i.id == id))
@@ -284,24 +271,24 @@ pub async fn covering(
 }
 
 /// The windows over one source in `[from, to)`, for its chart: (starts_at, ends_at, title).
-pub async fn spans(
+pub fn spans(
     c: &Connection,
     kind: SourceKind,
     id: i64,
     from: i64,
     to: i64,
 ) -> anyhow::Result<Vec<(i64, i64, String)>> {
-    store::spans(c, kind, id, from, to).await
+    store::spans(c, kind, id, from, to)
 }
 
 /// Every monitor and heartbeat an active window covers, for the list rows' tape. An open incident
 /// outranks a window in the state, so a covered row can still read Down.
-pub async fn covered(
+pub fn covered(
     db: &Db,
     project_id: i64,
     at: i64,
 ) -> anyhow::Result<std::collections::HashSet<(SourceKind, i64)>> {
-    let windows = store::active(&db.read().await?, project_id, at).await?;
+    let windows = store::active(&db.read()?, project_id, at)?;
     Ok(windows
         .into_iter()
         .flat_map(|w| w.items)
@@ -310,8 +297,8 @@ pub async fn covered(
 }
 
 /// The project's active windows with their items, at most `caps::OPEN_WINDOWS_PER_PROJECT`.
-pub async fn active(c: &Connection, project_id: i64, at: i64) -> anyhow::Result<Vec<Window>> {
-    store::active(c, project_id, at).await
+pub fn active(c: &Connection, project_id: i64, at: i64) -> anyhow::Result<Vec<Window>> {
+    store::active(c, project_id, at)
 }
 
 #[cfg(test)]

@@ -56,11 +56,8 @@ pub struct Months {
 }
 
 /// None when the project does not exist or turned its Incidents tab off.
-pub async fn by_month(db: &Db, slug: &str, to: Option<i64>) -> anyhow::Result<Option<Months>> {
-    let Some(it) = super::items(db, slug, 1)
-        .await?
-        .filter(|it| it.project.pages.incidents)
-    else {
+pub fn by_month(db: &Db, slug: &str, to: Option<i64>) -> anyhow::Result<Option<Months>> {
+    let Some(it) = super::items(db, slug, 1)?.filter(|it| it.project.pages.incidents) else {
         return Ok(None);
     };
     let w = window(to, now(), it.off, it.project.created_at);
@@ -72,8 +69,7 @@ pub async fn by_month(db: &Db, slug: &str, to: Option<i64>) -> anyhow::Result<Op
             &it,
             Touching::Between(start, end),
             caps::PUBLIC_HISTORY_PAGE,
-        )
-        .await?;
+        )?;
         months.push(Month {
             month: time::month_at(start, it.off),
             more: (list.len() as i64 == caps::PUBLIC_HISTORY_PAGE).then(|| format!("{end}.0")),

@@ -49,7 +49,7 @@ async fn json(
             );
         }
     };
-    let mut res = match super::load(&state.db, &slug, days).await {
+    let mut res = match super::load(&state.db, &slug, days) {
         Ok(Some(status)) => crate::platform::ui::public_cache(
             Json(serde_json::json!({ "data": status })).into_response(),
         ),
@@ -77,9 +77,7 @@ async fn json(
 /// The status page: 90 days of public items, every open incident, and the resolved ones of the
 /// last 7 days. Wire types are the status module's own (SEC-21).
 async fn page(State(state): State<AppState>, Path(slug): Path<String>) -> UiResult {
-    let d = super::page(&state.db, &slug)
-        .await?
-        .ok_or(UiError::NotFound)?;
+    let d = super::page(&state.db, &slug)?.ok_or(UiError::NotFound)?;
     let body = serde_json::json!({ "status": d.status, "recent": d.recent });
     Ok(crate::platform::ui::public_cache(data(body)))
 }
@@ -99,9 +97,8 @@ async fn history(
         let (t, id) = b.split_once('.')?;
         Some((t.parse::<i64>().ok()?, id.parse::<i64>().ok()?))
     });
-    let (project, incidents) = super::history_page(&state.db, &slug, cursor)
-        .await?
-        .ok_or(UiError::NotFound)?;
+    let (project, incidents) =
+        super::history_page(&state.db, &slug, cursor)?.ok_or(UiError::NotFound)?;
     let older = (incidents.len() as i64 == caps::PUBLIC_HISTORY_PAGE)
         .then(|| {
             incidents
@@ -133,9 +130,7 @@ async fn incidents_by_month(
     Path(slug): Path<String>,
     Query(q): Query<WindowQuery>,
 ) -> UiResult {
-    let page = super::months::by_month(&state.db, &slug, q.to())
-        .await?
-        .ok_or(UiError::NotFound)?;
+    let page = super::months::by_month(&state.db, &slug, q.to())?.ok_or(UiError::NotFound)?;
     Ok(crate::platform::ui::public_cache(data(page)))
 }
 
@@ -153,8 +148,7 @@ async fn uptime_calendar(
         )),
         _ => return Err(UiError::NotFound),
     };
-    let page = super::uptime_calendar::calendar(&state.db, &slug, pick, q.to())
-        .await?
+    let page = super::uptime_calendar::calendar(&state.db, &slug, pick, q.to())?
         .ok_or(UiError::NotFound)?;
     Ok(crate::platform::ui::public_cache(data(page)))
 }

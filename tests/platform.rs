@@ -8,12 +8,12 @@ async fn healthz_reports_ok_once_the_scheduler_ticks() {
     let app = TestApp::spawn("test").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO outbox (channel, recipient, body, next_attempt_at) VALUES ('webhook', 'https://x.invalid/', '{}', unixepoch() + 3600)",
                 (),
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await

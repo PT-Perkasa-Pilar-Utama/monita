@@ -115,7 +115,7 @@ const ALL: i64 = 2 * caps::ALERT_CARDS + 5;
 
 /// Incident cards, then ticket cards. In each, the owner's cards come first in a fixed order,
 /// then the project's own as they were added.
-pub async fn list(c: &Connection, project_id: i64) -> anyhow::Result<Vec<AlertCard>> {
+pub fn list(c: &Connection, project_id: i64) -> anyhow::Result<Vec<AlertCard>> {
     query_all(
         c,
         &format!(
@@ -127,15 +127,10 @@ pub async fn list(c: &Connection, project_id: i64) -> anyhow::Result<Vec<AlertCa
         (project_id, ALL),
         row,
     )
-    .await
 }
 
 /// The cards that are on and listen to `what`.
-pub async fn listening(
-    c: &Connection,
-    project_id: i64,
-    what: Listen,
-) -> anyhow::Result<Vec<AlertCard>> {
+pub fn listening(c: &Connection, project_id: i64, what: Listen) -> anyhow::Result<Vec<AlertCard>> {
     query_all(
         c,
         &format!(
@@ -146,22 +141,20 @@ pub async fn listening(
         (project_id, ALL),
         row,
     )
-    .await
 }
 
-pub async fn one(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<AlertCard>> {
+pub fn one(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<AlertCard>> {
     Ok(query_all(
         c,
         &format!("SELECT {COLS} FROM alert_cards WHERE project_id = ?1 AND id = ?2"),
         (project_id, id),
         row,
-    )
-    .await?
+    )?
     .pop())
 }
 
 /// The project's own cards in one section, which the cap counts.
-pub async fn own_count(c: &Connection, project_id: i64, incidents: bool) -> anyhow::Result<i64> {
+pub fn own_count(c: &Connection, project_id: i64, incidents: bool) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         &format!(
@@ -169,12 +162,11 @@ pub async fn own_count(c: &Connection, project_id: i64, incidents: bool) -> anyh
              AND {INCIDENTS} = ?2"
         ),
         (project_id, incidents),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }
 
-pub async fn insert(c: &Connection, project_id: i64, s: &Saved) -> anyhow::Result<i64> {
+pub fn insert(c: &Connection, project_id: i64, s: &Saved) -> anyhow::Result<i64> {
     c.execute(
         "INSERT INTO alert_cards
            (project_id, kind, name, critical, warning, new_tickets, ticket_moves, emails, url, key)
@@ -191,64 +183,52 @@ pub async fn insert(c: &Connection, project_id: i64, s: &Saved) -> anyhow::Resul
             s.url.as_deref(),
             s.key.as_deref(),
         ),
-    )
-    .await?;
+    )?;
     Ok(c.last_insert_rowid())
 }
 
 /// Changes one of the project's own cards; the owner's cards never change here.
-pub async fn update(c: &Connection, project_id: i64, id: i64, s: &Saved) -> anyhow::Result<bool> {
-    let n = c
-        .execute(
-            "UPDATE alert_cards SET kind = ?3, name = ?4, critical = ?5, warning = ?6,
+pub fn update(c: &Connection, project_id: i64, id: i64, s: &Saved) -> anyhow::Result<bool> {
+    let n = c.execute(
+        "UPDATE alert_cards SET kind = ?3, name = ?4, critical = ?5, warning = ?6,
                new_tickets = ?7, ticket_moves = ?8, emails = ?9, url = ?10, key = ?11
              WHERE project_id = ?1 AND id = ?2 AND kind <> 'owner_email'",
-            (
-                project_id,
-                id,
-                s.kind.as_str(),
-                s.name.as_str(),
-                s.critical,
-                s.warning,
-                s.new_tickets,
-                s.ticket_moves,
-                s.emails.join("\n"),
-                s.url.as_deref(),
-                s.key.as_deref(),
-            ),
-        )
-        .await?;
+        (
+            project_id,
+            id,
+            s.kind.as_str(),
+            s.name.as_str(),
+            s.critical,
+            s.warning,
+            s.new_tickets,
+            s.ticket_moves,
+            s.emails.join("\n"),
+            s.url.as_deref(),
+            s.key.as_deref(),
+        ),
+    )?;
     Ok(n > 0)
 }
 
-pub async fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<bool> {
-    let n = c
-        .execute(
-            "DELETE FROM alert_cards WHERE project_id = ?1 AND id = ?2 AND kind <> 'owner_email'",
-            (project_id, id),
-        )
-        .await?;
+pub fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<bool> {
+    let n = c.execute(
+        "DELETE FROM alert_cards WHERE project_id = ?1 AND id = ?2 AND kind <> 'owner_email'",
+        (project_id, id),
+    )?;
     Ok(n > 0)
 }
 
-pub async fn set_enabled(
-    c: &Connection,
-    project_id: i64,
-    id: i64,
-    on: bool,
-) -> anyhow::Result<bool> {
-    let n = c
-        .execute(
-            "UPDATE alert_cards SET enabled = ?3 WHERE project_id = ?1 AND id = ?2",
-            (project_id, id, on),
-        )
-        .await?;
+pub fn set_enabled(c: &Connection, project_id: i64, id: i64, on: bool) -> anyhow::Result<bool> {
+    let n = c.execute(
+        "UPDATE alert_cards SET enabled = ?3 WHERE project_id = ?1 AND id = ?2",
+        (project_id, id, on),
+    )?;
     Ok(n > 0)
 }
 
 /// A new project's owner cards: email for critical and for warning, both on (v1.1 Q34), and for
 /// the daily digest, each new ticket and each move, all off (v1.1 Q37).
-pub async fn create_owner_cards(c: &Connection, project_id: i64) -> anyhow::Result<()> {
+pub fn create_owner_cards(c: &Connection, project_id: i64) -> anyhow::Result<()> {
     c.execute(
         "INSERT INTO alert_cards
            (project_id, kind, name, critical, warning, digest, new_tickets, ticket_moves, enabled)
@@ -258,7 +238,6 @@ pub async fn create_owner_cards(c: &Connection, project_id: i64) -> anyhow::Resu
                 (?1, 'owner_email', 'Owner email', 0, 0, 0, 1, 0, 0),
                 (?1, 'owner_email', 'Owner email', 0, 0, 0, 0, 1, 0)",
         [project_id],
-    )
-    .await?;
+    )?;
     Ok(())
 }

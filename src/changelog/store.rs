@@ -58,7 +58,7 @@ fn search(q: &str) -> String {
 }
 
 /// `oldest` reads the first release first; anything else, the newest.
-pub async fn page(
+pub fn page(
     c: &Connection,
     project_id: i64,
     q: &str,
@@ -73,42 +73,37 @@ pub async fn page(
     };
     query_all(
         c,
-        format!("SELECT {COLS} FROM changelog_entries WHERE {MATCHES} ORDER BY {order} LIMIT ?3 OFFSET ?4"),
+        &format!(
+            "SELECT {COLS} FROM changelog_entries WHERE {MATCHES} ORDER BY {order} LIMIT ?3 OFFSET ?4"
+        ),
         (project_id, search(q), limit, offset),
         release,
     )
-    .await
 }
 
-pub async fn count(c: &Connection, project_id: i64, q: &str) -> anyhow::Result<i64> {
+pub fn count(c: &Connection, project_id: i64, q: &str) -> anyhow::Result<i64> {
     Ok(query_i64(
         c,
         &format!("SELECT count(*) FROM changelog_entries WHERE {MATCHES}"),
         (project_id, search(q)),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }
 
 /// The id of the project's release with this version.
-pub async fn find_version(
-    c: &Connection,
-    project_id: i64,
-    version: &str,
-) -> anyhow::Result<Option<i64>> {
+pub fn find_version(c: &Connection, project_id: i64, version: &str) -> anyhow::Result<Option<i64>> {
     query_i64(
         c,
         "SELECT id FROM changelog_entries WHERE project_id = ?1 AND version = ?2",
         (project_id, version),
     )
-    .await
 }
 
 fn sections_json(sections: &[Section]) -> anyhow::Result<String> {
     Ok(serde_json::to_string(sections)?)
 }
 
-pub async fn insert(
+pub fn insert(
     c: &Connection,
     project_id: i64,
     r: &ReleaseInput,
@@ -120,11 +115,11 @@ pub async fn insert(
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
         (project_id, r.version.trim(), r.released_on.trim(), r.title.trim(), sections_json(sections)?, at),
     )
-    .await?;
+    ?;
     Ok(c.last_insert_rowid())
 }
 
-pub async fn update(
+pub fn update(
     c: &Connection,
     project_id: i64,
     id: i64,
@@ -138,21 +133,20 @@ pub async fn update(
              WHERE id = ?6 AND project_id = ?7",
             (r.version.trim(), r.released_on.trim(), r.title.trim(), sections_json(sections)?, at, id, project_id),
         )
-        .await?;
+        ?;
     Ok(n > 0)
 }
 
-pub async fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
+pub fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
     c.execute(
         "DELETE FROM changelog_entries WHERE id = ?1 AND project_id = ?2",
         (id, project_id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
 /// One page of the index matching `q`, older than the `(released_on, id)` cursor when there is one.
-pub async fn index(
+pub fn index(
     c: &Connection,
     project_id: i64,
     q: &str,
@@ -162,7 +156,7 @@ pub async fn index(
     let (day, id) = before.unwrap_or_else(|| ("9999-12-31".into(), i64::MAX));
     query_all(
         c,
-        format!(
+        &format!(
             "SELECT id, version, title, released_on FROM changelog_entries
              WHERE {MATCHES} AND (released_on < ?3 OR (released_on = ?3 AND id < ?4))
              ORDER BY released_on DESC, id DESC LIMIT ?5"
@@ -170,37 +164,35 @@ pub async fn index(
         (project_id, search(q), day, id, limit),
         head,
     )
-    .await
 }
 
-pub async fn by_version(
+pub fn by_version(
     c: &Connection,
     project_id: i64,
     version: &str,
 ) -> anyhow::Result<Option<Release>> {
     Ok(query_all(
         c,
-        format!("SELECT {COLS} FROM changelog_entries WHERE project_id = ?1 AND version = ?2"),
+        &format!("SELECT {COLS} FROM changelog_entries WHERE project_id = ?1 AND version = ?2"),
         (project_id, version),
         release,
-    )
-    .await?
+    )?
     .pop())
 }
 
-pub async fn newest(c: &Connection, project_id: i64) -> anyhow::Result<Option<Release>> {
+pub fn newest(c: &Connection, project_id: i64) -> anyhow::Result<Option<Release>> {
     Ok(query_all(
         c,
-        format!("SELECT {COLS} FROM changelog_entries WHERE project_id = ?1 ORDER BY released_on DESC, id DESC LIMIT 1"),
+        &format!("SELECT {COLS} FROM changelog_entries WHERE project_id = ?1 ORDER BY released_on DESC, id DESC LIMIT 1"),
         [project_id],
         release,
     )
-    .await?
+    ?
     .pop())
 }
 
 /// The release just newer and just older than `r`.
-pub async fn neighbours(
+pub fn neighbours(
     c: &Connection,
     project_id: i64,
     r: &Release,
@@ -212,11 +204,8 @@ pub async fn neighbours(
          ORDER BY released_on ASC, id ASC LIMIT 1",
         (project_id, r.released_on.as_str(), r.id),
         head,
-    )
-    .await?
+    )?
     .pop();
-    let older = index(c, project_id, "", Some((r.released_on.clone(), r.id)), 1)
-        .await?
-        .pop();
+    let older = index(c, project_id, "", Some((r.released_on.clone(), r.id)), 1)?.pop();
     Ok((newer, older))
 }

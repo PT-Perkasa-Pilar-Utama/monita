@@ -225,7 +225,7 @@ async fn the_maintenance_tab_counts_what_is_paused_or_in_a_window_once() {
     let t = monita::platform::now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "INSERT INTO maintenance_windows (id, project_id, title, starts_at, ends_at, created_at) VALUES (1, 1, 'Move', {s}, {e}, {s});
                  INSERT INTO maintenance_items VALUES (1, 'monitor', {a}), (1, 'monitor', {b});",
@@ -234,7 +234,7 @@ async fn the_maintenance_tab_counts_what_is_paused_or_in_a_window_once() {
                 a = ids[1],
                 b = ids[2],
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await

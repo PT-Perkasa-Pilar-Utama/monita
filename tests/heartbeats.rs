@@ -11,9 +11,8 @@ use monita::{
 };
 use serde_json::json;
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -33,7 +32,6 @@ async fn setup(app: &TestApp) -> (String, String) {
     .unwrap()
     .unwrap();
     let token = heartbeat::find(&app.state.db, 1, id)
-        .await
         .unwrap()
         .unwrap()
         .token;
@@ -95,7 +93,6 @@ async fn tl_creates_a_heartbeat_and_sees_its_ping_url() {
     )
     .await;
     let token = heartbeat::find(&app.state.db, 1, id)
-        .await
         .unwrap()
         .unwrap()
         .token;
@@ -149,11 +146,11 @@ async fn get_head_and_post_all_count_as_a_ping() {
         assert_eq!(res.status(), 200);
     }
     assert_eq!(
-        count(&app, "SELECT count(*) FROM pings WHERE kind = 'ok'").await,
+        count(&app, "SELECT count(*) FROM pings WHERE kind = 'ok'"),
         3
     );
     assert_eq!(state_label(&app, &tl).await, "up");
-    let deadline = count(&app, "SELECT deadline_at FROM heartbeats").await;
+    let deadline = count(&app, "SELECT deadline_at FROM heartbeats");
     let now = monita::platform::now();
     assert!(
         deadline > now + 86_400,
@@ -192,7 +189,7 @@ async fn a_fail_ping_marks_the_heartbeat_down_at_once() {
     assert_eq!(res.status(), 200);
     assert_eq!(state_label(&app, &tl).await, "down");
     assert_eq!(
-        count(&app, "SELECT count(*) FROM pings WHERE kind = 'fail'").await,
+        count(&app, "SELECT count(*) FROM pings WHERE kind = 'fail'"),
         1
     );
 }
@@ -256,8 +253,7 @@ async fn a_fail_right_after_a_success_ping_is_still_heard() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -284,8 +280,7 @@ async fn a_long_fail_body_still_opens_the_incident_with_its_first_kb() {
         count(
             &app,
             "SELECT count(*) FROM pings WHERE kind = 'fail' AND length(cause) = 1024 AND cause LIKE 'disk full on /var%'"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -328,8 +323,7 @@ async fn a_fail_body_of_megabytes_is_read_to_its_end_and_answered() {
         count(
             &app,
             "SELECT count(*) FROM pings WHERE length(cause) = 1024 AND cause LIKE 'disk full%'"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -351,7 +345,7 @@ async fn a_fail_is_stored_while_the_rest_of_its_body_still_uploads() {
     // The body never ends and its deadline is 10 s, so any wait under that proves the store came
     // first. 5 s leaves room for a slow runner.
     for _ in 0..100 {
-        found = count(&app, stored).await;
+        found = count(&app, stored);
         if found == 1 {
             break;
         }
@@ -361,19 +355,24 @@ async fn a_fail_is_stored_while_the_rest_of_its_body_still_uploads() {
     drop(tcp);
 }
 
+/// Holds the writer on a thread of its own: a write blocks the thread it runs on.
+fn hold_writer(app: &TestApp, time: Duration) -> tokio::task::JoinHandle<anyhow::Result<()>> {
+    let db = app.state.db.clone();
+    let runtime = tokio::runtime::Handle::current();
+    tokio::task::spawn_blocking(move || {
+        runtime.block_on(db.write(|_| {
+            std::thread::sleep(time);
+            Ok(())
+        }))
+    })
+}
+
 /// Sends `request` while the writer is held, hangs up, and returns the `pings` rows that match
 /// `filter`.
 async fn stored_after_hang_up(app: &TestApp, request: String, filter: &str) -> i64 {
     use tokio::io::AsyncWriteExt;
     // Hold the writer, so the client is gone while `record` waits for it.
-    let db = app.state.db.clone();
-    let held = tokio::spawn(async move {
-        db.write(async |_| {
-            tokio::time::sleep(Duration::from_millis(500)).await;
-            Ok(())
-        })
-        .await
-    });
+    let held = hold_writer(app, Duration::from_millis(500));
     tokio::time::sleep(Duration::from_millis(50)).await;
     let addr = app.base.trim_start_matches("http://").to_string();
     let mut tcp = tokio::net::TcpStream::connect(addr).await.unwrap();
@@ -385,7 +384,7 @@ async fn stored_after_hang_up(app: &TestApp, request: String, filter: &str) -> i
     let stored = format!("SELECT count(*) FROM pings WHERE {filter}");
     let mut found = 0;
     for _ in 0..100 {
-        found = count(app, &stored).await;
+        found = count(app, &stored);
         if found == 1 {
             break;
         }
@@ -418,14 +417,7 @@ async fn a_ping_whose_client_hangs_up_is_still_stored_on_both_routes() {
 async fn shutdown_waits_for_a_ping_being_stored() {
     let app = TestApp::spawn("test").await;
     let (_tl, token) = setup(&app).await;
-    let db = app.state.db.clone();
-    let held = tokio::spawn(async move {
-        db.write(async |_| {
-            tokio::time::sleep(Duration::from_millis(600)).await;
-            Ok(())
-        })
-        .await
-    });
+    let held = hold_writer(&app, Duration::from_millis(600));
     tokio::time::sleep(Duration::from_millis(50)).await;
     let url = app.url(&format!("/ping/{token}"));
     let http = app.http.clone();
@@ -489,9 +481,8 @@ async fn a_missed_deadline_is_reported_once_and_the_next_ping_clears_it() {
     let (tl, token) = setup(&app).await;
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE heartbeats SET deadline_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE heartbeats SET deadline_at = 0", ())?;
             Ok(())
         })
         .await
@@ -500,9 +491,7 @@ async fn a_missed_deadline_is_reported_once_and_the_next_ping_clears_it() {
         if count(
             &app,
             "SELECT count(*) FROM heartbeats WHERE deadline_at IS NULL",
-        )
-        .await
-            == 1
+        ) == 1
         {
             break;
         }
@@ -542,16 +531,13 @@ async fn bad_period_is_refused() {
     assert!(fields["period_s"].is_string(), "{fields}");
 }
 
-async fn admitted(app: &TestApp, token: &str) -> heartbeat::Admitted {
+fn admitted(app: &TestApp, token: &str) -> heartbeat::Admitted {
     let p = heartbeat::Ping {
         token,
         kind: heartbeat::PingKind::Fail,
         source_ip: None,
     };
-    match heartbeat::admit(&app.state.db, &app.state.limiter, &p)
-        .await
-        .unwrap()
-    {
+    match heartbeat::admit(&app.state.db, &app.state.limiter, &p).unwrap() {
         heartbeat::Admission::Admitted(a) => a,
         _ => panic!("not admitted"),
     }
@@ -561,7 +547,7 @@ async fn admitted(app: &TestApp, token: &str) -> heartbeat::Admitted {
 async fn a_ping_whose_heartbeat_goes_while_its_body_uploads_is_not_stored() {
     let app = TestApp::spawn("test").await;
     let (_, token) = setup(&app).await;
-    let a = admitted(&app, &token).await;
+    let a = admitted(&app, &token);
     heartbeat::delete(&app.state.db, BASE_URL, 1, 1)
         .await
         .unwrap();
@@ -569,14 +555,14 @@ async fn a_ping_whose_heartbeat_goes_while_its_body_uploads_is_not_stored() {
         .await
         .unwrap();
     assert!(!stored, "the route answers 404");
-    assert_eq!(count(&app, "SELECT count(*) FROM pings").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM pings"), 0);
 }
 
 #[tokio::test]
 async fn a_ping_admitted_before_a_reset_never_lands_on_a_new_heartbeat() {
     let app = TestApp::spawn("test").await;
     let (_, token) = setup(&app).await;
-    let a = admitted(&app, &token).await;
+    let a = admitted(&app, &token);
     let res = app
         .http
         .post(app.url("/admin/reset-state"))
@@ -589,12 +575,11 @@ async fn a_ping_admitted_before_a_reset_never_lands_on_a_new_heartbeat() {
     // The QA seed's TL is user 2; the new project and heartbeat reuse id 1.
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO projects (id, owner_id, name, slug) VALUES (1, 2, 'New', 'new')",
                 (),
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await
@@ -607,29 +592,25 @@ async fn a_ping_admitted_before_a_reset_never_lands_on_a_new_heartbeat() {
         .await
         .unwrap()
         .unwrap();
-    let fresh = heartbeat::find(&app.state.db, 1, id)
-        .await
-        .unwrap()
-        .unwrap();
+    let fresh = heartbeat::find(&app.state.db, 1, id).unwrap().unwrap();
     assert_eq!(id, 1, "the precondition: the id is reused");
     assert_ne!(fresh.token, token);
     let stored = heartbeat::record(&app.state.db, BASE_URL, a, Some("stale".into()))
         .await
         .unwrap();
     assert!(!stored, "the route answers 404");
-    assert_eq!(count(&app, "SELECT count(*) FROM pings").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM pings"), 0);
 }
 
 #[tokio::test]
 async fn a_fail_uses_the_heartbeat_as_it_is_when_stored() {
     let app = TestApp::spawn("test").await;
     let (_, token) = setup(&app).await;
-    let a = admitted(&app, &token).await;
+    let a = admitted(&app, &token);
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE heartbeats SET severity = 'critical'", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE heartbeats SET severity = 'critical'", ())?;
             Ok(())
         })
         .await
@@ -641,8 +622,7 @@ async fn a_fail_uses_the_heartbeat_as_it_is_when_stored() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE severity = 'critical'"
-        )
-        .await,
+        ),
         1,
         "the severity edited during the upload"
     );
@@ -668,9 +648,9 @@ async fn a_paused_heartbeat_keeps_pings_opens_nothing_and_resumes_with_a_fresh_d
     assert_eq!(state_label(&app, &tl).await, "paused");
     let res = ping(&app, reqwest::Method::POST, &format!("/ping/{token}/fail")).await;
     assert_eq!(res.status(), 200);
-    assert_eq!(count(&app, "SELECT count(*) FROM pings").await, 1, "kept");
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
-    let read = app.state.db.read().await.unwrap();
+    assert_eq!(count(&app, "SELECT count(*) FROM pings"), 1, "kept");
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
+    let read = app.state.db.read().unwrap();
     heartbeat::sweep_missed(
         &app.state.db,
         &read,
@@ -681,7 +661,7 @@ async fn a_paused_heartbeat_keeps_pings_opens_nothing_and_resumes_with_a_fresh_d
     .unwrap();
     drop(read);
     assert_eq!(
-        count(&app, "SELECT count(*) FROM incidents").await,
+        count(&app, "SELECT count(*) FROM incidents"),
         0,
         "no deadline is missed"
     );
@@ -690,8 +670,7 @@ async fn a_paused_heartbeat_keeps_pings_opens_nothing_and_resumes_with_a_fresh_d
     let deadline = count(
         &app,
         "SELECT deadline_at - period_s - grace_s FROM heartbeats",
-    )
-    .await;
+    );
     assert!(
         (deadline - monita::platform::now()).abs() <= 2,
         "the deadline starts from now"

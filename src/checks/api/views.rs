@@ -59,18 +59,18 @@ pub struct MaintenanceView {
     pub ends_at: i64,
 }
 
-pub async fn maintenance_of(
+pub fn maintenance_of(
     db: &crate::platform::db::Db,
     project_id: i64,
     kind: crate::incidents::SourceKind,
     id: i64,
 ) -> anyhow::Result<Option<MaintenanceView>> {
     let now = crate::platform::now();
-    Ok(crate::maintenance::covering(db, project_id, kind, id, now)
-        .await?
-        .map(|w| MaintenanceView {
+    Ok(
+        crate::maintenance::covering(db, project_id, kind, id, now)?.map(|w| MaintenanceView {
             id: w.id,
             title: w.title,
             ends_at: w.ends_at,
-        }))
+        }),
+    )
 }

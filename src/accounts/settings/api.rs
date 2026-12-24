@@ -93,9 +93,7 @@ async fn avatar(
     AccountUser(_): AccountUser,
     Path(id): Path<i64>,
 ) -> Result<Response, PageError> {
-    let (mime, data) = super::avatar(&state.db, id)
-        .await?
-        .ok_or(PageError::NotFound)?;
+    let (mime, data) = super::avatar(&state.db, id)?.ok_or(PageError::NotFound)?;
     let headers = [
         (header::CONTENT_TYPE, mime),
         (

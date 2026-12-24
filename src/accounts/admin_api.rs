@@ -63,8 +63,7 @@ impl From<UserRow> for UserView {
 }
 
 async fn list(State(state): State<AppState>, _: AdminUser) -> UiResult {
-    let users: Vec<UserView> = super::list_users(&state.db)
-        .await?
+    let users: Vec<UserView> = super::list_users(&state.db)?
         .into_iter()
         .map(UserView::from)
         .collect();

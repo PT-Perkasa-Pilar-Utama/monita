@@ -18,14 +18,13 @@ async fn add(app: &TestApp, tl: &str, form: Value) -> reqwest::Response {
 }
 
 /// Every webhook row in the outbox, oldest first: where it goes and what it says.
-async fn webhooks(app: &TestApp) -> Vec<(String, Value)> {
+fn webhooks(app: &TestApp) -> Vec<(String, Value)> {
     monita::platform::db::query_all(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT recipient, body FROM outbox WHERE channel = 'webhook' ORDER BY id",
         (),
         |r| Ok((r.get::<String>(0)?, r.get::<String>(1)?)),
     )
-    .await
     .unwrap()
     .into_iter()
     .map(|(to, body)| (to, serde_json::from_str(&body).unwrap()))
@@ -44,11 +43,7 @@ async fn a_failing_job_alerts_discord_as_an_embed() {
         ..HeartbeatInput::default()
     };
     heartbeat::create(&app.state.db, 1, &input).await.unwrap();
-    let token = heartbeat::find(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap()
-        .token;
+    let token = heartbeat::find(&app.state.db, 1, 1).unwrap().unwrap().token;
     let fail = app
         .http
         .post(app.url(&format!("/ping/{token}/fail")))
@@ -58,7 +53,7 @@ async fn a_failing_job_alerts_discord_as_an_embed() {
         .unwrap();
     assert_eq!(fail.status(), 200);
 
-    let sent = webhooks(&app).await;
+    let sent = webhooks(&app);
     assert_eq!(sent.len(), 1, "{sent:?}");
     let (to, body) = &sent[0];
     assert_eq!(to, "https://discord.com/api/webhooks/1/abc");
@@ -103,7 +98,7 @@ async fn a_pagerduty_test_triggers_and_resolves_with_one_key() {
         "the test goes to this card alone, not the owner's email"
     );
 
-    let sent = webhooks(&app).await;
+    let sent = webhooks(&app);
     let actions: Vec<&str> = sent
         .iter()
         .map(|(_, b)| b["event_action"].as_str().unwrap())
@@ -235,12 +230,10 @@ async fn ticket_cards_speak_a_format_but_not_pagerduty() {
     assert_eq!(post(discord).await.status(), 201);
     app.state
         .db
-        .write(async |c| {
-            monita::notify::send_ticket(c, 1, 7, "Receipt shows <b>", common::BASE_URL).await
-        })
+        .write(|c| monita::notify::send_ticket(c, 1, 7, "Receipt shows <b>", common::BASE_URL))
         .await
         .unwrap();
-    let sent = webhooks(&app).await;
+    let sent = webhooks(&app);
     let (to, body) = sent.last().unwrap();
     assert_eq!(to, "https://discord.com/api/webhooks/2/t");
     assert_eq!(

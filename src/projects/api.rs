@@ -115,8 +115,7 @@ pub async fn owners(
     if !user.is_admin() {
         return Ok(Vec::new());
     }
-    Ok(super::eligible_owners(&state.db, user)
-        .await?
+    Ok(super::eligible_owners(&state.db, user)?
         .into_iter()
         .map(|u| OwnerView {
             email: u.email,
@@ -126,7 +125,7 @@ pub async fn owners(
 }
 
 /// The page the list's query asks for.
-async fn page_of(
+fn page_of(
     state: &AppState,
     user: &crate::accounts::User,
     q: &ListQuery,
@@ -146,7 +145,7 @@ async fn page_of(
         page: q.page.trim().parse().unwrap_or(1),
         page_size,
     };
-    super::page_for(&state.db, user, &at).await
+    super::page_for(&state.db, user, &at)
 }
 
 /// The chart of the same page of projects (v1.1 Q39): a line each for its monitors' response time.
@@ -156,16 +155,20 @@ async fn chart(
     Query(q): Query<ListQuery>,
     ViewerOffset(off): ViewerOffset,
 ) -> UiResult {
-    let found = page_of(&state, &user, &q, crate::platform::caps::PROJECTS_PAGE).await?;
+    let found = page_of(&state, &user, &q, crate::platform::caps::PROJECTS_PAGE)?;
     let projects: Vec<(i64, String)> = found
         .projects
         .iter()
         .map(|p| (p.id, p.name.clone()))
         .collect();
-    let pinned = super::pins::ids(&state.db, user.pin_owner()).await?;
-    let chart =
-        crate::checks::series::projects(&state.db, &projects, &pinned, crate::platform::now(), off)
-            .await?;
+    let pinned = super::pins::ids(&state.db, user.pin_owner())?;
+    let chart = crate::checks::series::projects(
+        &state.db,
+        &projects,
+        &pinned,
+        crate::platform::now(),
+        off,
+    )?;
     // The page links by slug; the chart names projects by id.
     let slugs: std::collections::HashMap<i64, &str> = found
         .projects
@@ -198,8 +201,8 @@ async fn grid(
     Query(q): Query<ListQuery>,
 ) -> UiResult {
     let size = crate::platform::caps::PROJECTS_GRID_PAGE;
-    let found = page_of(&state, &user, &q, size).await?;
-    let pinned = super::pins::ids(&state.db, user.pin_owner()).await?;
+    let found = page_of(&state, &user, &q, size)?;
+    let pinned = super::pins::ids(&state.db, user.pin_owner())?;
     let mut tiles = Vec::with_capacity(found.projects.len());
     for p in &found.projects {
         tiles.push(GridTile {
@@ -221,8 +224,8 @@ async fn list(
     ViewerOffset(off): ViewerOffset,
 ) -> UiResult {
     let size = crate::platform::caps::PROJECTS_PAGE;
-    let found = page_of(&state, &user, &q, size).await?;
-    let pinned = super::pins::ids(&state.db, user.pin_owner()).await?;
+    let found = page_of(&state, &user, &q, size)?;
+    let pinned = super::pins::ids(&state.db, user.pin_owner())?;
     let rows = rows(&state, &found.projects, &pinned, off).await?;
     Ok(data(list_page(&state, &user, rows, &found, size).await?))
 }
@@ -236,7 +239,7 @@ async fn list_page<T>(
     page_size: i64,
 ) -> anyhow::Result<ProjectList<T>> {
     let owner_options = if user.is_admin() {
-        super::owner_emails(&state.db).await?
+        super::owner_emails(&state.db)?
     } else {
         Vec::new()
     };
@@ -329,9 +332,9 @@ async fn detail(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     Ok(data(ProjectHead {
-        counts: super::tab_counts(&state.db, p.id).await?,
+        counts: super::tab_counts(&state.db, p.id)?,
         project: ProjectView::from(&p),
     }))
 }
@@ -342,7 +345,7 @@ async fn overview(
     Path(slug): Path<String>,
     ViewerOffset(off): ViewerOffset,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     Ok(data(
         super::overview::read(&state.db, p.id, user.pin_owner(), off).await?,
     ))
@@ -362,7 +365,7 @@ async fn delete(
     Path(slug): Path<String>,
     Body(f): Body<DeleteInput>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::delete(&state.db, &p, &f.confirm)
         .await
         .map_err(form_error)?;
@@ -389,7 +392,7 @@ async fn unpin(
 }
 
 async fn set_pin(state: &AppState, user: &crate::accounts::User, slug: &str, on: bool) -> UiResult {
-    let p = super::find_for(&state.db, user, slug).await?;
+    let p = super::find_for(&state.db, user, slug)?;
     match super::pins::set(&state.db, user.id, &p, on).await {
         Ok(()) => Ok(axum::http::StatusCode::NO_CONTENT.into_response()),
         Err(super::pins::PinError::Full(_)) => Err(UiError::invalid(

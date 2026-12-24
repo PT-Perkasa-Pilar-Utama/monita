@@ -16,22 +16,22 @@ pub const STAGES: [&str; 4] = ["triage", "backlog", "in_progress", "done"];
 pub const CLOSE_REASONS: [&str; 3] = ["fixed", "wont_fix", "duplicate"];
 
 /// Tickets not yet done, for the project's tab bar.
-pub async fn open_count(db: &Db, project_id: i64) -> anyhow::Result<i64> {
-    store::open_count(&db.read().await?, project_id).await
+pub fn open_count(db: &Db, project_id: i64) -> anyhow::Result<i64> {
+    store::open_count(&db.read()?, project_id)
 }
 
 pub use store::TriageRow;
 
 /// One page of new tickets in Triage across every project (`owner` None) or the projects `owner`
 /// owns, matching `q`, newest first unless `sort` is `oldest`; and how many match in all.
-pub async fn triage_across(
+pub fn triage_across(
     db: &Db,
     owner: Option<i64>,
     q: &str,
     sort: &str,
     page: i64,
 ) -> anyhow::Result<(Vec<TriageRow>, i64)> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let offset = (page.max(1) - 1).saturating_mul(crate::platform::caps::ACROSS_PAGE);
     Ok((
         store::triage_across(
@@ -41,15 +41,14 @@ pub async fn triage_across(
             sort,
             crate::platform::caps::ACROSS_PAGE,
             offset,
-        )
-        .await?,
-        store::count_triage_across(&c, owner, q).await?,
+        )?,
+        store::count_triage_across(&c, owner, q)?,
     ))
 }
 
 /// How many tickets sit in each stage; a stage with none is missing.
-pub async fn stage_counts(db: &Db, project_id: i64) -> anyhow::Result<Vec<(String, i64)>> {
-    store::stage_counts(&db.read().await?, project_id).await
+pub fn stage_counts(db: &Db, project_id: i64) -> anyhow::Result<Vec<(String, i64)>> {
+    store::stage_counts(&db.read()?, project_id)
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -85,24 +84,19 @@ pub async fn issue_ref_id(
     let hash = token::hash(&raw);
     let t = now();
     let tail = &raw[raw.len() - 4..];
-    db.write(async |c| store::insert_ref(c, project_id, &hash, tail, single_use, t).await)
+    db.write(|c| store::insert_ref(c, project_id, &hash, tail, single_use, t))
         .await?;
     Ok((raw, t))
 }
 
 /// Page `page` (from 1) of one column, newest change first. `caps::TICKETS_PER_COLUMN` a page.
-pub async fn column(
-    db: &Db,
-    project_id: i64,
-    stage: &str,
-    page: i64,
-) -> anyhow::Result<Vec<TicketRow>> {
+pub fn column(db: &Db, project_id: i64, stage: &str, page: i64) -> anyhow::Result<Vec<TicketRow>> {
     let offset = (page.max(1) - 1) * crate::platform::caps::TICKETS_PER_COLUMN;
-    store::column_page(&db.read().await?, project_id, stage, offset).await
+    store::column_page(&db.read()?, project_id, stage, offset)
 }
 
 /// The public copy of `column`. Triage is never public (SEC-14), so it comes back empty.
-pub async fn public_column(
+pub fn public_column(
     db: &Db,
     project_id: i64,
     stage: &str,
@@ -112,51 +106,48 @@ pub async fn public_column(
         return Ok(Vec::new());
     }
     let offset = (page.max(1) - 1) * crate::platform::caps::TICKETS_PER_COLUMN;
-    store::public_column_page(&db.read().await?, project_id, stage, offset).await
+    store::public_column_page(&db.read()?, project_id, stage, offset)
 }
 
 /// US-29: a reporter's tickets by ref ID, also after revocation or single use. No descriptions.
-pub async fn mine(
+pub fn mine(
     db: &Db,
     ref_raw: &str,
     only_project: Option<i64>,
 ) -> Result<Vec<MyTicket>, TicketError> {
-    let conn = db.read().await?;
-    let Some(r) = store::find_ref(&conn, &token::hash(ref_raw.trim())).await? else {
+    let conn = db.read()?;
+    let Some(r) = store::find_ref(&conn, &token::hash(ref_raw.trim()))? else {
         return Err(TicketError::RefIdInvalid);
     };
     if only_project.is_some_and(|p| p != r.project_id) {
         return Err(TicketError::RefIdInvalid);
     }
-    Ok(store::by_ref(&conn, r.id).await?)
+    Ok(store::by_ref(&conn, r.id)?)
 }
 
 /// The newest tickets of each stage, and every stage's total.
-pub async fn board(
-    db: &Db,
-    project_id: i64,
-) -> anyhow::Result<(Vec<TicketRow>, Vec<(String, i64)>)> {
-    let conn = db.read().await?;
+pub fn board(db: &Db, project_id: i64) -> anyhow::Result<(Vec<TicketRow>, Vec<(String, i64)>)> {
+    let conn = db.read()?;
     Ok((
-        store::board(&conn, project_id).await?,
-        store::stage_counts(&conn, project_id).await?,
+        store::board(&conn, project_id)?,
+        store::stage_counts(&conn, project_id)?,
     ))
 }
 
 /// US-28: tickets out of Triage, public fields only (SEC-14).
-pub async fn public_board(
+pub fn public_board(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<(Vec<PublicTicket>, Vec<(String, i64)>)> {
-    let conn = db.read().await?;
+    let conn = db.read()?;
     Ok((
-        store::public_board(&conn, project_id).await?,
-        store::stage_counts(&conn, project_id).await?,
+        store::public_board(&conn, project_id)?,
+        store::stage_counts(&conn, project_id)?,
     ))
 }
 
-pub async fn find(db: &Db, project_id: i64, number: i64) -> anyhow::Result<Option<TicketRow>> {
-    store::find(&db.read().await?, project_id, number).await
+pub fn find(db: &Db, project_id: i64, number: i64) -> anyhow::Result<Option<TicketRow>> {
+    store::find(&db.read()?, project_id, number)
 }
 
 /// US-25. Done needs a close reason; leaving Done clears it. A move to another column calls the
@@ -182,11 +173,11 @@ pub async fn move_stage(
     };
     let t = now();
     Ok(db
-        .write(async |c| {
-            let Some(before) = store::find(c, project_id, number).await? else {
+        .write(|c| {
+            let Some(before) = store::find(c, project_id, number)? else {
                 return Ok(false);
             };
-            store::set_stage(c, project_id, number, stage, reason, t).await?;
+            store::set_stage(c, project_id, number, stage, reason, t)?;
             let moved = crate::notify::Moved {
                 number,
                 title: &before.title,
@@ -194,7 +185,7 @@ pub async fn move_stage(
                 to: stage,
                 close_reason: reason,
             };
-            crate::notify::send_ticket_moved(c, project_id, &moved, base_url).await?;
+            crate::notify::send_ticket_moved(c, project_id, &moved, base_url)?;
             Ok(true)
         })
         .await?)
@@ -217,27 +208,27 @@ pub async fn set_public_title(
     let t = now();
     let value = (!title.is_empty()).then_some(title);
     Ok(db
-        .write(async |c| store::set_public_title(c, project_id, number, value, t).await)
+        .write(|c| store::set_public_title(c, project_id, number, value, t))
         .await?)
 }
 
 /// US-27. The tickets stay; only new submissions stop.
 pub async fn revoke_ref(db: &Db, project_id: i64, number: i64) -> anyhow::Result<bool> {
     let t = now();
-    db.write(async |c| store::revoke_ref_of(c, project_id, number, t).await)
+    db.write(|c| store::revoke_ref_of(c, project_id, number, t))
         .await
 }
 
 /// US-30: tickets still in Triage with an id above `after_id`, for the digest. An id
 /// watermark, not a time, so a ticket written in the digest's own second is neither lost nor repeated.
-pub async fn new_in_triage_after(
+pub fn new_in_triage_after(
     c: &Connection,
     project_id: i64,
     after_id: i64,
 ) -> anyhow::Result<(Vec<(i64, String)>, i64)> {
-    store::new_in_triage_after(c, project_id, after_id).await
+    store::new_in_triage_after(c, project_id, after_id)
 }
 
-pub async fn max_id(c: &Connection) -> anyhow::Result<i64> {
-    store::max_id(c).await
+pub fn max_id(c: &Connection) -> anyhow::Result<i64> {
+    store::max_id(c)
 }

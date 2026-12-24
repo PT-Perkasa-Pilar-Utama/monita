@@ -29,14 +29,14 @@ pub struct Report {
 
 /// Today, the last 7, 30 and 365 days, and all time. Each period is one aggregate query.
 /// "Today" starts at midnight in the offset `off` (minutes east of UTC).
-pub async fn report(
+pub fn report(
     db: &Db,
     item: ItemRef,
     created_at: i64,
     now: i64,
     off: i64,
 ) -> anyhow::Result<Report> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let windows = [
         ("Today", time::day_start_at(now, off)),
         ("Last 7 days", now - 7 * 86_400),
@@ -48,7 +48,7 @@ pub async fn report(
     for (label, since) in windows {
         let since = since.max(created_at);
         let (incidents, down, longest_s, average_s) =
-            store::period_stats(&c, item.clone(), since, now).await?;
+            store::period_stats(&c, item.clone(), since, now)?;
         periods.push(Period {
             label,
             availability: percent_up(down, now - since),
@@ -58,7 +58,7 @@ pub async fn report(
             average_s,
         });
     }
-    let streak = match store::last_auto(&c, item).await? {
+    let streak = match store::last_auto(&c, item)? {
         Some((started, None)) => Streak {
             down: true,
             since: started,
@@ -77,7 +77,7 @@ pub async fn report(
 
 /// One item's numbers over `[since, until)` for a report (v1.2 Q57), counted from when the item
 /// was created. `availability` is `None` when the item did not exist in the range.
-pub async fn between(
+pub fn between(
     db: &Db,
     item: ItemRef,
     created_at: i64,
@@ -96,7 +96,7 @@ pub async fn between(
         });
     }
     let (incidents, down, longest_s, average_s) =
-        store::period_stats(&db.read().await?, item, since, until).await?;
+        store::period_stats(&db.read()?, item, since, until)?;
     Ok(Period {
         label: "",
         availability: percent_up(down, until - since),

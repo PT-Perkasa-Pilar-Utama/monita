@@ -23,7 +23,7 @@ const RAW_PINGS: &str = "SELECT (received_at - ?2) / ?3 AS b, count(*), sum(kind
     WHERE heartbeat_id = ?1 AND received_at >= ?2 AND received_at < ?4 GROUP BY b ORDER BY b LIMIT ?5";
 
 /// Checks per bucket of `step` seconds from `from`, for `buckets` buckets.
-pub async fn check_buckets(
+pub fn check_buckets(
     c: &Connection,
     monitor_id: i64,
     from: i64,
@@ -35,11 +35,11 @@ pub async fn check_buckets(
     } else {
         RAW_CHECKS
     };
-    read_buckets(c, sql, monitor_id, from, step, buckets).await
+    read_buckets(c, sql, monitor_id, from, step, buckets)
 }
 
 /// Pings per bucket of `step` seconds from `from`, for `buckets` buckets; `ok` counts OK pings.
-pub async fn ping_buckets(
+pub fn ping_buckets(
     c: &Connection,
     heartbeat_id: i64,
     from: i64,
@@ -51,10 +51,10 @@ pub async fn ping_buckets(
     } else {
         RAW_PINGS
     };
-    read_buckets(c, sql, heartbeat_id, from, step, buckets).await
+    read_buckets(c, sql, heartbeat_id, from, step, buckets)
 }
 
-async fn read_buckets(
+fn read_buckets(
     c: &Connection,
     sql: &str,
     id: i64,
@@ -72,11 +72,10 @@ async fn read_buckets(
             avg_ms: r.get(3)?,
         })
     })
-    .await
 }
 
 /// The rolled-up days from `first_day` (`YYYY-MM-DD`) on: (day, total, ok, mean latency).
-pub async fn daily(
+pub fn daily(
     c: &Connection,
     kind: SourceKind,
     id: i64,
@@ -90,13 +89,12 @@ pub async fn daily(
         (kind.as_str(), id, first_day, days as i64),
         |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
     )
-    .await
 }
 
 /// Checks per bucket for every monitor of a project, as (monitor id, bucket). One row per monitor
 /// and bucket, so at most `MONITORS_PER_PROJECT * buckets` rows. Each monitor is read on its own
 /// through the slot table's key.
-pub async fn project_buckets(
+pub fn project_buckets(
     c: &Connection,
     project_id: i64,
     from: i64,
@@ -108,11 +106,10 @@ pub async fn project_buckets(
         "SELECT id FROM monitors WHERE project_id = ?1 ORDER BY id LIMIT ?2",
         (project_id, crate::platform::caps::MONITORS_PER_PROJECT),
         |r| r.get::<i64>(0),
-    )
-    .await?;
+    )?;
     let mut out = Vec::new();
     for id in ids {
-        let rows = check_buckets(c, id, from, step, buckets).await?;
+        let rows = check_buckets(c, id, from, step, buckets)?;
         out.extend(rows.into_iter().map(|b| (id, b)));
     }
     Ok(out)
@@ -129,10 +126,10 @@ mod tests {
     #[tokio::test]
     async fn slot_buckets_match_the_raw_rows() {
         let dir = tempfile::tempdir().unwrap();
-        let db = Db::open(&dir.path().join("t.db")).await.unwrap();
+        let db = Db::open(&dir.path().join("t.db")).unwrap();
         crate::platform::migrate::run(&db).await.unwrap();
         let from = 1_800_000_000 - 1_800_000_000 % 86_400;
-        db.write_without_fk(async |c| {
+        db.write_without_fk(|c| {
             for i in 0..2_000_i64 {
                 let at = from + i * 43;
                 let latency = (i % 9 != 0).then_some(20 + i % 300);
@@ -141,22 +138,22 @@ mod tests {
                     "INSERT INTO check_results (monitor_id, checked_at, ok, latency_ms, location_id, in_window) VALUES (1, ?1, ?2, ?3, ?4, ?5)",
                     (at, i % 7 != 0, latency, location, i % 13 == 0),
                 )
-                .await?;
+                ?;
                 c.execute(
                     "INSERT INTO pings (heartbeat_id, received_at, kind, in_window) VALUES (1, ?1, ?2, ?3)",
                     (at, if i % 5 == 0 { "fail" } else { "ok" }, i % 17 == 0),
                 )
-                .await?;
+                ?;
             }
             Ok(())
         })
         .await
         .unwrap();
-        let c = db.read().await.unwrap();
+        let c = db.read().unwrap();
         for (step, n) in [(900, 96), (3_600, 24), (86_400, 1)] {
             for (slot, raw) in [(SLOT_CHECKS, RAW_CHECKS), (SLOT_PINGS, RAW_PINGS)] {
-                let a = read_buckets(&c, slot, 1, from, step, n).await.unwrap();
-                let b = read_buckets(&c, raw, 1, from, step, n).await.unwrap();
+                let a = read_buckets(&c, slot, 1, from, step, n).unwrap();
+                let b = read_buckets(&c, raw, 1, from, step, n).unwrap();
                 assert!(!a.is_empty());
                 assert_eq!(a, b, "step {step}");
             }

@@ -26,15 +26,15 @@ fn row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Heartbeat>
     })
 }
 
-async fn many(
+fn many(
     c: &Connection,
     sql: String,
     params: impl crate::platform::sql::IntoParams,
 ) -> anyhow::Result<Vec<Heartbeat>> {
-    crate::platform::db::query_all(c, sql, params, row).await
+    crate::platform::db::query_all(c, &sql, params, row)
 }
 
-pub async fn insert(
+pub fn insert(
     c: &Connection,
     project_id: i64,
     input: &HeartbeatInput,
@@ -45,13 +45,13 @@ pub async fn insert(
         "INSERT INTO heartbeats (project_id, name, token, period_s, grace_s, severity, is_public, deadline_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         (project_id, input.name.trim(), tok, input.period_s, input.grace_s, input.severity.as_str(), input.is_public, deadline),
     )
-    .await?;
+    ?;
     let id = c.last_insert_rowid();
-    set_switches(c, id, input).await?;
+    set_switches(c, id, input)?;
     Ok(id)
 }
 
-pub async fn update(
+pub fn update(
     c: &Connection,
     project_id: i64,
     id: i64,
@@ -65,34 +65,32 @@ pub async fn update(
              WHERE id = ?6 AND project_id = ?7",
             (input.name.trim(), input.period_s, input.grace_s, input.severity.as_str(), input.is_public, id, project_id),
         )
-        .await?;
+        ?;
     if changed > 0 {
-        set_switches(c, id, input).await?;
+        set_switches(c, id, input)?;
     }
     Ok(changed > 0)
 }
 
 /// Whether a heartbeat's misses and fail pings alert and open an incident, beside the main write.
-async fn set_switches(c: &Connection, id: i64, input: &HeartbeatInput) -> anyhow::Result<()> {
+fn set_switches(c: &Connection, id: i64, input: &HeartbeatInput) -> anyhow::Result<()> {
     c.execute(
         "UPDATE heartbeats SET alert = ?1, auto_incident = ?2 WHERE id = ?3",
         (input.alert, input.auto_incident, id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
-pub async fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
+pub fn delete(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<()> {
     c.execute(
         "DELETE FROM heartbeats WHERE id = ?1 AND project_id = ?2",
         (id, project_id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
 /// The newest ping of each heartbeat in the project, of either kind, by heartbeat id.
-pub async fn last_pings(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(i64, LastPing)>> {
+pub fn last_pings(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(i64, LastPing)>> {
     crate::platform::db::query_all(
         c,
         "SELECT h.id, p.kind, p.cause, p.received_at FROM heartbeats h
@@ -110,40 +108,36 @@ pub async fn last_pings(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(
             ))
         },
     )
-    .await
 }
 
-pub async fn list(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Heartbeat>> {
+pub fn list(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Heartbeat>> {
     many(
         c,
         format!("SELECT {COLS} FROM heartbeats h WHERE h.project_id = ?1 ORDER BY h.name LIMIT ?2"),
         (project_id, caps::HEARTBEATS_PER_PROJECT),
     )
-    .await
 }
 
-pub async fn find(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<Heartbeat>> {
+pub fn find(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<Heartbeat>> {
     Ok(many(
         c,
         format!("SELECT {COLS} FROM heartbeats h WHERE h.project_id = ?1 AND h.id = ?2"),
         (project_id, id),
-    )
-    .await?
+    )?
     .pop())
 }
 
-pub async fn find_by_token(c: &Connection, tok: &str) -> anyhow::Result<Option<Heartbeat>> {
+pub fn find_by_token(c: &Connection, tok: &str) -> anyhow::Result<Option<Heartbeat>> {
     Ok(many(
         c,
         format!("SELECT {COLS} FROM heartbeats h WHERE h.token = ?1"),
         [tok],
-    )
-    .await?
+    )?
     .pop())
 }
 
 /// Up to `limit` pings since `since`, newest first, older than the `(received_at, id)` cursor.
-pub async fn recent_pings(
+pub fn recent_pings(
     c: &Connection,
     id: i64,
     since: i64,
@@ -159,10 +153,10 @@ pub async fn recent_pings(
             kind: r.get(2)?,
             source_ip: r.get(3)?,
             cause: r.get(4)?,
-        })).await
+        }))
 }
 
-pub async fn insert_ping(
+pub fn insert_ping(
     c: &Connection,
     id: i64,
     kind: PingKind,
@@ -179,115 +173,108 @@ pub async fn insert_ping(
         "INSERT INTO pings (heartbeat_id, received_at, kind, source_ip, cause, in_window) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         (id, at, kind_str, source_ip, cause, in_window),
     )
-    .await?;
+    ?;
     if kind == PingKind::Ok {
-        c.execute("UPDATE heartbeats SET last_ping_at = ?1, deadline_at = ?1 + period_s + grace_s, held_cause = NULL WHERE id = ?2", (at, id)).await?;
+        c.execute("UPDATE heartbeats SET last_ping_at = ?1, deadline_at = ?1 + period_s + grace_s, held_cause = NULL WHERE id = ?2", (at, id))?;
     }
     Ok(())
 }
 
 /// A fresh deadline from `at`, as if the job had pinged then, without counting a ping.
 /// Pauses, or resumes with a fresh deadline from `at`.
-pub async fn set_paused(c: &Connection, id: i64, paused: bool, at: i64) -> anyhow::Result<()> {
+pub fn set_paused(c: &Connection, id: i64, paused: bool, at: i64) -> anyhow::Result<()> {
     if paused {
         c.execute(
             "UPDATE heartbeats SET paused_at = ?1 WHERE id = ?2",
             (at, id),
-        )
-        .await?;
+        )?;
         return Ok(());
     }
-    c.execute("UPDATE heartbeats SET paused_at = NULL WHERE id = ?1", [id])
-        .await?;
-    rearm(c, id, at).await
+    c.execute("UPDATE heartbeats SET paused_at = NULL WHERE id = ?1", [id])?;
+    rearm(c, id, at)
 }
 
-pub async fn rearm(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
+pub fn rearm(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
     c.execute(
         "UPDATE heartbeats SET deadline_at = ?1 + period_s + grace_s, held_cause = NULL WHERE id = ?2",
         (at, id),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
 /// A failure reported in a maintenance window: the sweep looks again at `at` and, once the window
 /// is over, opens the incident with `cause`. A heartbeat with no deadline is left alone: its miss
 /// was already reported and it is down, so the failure adds nothing.
-pub async fn hold_failure(c: &Connection, id: i64, at: i64, cause: &str) -> anyhow::Result<()> {
+pub fn hold_failure(c: &Connection, id: i64, at: i64, cause: &str) -> anyhow::Result<()> {
     c.execute(
         "UPDATE heartbeats SET deadline_at = ?1, held_cause = ?2 WHERE id = ?3 AND deadline_at IS NOT NULL",
         (at, cause, id),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
 /// The failure a held heartbeat reported, if any, and forgets it.
-pub async fn take_held_cause(c: &Connection, id: i64) -> anyhow::Result<Option<String>> {
+pub fn take_held_cause(c: &Connection, id: i64) -> anyhow::Result<Option<String>> {
     let cause = crate::platform::db::query_all(
         c,
         "SELECT held_cause FROM heartbeats WHERE id = ?1 AND held_cause IS NOT NULL",
         [id],
         |r| r.get::<String>(0),
-    )
-    .await?
+    )?
     .pop();
     if cause.is_some() {
         c.execute(
             "UPDATE heartbeats SET held_cause = NULL WHERE id = ?1",
             [id],
-        )
-        .await?;
+        )?;
     }
     Ok(cause)
 }
 
 /// Sets the deadline to `at`: the sweep looks at the heartbeat again then.
-pub async fn hold(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
+pub fn hold(c: &Connection, id: i64, at: i64) -> anyhow::Result<()> {
     c.execute(
         "UPDATE heartbeats SET deadline_at = ?1 WHERE id = ?2",
         (at, id),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
-pub async fn any_missed(c: &Connection, at: i64) -> anyhow::Result<bool> {
+pub fn any_missed(c: &Connection, at: i64) -> anyhow::Result<bool> {
     let n = crate::platform::db::query_i64(
         c,
         "SELECT EXISTS (SELECT 1 FROM heartbeats WHERE deadline_at <= ?1 AND paused_at IS NULL)",
         [at],
-    )
-    .await?;
+    )?;
     Ok(n == Some(1))
 }
 
 /// Returns up to `limit` heartbeats past their deadline, oldest deadline first, and clears
 /// those deadlines.
-pub async fn take_missed(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Heartbeat>> {
+pub fn take_missed(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Heartbeat>> {
     let missed = many(
         c,
-        format!("SELECT {COLS} FROM heartbeats h WHERE h.deadline_at <= ?1 AND h.paused_at IS NULL ORDER BY h.deadline_at, h.id LIMIT ?2"),
+        format!(
+            "SELECT {COLS} FROM heartbeats h WHERE h.deadline_at <= ?1 AND h.paused_at IS NULL ORDER BY h.deadline_at, h.id LIMIT ?2"
+        ),
         (at, limit),
-    )
-    .await?;
+    )?;
     for hb in &missed {
         c.execute(
             "UPDATE heartbeats SET deadline_at = NULL WHERE id = ?1",
             [hb.id],
-        )
-        .await?;
+        )?;
     }
     Ok(missed)
 }
 
-pub async fn count(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
+pub fn count(c: &Connection, project_id: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM heartbeats WHERE project_id = ?1",
         [project_id],
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }

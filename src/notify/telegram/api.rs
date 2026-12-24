@@ -42,7 +42,7 @@ impl From<TelegramError> for UiError {
 
 /// `{bot}`: the bot's name without `@`, or null. Never the token.
 async fn bot(State(state): State<AppState>, CurrentUser(_): CurrentUser) -> UiResult {
-    Ok(data(json!({ "bot": super::bot_name(&state.db).await? })))
+    Ok(data(json!({ "bot": super::bot_name(&state.db)? })))
 }
 
 #[derive(Deserialize, Default)]
@@ -76,7 +76,7 @@ async fn link(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     Ok(data(super::new_link(&state.db, p.id, now()).await?))
 }
 
@@ -93,7 +93,7 @@ async fn check(
     Path(slug): Path<String>,
     Body(f): Body<CodeForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let chat = super::check_link(
         &state.db,
         state.http.webhook(),

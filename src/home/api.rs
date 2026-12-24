@@ -60,12 +60,12 @@ struct WithProject<T: Serialize> {
     row: T,
 }
 
-async fn with_projects<T: Serialize>(
+fn with_projects<T: Serialize>(
     state: &AppState,
     rows: Vec<(i64, T)>,
 ) -> anyhow::Result<Vec<WithProject<T>>> {
     let ids: Vec<i64> = rows.iter().map(|(id, _)| *id).collect();
-    let found: HashMap<i64, Project> = projects::by_ids(&state.db, &ids).await?;
+    let found: HashMap<i64, Project> = projects::by_ids(&state.db, &ids)?;
     Ok(rows
         .into_iter()
         .filter_map(|(id, row)| {
@@ -90,8 +90,8 @@ async fn incidents(
         sort: &q.sort,
         range: crate::platform::time::day_range(&q.from, &q.to, off),
     };
-    let (rows, total) = crate::incidents::across(&state.db, owner(&user), &f, q.page()).await?;
-    let rows: Vec<WithProject<IncidentRow>> = with_projects(&state, rows).await?;
+    let (rows, total) = crate::incidents::across(&state.db, owner(&user), &f, q.page())?;
+    let rows: Vec<WithProject<IncidentRow>> = with_projects(&state, rows)?;
     Ok(data(serde_json::json!({
         "incidents": rows, "total": total, "page": q.page(), "page_size": caps::ACROSS_PAGE,
     })))
@@ -103,9 +103,9 @@ async fn tickets(
     Query(q): Query<PageQuery>,
 ) -> UiResult {
     let (rows, total) =
-        crate::tickets::triage_across(&state.db, owner(&user), &q.q, &q.sort, q.page()).await?;
+        crate::tickets::triage_across(&state.db, owner(&user), &q.q, &q.sort, q.page())?;
     let rows: Vec<(i64, TriageRow)> = rows.into_iter().map(|r| (r.project_id, r)).collect();
-    let rows = with_projects(&state, rows).await?;
+    let rows = with_projects(&state, rows)?;
     Ok(data(serde_json::json!({
         "tickets": rows, "total": total, "page": q.page(), "page_size": caps::ACROSS_PAGE,
     })))

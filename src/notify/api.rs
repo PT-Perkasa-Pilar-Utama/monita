@@ -27,7 +27,7 @@ async fn preview(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     Ok(data(super::previews(
         &p.name,
         &p.slug,

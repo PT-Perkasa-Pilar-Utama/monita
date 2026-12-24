@@ -84,7 +84,7 @@ impl Host {
 }
 
 async fn can_sign_in(db_path: &str, email: &str, password: &str) -> bool {
-    let db = Db::open(Path::new(db_path)).await.unwrap();
+    let db = Db::open(Path::new(db_path)).unwrap();
     monita::accounts::login(&db, &Default::default(), email, password)
         .await
         .is_ok()
@@ -152,8 +152,8 @@ async fn setup_writes_the_env_file_and_the_first_admin_and_a_second_run_changes_
     );
 }
 
-#[tokio::test]
-async fn setup_keeps_the_comments_and_variables_it_does_not_ask_about() {
+#[test]
+fn setup_keeps_the_comments_and_variables_it_does_not_ask_about() {
     let host = Host::new();
     std::fs::create_dir_all(host.path("etc")).unwrap();
     std::fs::write(
@@ -167,8 +167,8 @@ async fn setup_keeps_the_comments_and_variables_it_does_not_ask_about() {
     assert!(file.starts_with("# kept comment\nMONITA_BIND=127.0.0.1:18099\nMONITA_PING_URL=https://peer.example.com/ping/x\n"), "{file}");
 }
 
-#[tokio::test]
-async fn setup_without_an_https_public_url_writes_nothing() {
+#[test]
+fn setup_without_an_https_public_url_writes_nothing() {
     let host = Host::new();
     let o = monita(&["setup", "--yes", "--env-file", &host.env_file], &[], "");
     assert!(!o.status.success());
@@ -202,8 +202,8 @@ async fn setup_asks_each_value_and_takes_the_default_on_enter() {
     assert!(can_sign_in(&db, "boss@example.org", "password-of-12").await);
 }
 
-#[tokio::test]
-async fn setup_refuses_two_different_passwords() {
+#[test]
+fn setup_refuses_two_different_passwords() {
     let host = Host::new();
     let answers =
         "https://s.example.org\n\n\n\n\n\n\nboss@example.org\npassword-of-12\npassword-of-13\n";
@@ -212,8 +212,8 @@ async fn setup_refuses_two_different_passwords() {
     assert!(out(&o).contains("the two passwords differ"), "{}", out(&o));
 }
 
-#[tokio::test]
-async fn admin_and_whereis_read_the_env_file() {
+#[test]
+fn admin_and_whereis_read_the_env_file() {
     let host = Host::new();
     assert!(host.setup_yes().status.success());
     let ef = host.env_file.as_str();
@@ -260,8 +260,8 @@ async fn admin_and_whereis_read_the_env_file() {
     );
 }
 
-#[tokio::test]
-async fn the_environment_wins_over_the_env_file() {
+#[test]
+fn the_environment_wins_over_the_env_file() {
     let host = Host::new();
     assert!(host.setup_yes().status.success());
     let other = host.path("elsewhere.db");

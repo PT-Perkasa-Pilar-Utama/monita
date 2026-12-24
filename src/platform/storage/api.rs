@@ -128,7 +128,7 @@ impl StorageInput {
 /// What the page shows. The secret never leaves the server; `has_secret` says whether one is saved.
 /// A supervisor does not get the key's ID, as they get no other sign-in name.
 async fn view(State(state): State<AppState>, AdminUser(user): AdminUser) -> UiResult {
-    let saved = super::saved(&state.db.read().await?).await?;
+    let saved = super::saved(&state.db.read()?)?;
     let b = saved.latest();
     Ok(data(serde_json::json!({
         "place": if saved.place() == super::Place::Local { "local" } else { "bucket" },
@@ -146,9 +146,9 @@ async fn save(
     _: AdminUser,
     Body(f): Body<StorageInput>,
 ) -> UiResult {
-    let saved = super::saved(&state.db.read().await?).await?;
+    let saved = super::saved(&state.db.read()?)?;
     let new = f.settings(&saved).map_err(UiError::fields)?;
-    state.db.write(async |c| super::save(c, &new).await).await?;
+    state.db.write(|c| super::save(c, &new)).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -159,11 +159,11 @@ async fn test(
     _: AdminUser,
     Body(f): Body<StorageInput>,
 ) -> UiResult {
-    let saved = super::saved(&state.db.read().await?).await?;
+    let saved = super::saved(&state.db.read()?)?;
     let bucket = f.bucket(&saved).map_err(UiError::fields)?;
     let storage = Storage {
         settings: StorageSettings::default().use_bucket(bucket),
-        ..Storage::open(&state).await?
+        ..Storage::open(&state)?
     };
     Ok(data(match round_trip(&storage).await {
         Ok(()) => serde_json::json!({ "ok": true }),

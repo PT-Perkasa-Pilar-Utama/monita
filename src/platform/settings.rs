@@ -22,12 +22,10 @@ pub fn max_for(key: &str) -> i64 {
     }
 }
 
-pub async fn get(conn: &Connection, key: &str) -> anyhow::Result<i64> {
+pub fn get(conn: &Connection, key: &str) -> anyhow::Result<i64> {
     let raw = {
-        let mut rows = conn
-            .query("SELECT value FROM settings WHERE key = ?1", [key])
-            .await?;
-        match rows.next().await? {
+        let mut rows = conn.query("SELECT value FROM settings WHERE key = ?1", [key])?;
+        match rows.next() {
             Some(row) => row.get::<String>(0)?,
             None => anyhow::bail!("unknown setting {key}"),
         }
@@ -36,22 +34,22 @@ pub async fn get(conn: &Connection, key: &str) -> anyhow::Result<i64> {
 }
 
 /// `get`, or `default` when the read fails. The failure is logged, never swallowed.
-pub async fn get_or(conn: &Connection, key: &str, default: i64) -> i64 {
-    get(conn, key).await.unwrap_or_else(|e| {
+pub fn get_or(conn: &Connection, key: &str, default: i64) -> i64 {
+    get(conn, key).unwrap_or_else(|e| {
         tracing::warn!(key, error = %e, "setting unreadable; using the default");
         default
     })
 }
 
-pub async fn all(conn: &Connection) -> anyhow::Result<Vec<(String, i64)>> {
+pub fn all(conn: &Connection) -> anyhow::Result<Vec<(String, i64)>> {
     let mut out = Vec::new();
     for (key, _) in KEYS {
-        out.push((key.to_string(), get(conn, key).await?));
+        out.push((key.to_string(), get(conn, key)?));
     }
     Ok(out)
 }
 
-pub async fn set(conn: &Connection, key: &str, value: i64) -> anyhow::Result<()> {
+pub fn set(conn: &Connection, key: &str, value: i64) -> anyhow::Result<()> {
     anyhow::ensure!(KEYS.iter().any(|(k, _)| *k == key), "unknown setting {key}");
     anyhow::ensure!(
         (1..=max_for(key)).contains(&value),
@@ -61,37 +59,33 @@ pub async fn set(conn: &Connection, key: &str, value: i64) -> anyhow::Result<()>
     conn.execute(
         "UPDATE settings SET value = ?1 WHERE key = ?2",
         (value.to_string(), key),
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
 /// Internal bookkeeping such as `last_rollup_day`. Not in `KEYS`, so the limits page never shows it.
-pub async fn get_raw(conn: &Connection, key: &str) -> anyhow::Result<Option<String>> {
-    let mut rows = conn
-        .query("SELECT value FROM settings WHERE key = ?1", [key])
-        .await?;
-    Ok(match rows.next().await? {
+pub fn get_raw(conn: &Connection, key: &str) -> anyhow::Result<Option<String>> {
+    let mut rows = conn.query("SELECT value FROM settings WHERE key = ?1", [key])?;
+    Ok(match rows.next() {
         Some(row) => Some(row.get::<String>(0)?),
         None => None,
     })
 }
 
-pub async fn set_raw(conn: &Connection, key: &str, value: &str) -> anyhow::Result<()> {
+pub fn set_raw(conn: &Connection, key: &str, value: &str) -> anyhow::Result<()> {
     conn.execute(
         "INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
         (key, value),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
 const UTC_OFFSET: &str = "utc_offset_min";
 
 /// Minutes east of UTC that every page shows times in; 0 when no admin set one.
-pub async fn utc_offset(conn: &Connection) -> anyhow::Result<i64> {
-    Ok(get_raw(conn, UTC_OFFSET)
-        .await?
+pub fn utc_offset(conn: &Connection) -> anyhow::Result<i64> {
+    Ok(get_raw(conn, UTC_OFFSET)?
         .and_then(|v| v.parse().ok())
         .filter(|v| valid_offset(*v))
         .unwrap_or(0))
@@ -103,11 +97,11 @@ pub fn valid_offset(min: i64) -> bool {
 }
 
 /// False, and nothing stored, for an offset outside `valid_offset`.
-pub async fn set_utc_offset(conn: &Connection, min: i64) -> anyhow::Result<bool> {
+pub fn set_utc_offset(conn: &Connection, min: i64) -> anyhow::Result<bool> {
     if !valid_offset(min) {
         return Ok(false);
     }
-    set_raw(conn, UTC_OFFSET, &min.to_string()).await?;
+    set_raw(conn, UTC_OFFSET, &min.to_string())?;
     Ok(true)
 }
 
@@ -145,20 +139,19 @@ impl std::fmt::Debug for MailSettings {
 }
 
 /// The saved mail server; `None` when no admin saved one, so the env setting or the log applies.
-pub async fn mail(conn: &Connection) -> anyhow::Result<Option<MailSettings>> {
-    Ok(match get_raw(conn, MAIL).await? {
+pub fn mail(conn: &Connection) -> anyhow::Result<Option<MailSettings>> {
+    Ok(match get_raw(conn, MAIL)? {
         Some(v) if !v.is_empty() => Some(serde_json::from_str(&v)?),
         _ => None,
     })
 }
 
 /// Saves the mail server, or clears it with `None`.
-pub async fn set_mail(conn: &Connection, m: Option<&MailSettings>) -> anyhow::Result<()> {
+pub fn set_mail(conn: &Connection, m: Option<&MailSettings>) -> anyhow::Result<()> {
     match m {
-        Some(m) => set_raw(conn, MAIL, &serde_json::to_string(m)?).await,
+        Some(m) => set_raw(conn, MAIL, &serde_json::to_string(m)?),
         None => {
-            conn.execute("DELETE FROM settings WHERE key = ?1", [MAIL])
-                .await?;
+            conn.execute("DELETE FROM settings WHERE key = ?1", [MAIL])?;
             Ok(())
         }
     }

@@ -36,9 +36,8 @@ async fn switchable() -> (String, Arc<AtomicBool>) {
     (format!("http://{addr}/health"), up)
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -46,18 +45,17 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 /// Makes every monitor due and waits for one more check result.
 async fn check_once(app: &TestApp) {
     let sql = "SELECT count(*) FROM check_results";
-    let before = count(app, sql).await;
+    let before = count(app, sql);
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
     for _ in 0..50 {
-        if count(app, sql).await > before {
+        if count(app, sql) > before {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -105,7 +103,7 @@ async fn without_auto_incident_a_failure_alerts_down_and_up_and_opens_nothing() 
     up.store(false, Ordering::SeqCst);
     check_once(&app).await;
     check_once(&app).await;
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
     assert_eq!(
         subjects(&app).await,
         ["[DOWN] Payments / API health is down"]
@@ -147,7 +145,7 @@ async fn without_auto_incident_a_failure_alerts_down_and_up_and_opens_nothing() 
         "{}",
         sent[1]
     );
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
 }
 
 #[tokio::test]
@@ -162,8 +160,7 @@ async fn with_alerts_off_an_incident_opens_and_closes_without_a_message() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1
     );
     up.store(true, Ordering::SeqCst);
@@ -172,13 +169,12 @@ async fn with_alerts_off_an_incident_opens_and_closes_without_a_message() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
     assert!(subjects(&app).await.is_empty());
     assert_eq!(
-        count(&app, "SELECT count(*) FROM outbox").await,
+        count(&app, "SELECT count(*) FROM outbox"),
         1,
         "the invite only"
     );
@@ -203,23 +199,22 @@ async fn a_monitor_set_to_one_failure_opens_at_once_and_two_waits() {
     // Both monitors check in the same tick, so wait for two results.
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
     for _ in 0..50 {
-        if count(&app, "SELECT count(*) FROM check_results").await >= 2 {
+        if count(&app, "SELECT count(*) FROM check_results") >= 2 {
             break;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     let open = "SELECT count(*) FROM incidents WHERE resolved_at IS NULL";
-    assert_eq!(count(&app, open).await, 1, "only the one set to 1 opened");
+    assert_eq!(count(&app, open), 1, "only the one set to 1 opened");
     let title = "SELECT count(*) FROM incidents WHERE title = 'at once is down'";
-    assert_eq!(count(&app, title).await, 1);
+    assert_eq!(count(&app, title), 1);
 
     let bad = serde_json::json!({ "name": "x", "url": url, "interval_s": "60", "timeout_s": "5",
         "expected_status": "2xx", "severity": "warning", "fails_to_open": "100" });
@@ -258,25 +253,23 @@ async fn a_paused_monitor_runs_no_check_closes_its_incident_quietly_and_resumes(
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         0,
         "pausing closes it"
     );
     assert_eq!(subjects(&app).await.len(), 1, "with no alert");
-    let results = count(&app, "SELECT count(*) FROM check_results").await;
+    let results = count(&app, "SELECT count(*) FROM check_results");
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results").await,
+        count(&app, "SELECT count(*) FROM check_results"),
         results,
         "no check runs"
     );
@@ -312,21 +305,17 @@ async fn a_check_that_finishes_after_the_pause_opens_nothing() {
     let (tl, _up) = setup(&app, true, true).await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "UPDATE monitors SET fails_to_open = 1, next_check_at = 9999999999",
                 (),
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await
         .unwrap();
     // The scheduler's copy of the monitor, taken when it claimed the check.
-    let claimed = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let claimed = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     assert_eq!(set_paused(&app, &tl, "monitors/1", true).await, 204);
 
     let failed = checks::CheckResult {
@@ -340,10 +329,10 @@ async fn a_check_that_finishes_after_the_pause_opens_nothing() {
     checks::record_check(&app.state.db, common::BASE_URL, &claimed, &failed)
         .await
         .unwrap();
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
     assert!(subjects(&app).await.is_empty(), "no alert");
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results").await,
+        count(&app, "SELECT count(*) FROM check_results"),
         0,
         "a paused monitor keeps no check"
     );

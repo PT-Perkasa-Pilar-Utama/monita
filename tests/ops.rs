@@ -15,9 +15,8 @@ use common::TestApp;
 use monita::platform::{db::query_i64, now, settings};
 use serde_json::Value;
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -26,7 +25,7 @@ async fn set(app: &TestApp, key: &str, value: i64) {
     let key = key.to_string();
     app.state
         .db
-        .write(async |c| settings::set(c, &key, value).await)
+        .write(|c| settings::set(c, &key, value))
         .await
         .unwrap();
 }
@@ -179,7 +178,7 @@ async fn rollup_summarizes_old_days_before_the_sweep_deletes_raw_rows() {
     let old_day = today - 8 * 86_400;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             // `last_rollup_day` holds a date, as the job runner writes it. Any date works: the backfill
             // must read only `rollup_through`, and the old shared key made it parse this and stop.
             c.execute_batch(&format!(
@@ -194,7 +193,7 @@ async fn rollup_summarizes_old_days_before_the_sweep_deletes_raw_rows() {
                 c = old_day + 3_600 + 900,
                 since = today - 10 * 86_400,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -210,17 +209,17 @@ async fn rollup_summarizes_old_days_before_the_sweep_deletes_raw_rows() {
             "SELECT {col} FROM daily_summaries WHERE source_kind = 'monitor' AND source_id = 1 AND day = '{day}'"
         )
     };
-    assert_eq!(count(&app, &summary("checks_total")).await, 2);
-    assert_eq!(count(&app, &summary("checks_ok")).await, 1);
-    assert_eq!(count(&app, &summary("avg_latency_ms")).await, 200);
-    assert_eq!(count(&app, &summary("downtime_s")).await, 900);
+    assert_eq!(count(&app, &summary("checks_total")), 2);
+    assert_eq!(count(&app, &summary("checks_ok")), 1);
+    assert_eq!(count(&app, &summary("avg_latency_ms")), 200);
+    assert_eq!(count(&app, &summary("downtime_s")), 900);
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results").await,
+        count(&app, "SELECT count(*) FROM check_results"),
         1,
         "only the row from today stays"
     );
     assert_eq!(
-        count(&app, "SELECT count(*) FROM incidents").await,
+        count(&app, "SELECT count(*) FROM incidents"),
         1,
         "incidents stay"
     );
@@ -228,8 +227,7 @@ async fn rollup_summarizes_old_days_before_the_sweep_deletes_raw_rows() {
         count(
             &app,
             "SELECT count(*) FROM sessions WHERE token_hash = 'gone'"
-        )
-        .await,
+        ),
         0
     );
     let yesterday = monita::platform::time::day(today - 86_400);
@@ -237,8 +235,7 @@ async fn rollup_summarizes_old_days_before_the_sweep_deletes_raw_rows() {
         count(
             &app,
             &format!("SELECT count(*) FROM daily_summaries WHERE day = '{yesterday}'")
-        )
-        .await,
+        ),
         1,
         "backfilled to yesterday"
     );
@@ -252,18 +249,18 @@ async fn the_sweep_deletes_more_than_one_chunk_of_old_rows() {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES (1, 1, 'API', 'https://x.invalid/', 9999999999)",
                 (),
             )
-            .await?;
+            ?;
             for i in 0..12_000 {
                 c.execute(
                     "INSERT INTO check_results (monitor_id, checked_at, ok) VALUES (1, ?1, 1)",
                     [t - 30 * 86_400 + i],
                 )
-                .await?;
+                ?;
             }
             Ok(())
         })
@@ -272,7 +269,7 @@ async fn the_sweep_deletes_more_than_one_chunk_of_old_rows() {
     monita::checks::retention::run(&app.state.db, t)
         .await
         .unwrap();
-    assert_eq!(count(&app, "SELECT count(*) FROM check_results").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM check_results"), 0);
 }
 
 #[tokio::test]
@@ -296,14 +293,8 @@ async fn nightly_backup_is_a_readable_copy_and_old_ones_are_pruned() {
         .unwrap()
         .unwrap();
     assert!(file.exists());
-    let copy = monita::platform::db::Db::open(&file).await.unwrap();
-    let users = query_i64(
-        &copy.read().await.unwrap(),
-        "SELECT count(*) FROM users",
-        (),
-    )
-    .await
-    .unwrap();
+    let copy = monita::platform::db::Db::open(&file).unwrap();
+    let users = query_i64(&copy.read().unwrap(), "SELECT count(*) FROM users", ()).unwrap();
     assert_eq!(users, Some(1));
     // Opening the copy above creates its WAL; count only the backups themselves.
     let mut names: Vec<String> = std::fs::read_dir(dir.path())
@@ -335,10 +326,8 @@ async fn nightly_backup_is_a_readable_copy_and_old_ones_are_pruned() {
     );
 }
 
-async fn setting(app: &TestApp, key: &str) -> Option<String> {
-    settings::get_raw(&app.state.db.read().await.unwrap(), key)
-        .await
-        .unwrap()
+fn setting(app: &TestApp, key: &str) -> Option<String> {
+    settings::get_raw(&app.state.db.read().unwrap(), key).unwrap()
 }
 
 #[tokio::test]
@@ -356,21 +345,18 @@ async fn a_failed_backup_does_not_stop_the_digest_and_waits_before_retrying() {
     let day = monita::platform::time::day(t);
     monita::platform::jobs::run_due(&app.state, t).await;
     assert_eq!(
-        setting(&app, "last_digest_day").await.as_deref(),
+        setting(&app, "last_digest_day").as_deref(),
         Some(day.as_str())
     );
     assert_ne!(
-        setting(&app, "last_backup_day").await.as_deref(),
+        setting(&app, "last_backup_day").as_deref(),
         Some(day.as_str())
     );
-    assert_eq!(
-        setting(&app, "last_backup_attempt_at").await,
-        Some(t.to_string())
-    );
+    assert_eq!(setting(&app, "last_backup_attempt_at"), Some(t.to_string()));
 
     monita::platform::jobs::run_due(&app.state, t + 60).await;
     assert_eq!(
-        setting(&app, "last_backup_attempt_at").await,
+        setting(&app, "last_backup_attempt_at"),
         Some(t.to_string()),
         "the next tick does not retry yet"
     );
@@ -411,9 +397,9 @@ async fn the_database_files_are_readable_by_their_owner_only() {
     use std::os::unix::fs::PermissionsExt;
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("monita.db");
-    let db = monita::platform::db::Db::open(&path).await.unwrap();
-    db.write(async |c| {
-        c.execute("CREATE TABLE t (x INTEGER)", ()).await?;
+    let db = monita::platform::db::Db::open(&path).unwrap();
+    db.write(|c| {
+        c.execute("CREATE TABLE t (x INTEGER)", ())?;
         Ok(())
     })
     .await

@@ -70,7 +70,7 @@ async fn ping(state: &AppState, token: &str, kind: PingKind, req: Request) -> Re
         tracing::error!(error = %e, "ping failed");
         plain(StatusCode::INTERNAL_SERVER_ERROR, "error")
     };
-    let admitted = match heartbeat::admit(&state.db, &state.limiter, &p).await {
+    let admitted = match heartbeat::admit(&state.db, &state.limiter, &p) {
         Ok(Admission::Admitted(a)) => a,
         Ok(Admission::UnknownToken) => return plain(StatusCode::NOT_FOUND, "not found"),
         Ok(Admission::Limited(retry)) => {

@@ -48,7 +48,7 @@ pub enum ImageError {
 pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result<i64, ImageError> {
     // Asked again when the row is written; here it keeps a spent ref ID from costing any work.
     if let Some(r) = ref_id
-        && !has_room(&state.db.read().await?, r, now()).await?
+        && !has_room(&state.db.read()?, r, now())?
     {
         return Err(ImageError::DailyCap);
     }
@@ -64,7 +64,7 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
         tracing::error!(error = %e, "compressing an image failed");
         PictureError::Broken
     })??;
-    let storage = Storage::open(state).await?;
+    let storage = Storage::open(state)?;
     let key = format!(
         "{}/{}.{}",
         storage::IMAGES,
@@ -74,16 +74,14 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
     // The row comes first: a file that no row names could never be cleaned up.
     let id = state
         .db
-        .write(async |c| {
+        .write(|c| {
             let at = now();
             if let Some(r) = ref_id
-                && !has_room(c, r, at).await?
+                && !has_room(c, r, at)?
             {
                 return Ok(None);
             }
-            store::insert(c, &key, &storage.place(), ref_id, &picture, at)
-                .await
-                .map(Some)
+            store::insert(c, &key, &storage.place(), ref_id, &picture, at).map(Some)
         })
         .await?
         .ok_or(ImageError::DailyCap)?;
@@ -95,27 +93,25 @@ pub async fn add(state: &AppState, ref_id: Option<i64>, data: Vec<u8>) -> Result
 }
 
 /// Gives pending images to the ticket that is being written, in its transaction.
-pub async fn attach(
+pub fn attach(
     c: &Connection,
     ticket_id: i64,
     ref_id: Option<i64>,
     images: &[i64],
     at: i64,
 ) -> anyhow::Result<()> {
-    store::attach(c, ticket_id, ref_id, images, at - PENDING_S).await
+    store::attach(c, ticket_id, ref_id, images, at - PENDING_S)
 }
 
 /// Whether the ref ID may save one more image today: the ticket caps times the images of a ticket.
 /// Images count when they are saved, so a form that never becomes a ticket cannot fill the disk.
-async fn has_room(c: &Connection, ref_id: i64, at: i64) -> anyhow::Result<bool> {
+fn has_room(c: &Connection, ref_id: i64, at: i64) -> anyhow::Result<bool> {
     let today = time::day_start(at);
     let per_ticket = caps::IMAGES_PER_TICKET as i64;
-    let per_ref = settings::get(c, "tickets_per_ref_per_day").await? * per_ticket;
-    let per_project = settings::get(c, "tickets_per_project_per_day").await? * per_ticket;
-    Ok(
-        store::count_since_for_ref(c, ref_id, today).await? < per_ref
-            && store::count_since_for_project(c, ref_id, today).await? < per_project,
-    )
+    let per_ref = settings::get(c, "tickets_per_ref_per_day")? * per_ticket;
+    let per_project = settings::get(c, "tickets_per_project_per_day")? * per_ticket;
+    Ok(store::count_since_for_ref(c, ref_id, today)? < per_ref
+        && store::count_since_for_project(c, ref_id, today)? < per_project)
 }
 
 /// One image of a ticket: its type and its bytes. `None` when the ticket has no such image, or
@@ -126,13 +122,10 @@ pub async fn open(
     number: i64,
     id: i64,
 ) -> anyhow::Result<Option<(String, Vec<u8>)>> {
-    let Some(file) = store::find(&state.db.read().await?, project_id, number, id).await? else {
+    let Some(file) = store::find(&state.db.read()?, project_id, number, id)? else {
         return Ok(None);
     };
-    let data = Storage::open(state)
-        .await?
-        .get(&file.place, &file.key)
-        .await?;
+    let data = Storage::open(state)?.get(&file.place, &file.key).await?;
     if data.is_none() {
         tracing::warn!(key = file.key, "a ticket's image is missing from storage");
     }
@@ -142,19 +135,16 @@ pub async fn open(
 /// Deletes the images that no ticket took, and those of deleted projects. A file that cannot be
 /// deleted keeps its row, and the job then runs again in ten minutes.
 pub async fn sweep(state: &AppState, at: i64) -> anyhow::Result<()> {
-    let storage = Storage::open(state).await?;
+    let storage = Storage::open(state)?;
     let mut after = 0;
     let mut failed = Ok(());
     loop {
-        let batch = store::orphans(&state.db.read().await?, at - PENDING_S, after).await?;
+        let batch = store::orphans(&state.db.read()?, at - PENDING_S, after)?;
         for (id, file) in &batch {
             after = *id;
             match storage.delete(&file.place, &file.key).await {
                 Ok(()) => {
-                    state
-                        .db
-                        .write(async |c| store::delete(c, *id).await)
-                        .await?;
+                    state.db.write(|c| store::delete(c, *id)).await?;
                 }
                 Err(e) => failed = Err(e.context("an image could not be deleted")),
             }

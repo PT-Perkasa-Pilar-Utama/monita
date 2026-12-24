@@ -23,7 +23,7 @@ async fn icon(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> Result<Response, PageError> {
-    let project = super::find_for(&state.db, &user, &slug).await?;
+    let project = super::find_for(&state.db, &user, &slug)?;
     image(&state, project.id, "private").await
 }
 
@@ -32,16 +32,12 @@ async fn public_icon(
     State(state): State<AppState>,
     Path(slug): Path<String>,
 ) -> Result<Response, PageError> {
-    let project = super::find_public(&state.db, &slug)
-        .await?
-        .ok_or(PageError::NotFound)?;
+    let project = super::find_public(&state.db, &slug)?.ok_or(PageError::NotFound)?;
     image(&state, project.id, "public").await
 }
 
 async fn image(state: &AppState, project_id: i64, scope: &str) -> Result<Response, PageError> {
-    let (mime, data) = super::icon(&state.db, project_id)
-        .await?
-        .ok_or(PageError::NotFound)?;
+    let (mime, data) = super::icon(&state.db, project_id)?.ok_or(PageError::NotFound)?;
     let headers = [
         (header::CONTENT_TYPE, mime),
         (

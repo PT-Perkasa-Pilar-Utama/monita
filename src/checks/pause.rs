@@ -16,20 +16,20 @@ pub async fn set_paused(
     id: i64,
     paused: bool,
 ) -> anyhow::Result<bool> {
-    db.write(async |c| set_paused_on(c, project_id, kind, id, paused, now()).await)
+    db.write(|c| set_paused_on(c, project_id, kind, id, paused, now()))
         .await
 }
 
 /// The project's paused monitors and heartbeats, for the Maintenance tab's count.
-pub async fn paused_keys(
+pub fn paused_keys(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<std::collections::HashSet<(SourceKind, i64)>> {
-    store::source_keys(&db.read().await?, project_id, true).await
+    store::source_keys(&db.read()?, project_id, true)
 }
 
 /// `set_paused` inside the caller's write, so a batch changes all of its sources or none.
-pub(super) async fn set_paused_on(
+pub(super) fn set_paused_on(
     c: &crate::platform::sql::Connection,
     project_id: i64,
     kind: SourceKind,
@@ -38,11 +38,11 @@ pub(super) async fn set_paused_on(
     t: i64,
 ) -> anyhow::Result<bool> {
     let (source, was) = match kind {
-        SourceKind::Monitor => match store::find_monitor(c, project_id, id).await? {
+        SourceKind::Monitor => match store::find_monitor(c, project_id, id)? {
             Some(m) => (m.source(), m.paused_at.is_some()),
             None => return Ok(false),
         },
-        SourceKind::Heartbeat => match store::heartbeats::find(c, project_id, id).await? {
+        SourceKind::Heartbeat => match store::heartbeats::find(c, project_id, id)? {
             Some(h) => (h.source(), h.paused_at.is_some()),
             None => return Ok(false),
         },
@@ -51,11 +51,11 @@ pub(super) async fn set_paused_on(
         return Ok(true);
     }
     if paused {
-        crate::incidents::source_paused(c, &source, t).await?;
+        crate::incidents::source_paused(c, &source, t)?;
     }
     match kind {
-        SourceKind::Monitor => store::set_monitor_paused(c, id, paused, t).await?,
-        SourceKind::Heartbeat => store::heartbeats::set_paused(c, id, paused, t).await?,
+        SourceKind::Monitor => store::set_monitor_paused(c, id, paused, t)?,
+        SourceKind::Heartbeat => store::heartbeats::set_paused(c, id, paused, t)?,
     }
     Ok(true)
 }

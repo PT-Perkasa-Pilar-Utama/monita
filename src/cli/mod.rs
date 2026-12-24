@@ -132,7 +132,7 @@ pub async fn run(cli: Cli) -> anyhow::Result<()> {
         _ => {}
     }
     let (config, env_path) = load(cli.env_file)?;
-    init_tracing(&config);
+    init_tracing(&config.log_filter, config.log_json)?;
     match cli.cmd {
         Cmd::Setup { .. } | Cmd::Whereis { .. } | Cmd::Probe(_) => {
             unreachable!("handled above")
@@ -231,7 +231,7 @@ async fn offline(
     config: &Config,
     f: impl AsyncFnOnce(&Db) -> anyhow::Result<()>,
 ) -> anyhow::Result<()> {
-    let db = Db::open(&config.db_path).await.with_context(|| {
+    let db = Db::open(&config.db_path).with_context(|| {
         format!(
             "could not open the database at {} (MONITA_DB_PATH); if Monita is running, stop it first (systemctl stop monita)",
             config.db_path.display()
@@ -320,14 +320,23 @@ fn whereis(var: &dyn Fn(&str) -> Option<String>, env_path: Option<&Path>, what: 
     }
 }
 
-fn init_tracing(config: &Config) {
-    // The PNG encoder warns about harmless details of pictures that visitors upload.
-    let filter = tracing_subscriber::EnvFilter::new(&config.log_filter)
-        .add_directive("oxipng=error".parse().expect("a fixed directive"));
-    let builder = tracing_subscriber::fmt().with_env_filter(filter);
-    if config.log_json {
-        builder.json().init();
+/// Starts the log on stdout. `filter` is a level, or `target=level` pairs with commas between them.
+fn init_tracing(filter: &str, json: bool) -> anyhow::Result<()> {
+    use tracing_subscriber::{
+        Layer, filter::Targets, fmt, layer::SubscriberExt, util::SubscriberInitExt,
+    };
+    let filter = filter
+        .parse::<Targets>()
+        .context("MONITA_LOG must be a log filter such as info or info,monita=debug")?
+        // The PNG encoder warns about harmless details of pictures that visitors upload.
+        .with_target("oxipng", tracing::Level::ERROR);
+    let lines = if json {
+        fmt::layer().json().boxed()
     } else {
-        builder.init();
-    }
+        fmt::layer().boxed()
+    };
+    tracing_subscriber::registry()
+        .with(lines.with_filter(filter))
+        .init();
+    Ok(())
 }

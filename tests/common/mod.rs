@@ -101,12 +101,11 @@ impl TestApp {
             let slug = slug.to_string();
             self.state
                 .db
-                .write(async |c| {
+                .write(|c| {
                     c.execute(
                         "UPDATE projects SET slug = ?1 WHERE slug = ?2",
                         (slug, made),
-                    )
-                    .await?;
+                    )?;
                     Ok(())
                 })
                 .await

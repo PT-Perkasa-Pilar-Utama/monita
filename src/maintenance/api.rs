@@ -92,7 +92,7 @@ async fn list(
     Path(slug): Path<String>,
     Query(q): Query<PageQuery>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let page = q.page.trim().parse().unwrap_or(1).max(1);
     let t = now();
     let (from, to) = time::day_range(&q.from, &q.to, off);
@@ -103,8 +103,8 @@ async fn list(
         from,
         to,
     };
-    let (windows, total) = super::page(&state.db, p.id, page, &filter, t).await?;
-    let names = crate::checks::source_names(&state.db.read().await?, p.id).await?;
+    let (windows, total) = super::page(&state.db, p.id, page, &filter, t)?;
+    let names = crate::checks::source_names(&state.db.read()?, p.id)?;
     let windows: Vec<WindowView> = windows.into_iter().map(|w| view(w, &names, t)).collect();
     Ok(data(serde_json::json!({
         "windows": windows, "total": total, "page": page, "page_size": caps::WINDOWS_PAGE,
@@ -140,11 +140,9 @@ async fn one(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let w = super::one(&state.db, p.id, id)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    let names = crate::checks::source_names(&state.db.read().await?, p.id).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let w = super::one(&state.db, p.id, id)?.ok_or(UiError::NotFound)?;
+    let names = crate::checks::source_names(&state.db.read()?, p.id)?;
     Ok(data(view(w, &names, now())))
 }
 
@@ -155,7 +153,7 @@ async fn update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<WindowInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::update(&state.db, p.id, id, &f, now()).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -166,7 +164,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<WindowInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let id = super::create(&state.db, p.id, &f, now()).await?;
     Ok(created(serde_json::json!({ "id": id })))
 }
@@ -176,7 +174,7 @@ async fn remove(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::delete(&state.db, p.id, id, now()).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -186,7 +184,7 @@ async fn end(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::end_now(&state.db, p.id, id, now()).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

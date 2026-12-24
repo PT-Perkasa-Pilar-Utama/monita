@@ -27,7 +27,7 @@ fn search(q: &str) -> String {
 
 /// `oldest` reads the longest waiting first, `project` and `project_desc` by project name;
 /// anything else, the newest.
-pub async fn triage_across(
+pub fn triage_across(
     c: &Connection,
     owner: Option<i64>,
     q: &str,
@@ -48,7 +48,9 @@ pub async fn triage_across(
     };
     crate::platform::db::query_all(
         c,
-        format!("SELECT project_id, number, title, created_at, (SELECT count(*) FROM ticket_images WHERE ticket_id = tickets.id) FROM tickets WHERE {FILTER} ORDER BY {order} LIMIT ?3 OFFSET ?4"),
+        &format!(
+            "SELECT project_id, number, title, created_at, (SELECT count(*) FROM ticket_images WHERE ticket_id = tickets.id) FROM tickets WHERE {FILTER} ORDER BY {order} LIMIT ?3 OFFSET ?4"
+        ),
         (owner, search(q), limit, offset),
         |r| {
             Ok(TriageRow {
@@ -60,19 +62,13 @@ pub async fn triage_across(
             })
         },
     )
-    .await
 }
 
-pub async fn count_triage_across(
-    c: &Connection,
-    owner: Option<i64>,
-    q: &str,
-) -> anyhow::Result<i64> {
+pub fn count_triage_across(c: &Connection, owner: Option<i64>, q: &str) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         &format!("SELECT count(*) FROM tickets WHERE {FILTER}"),
         (owner, search(q)),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }

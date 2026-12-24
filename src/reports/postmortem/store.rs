@@ -13,7 +13,7 @@ pub struct Row {
 
 const COLS: &str = "state, summary, impact, root_cause, trigger_cause, resolution, detection, action_items, lessons, updated_by, updated_at, published_at";
 
-pub async fn one(c: &Connection, project_id: i64, incident_id: i64) -> anyhow::Result<Option<Row>> {
+pub fn one(c: &Connection, project_id: i64, incident_id: i64) -> anyhow::Result<Option<Row>> {
     Ok(crate::platform::db::query_all(
         c,
         &format!("SELECT {COLS} FROM postmortems WHERE project_id = ?1 AND incident_id = ?2"),
@@ -41,13 +41,12 @@ pub async fn one(c: &Connection, project_id: i64, incident_id: i64) -> anyhow::R
                 published_at: r.get(11)?,
             })
         },
-    )
-    .await?
+    )?
     .pop())
 }
 
 /// Stores the text in `state`. `published_at` keeps the first publish.
-pub async fn save(
+pub fn save(
     c: &Connection,
     project_id: i64,
     incident_id: i64,
@@ -83,11 +82,11 @@ pub async fn save(
             published,
         ),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
-pub async fn set_state(
+pub fn set_state(
     c: &Connection,
     incident_id: i64,
     state: State,
@@ -98,33 +97,31 @@ pub async fn set_state(
         "UPDATE postmortems SET state = ?2, updated_by = ?3, updated_at = ?4 WHERE incident_id = ?1",
         (incident_id, state.as_str(), by, now),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
-pub async fn delete(c: &Connection, incident_id: i64) -> anyhow::Result<()> {
+pub fn delete(c: &Connection, incident_id: i64) -> anyhow::Result<()> {
     c.execute(
         "DELETE FROM postmortems WHERE incident_id = ?1",
         [incident_id],
-    )
-    .await?;
+    )?;
     Ok(())
 }
 
 /// The post-mortem list of a project: whether it is on, and its addresses one a line.
-pub async fn recipients(c: &Connection, project_id: i64) -> anyhow::Result<(bool, String)> {
+pub fn recipients(c: &Connection, project_id: i64) -> anyhow::Result<(bool, String)> {
     Ok(crate::platform::db::query_all(
         c,
         "SELECT enabled, emails FROM postmortem_recipients WHERE project_id = ?1",
         [project_id],
         |r| Ok((r.get::<i64>(0)? == 1, r.get(1)?)),
-    )
-    .await?
+    )?
     .pop()
     .unwrap_or((false, String::new())))
 }
 
-pub async fn save_recipients(
+pub fn save_recipients(
     c: &Connection,
     project_id: i64,
     enabled: bool,
@@ -135,6 +132,6 @@ pub async fn save_recipients(
          ON CONFLICT (project_id) DO UPDATE SET enabled = excluded.enabled, emails = excluded.emails",
         (project_id, i64::from(enabled), emails),
     )
-    .await?;
+    ?;
     Ok(())
 }

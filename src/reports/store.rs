@@ -24,28 +24,26 @@ fn row(r: &crate::platform::sql::Row) -> crate::platform::sql::Result<Row> {
 }
 
 /// The project's saved schedules; at most one a cadence.
-pub async fn of_project(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Row>> {
+pub fn of_project(c: &Connection, project_id: i64) -> anyhow::Result<Vec<Row>> {
     crate::platform::db::query_all(
         c,
         &format!("SELECT {COLS} FROM report_schedules WHERE project_id = ?1 ORDER BY cadence"),
         [project_id],
         row,
     )
-    .await
 }
 
-pub async fn one(c: &Connection, project_id: i64, cadence: &str) -> anyhow::Result<Option<Row>> {
+pub fn one(c: &Connection, project_id: i64, cadence: &str) -> anyhow::Result<Option<Row>> {
     Ok(crate::platform::db::query_all(
         c,
         &format!("SELECT {COLS} FROM report_schedules WHERE project_id = ?1 AND cadence = ?2"),
         (project_id, cadence),
         row,
-    )
-    .await?
+    )?
     .pop())
 }
 
-pub async fn save(
+pub fn save(
     c: &Connection,
     project_id: i64,
     cadence: &str,
@@ -59,12 +57,12 @@ pub async fn save(
            last_sent = excluded.last_sent",
         (project_id, cadence, i64::from(enabled), emails, last_sent),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
 /// Schedules that are on, in `(project_id, cadence)` order after the given key, at most `limit`.
-pub async fn on_after(c: &Connection, after: (i64, &str), limit: i64) -> anyhow::Result<Vec<Row>> {
+pub fn on_after(c: &Connection, after: (i64, &str), limit: i64) -> anyhow::Result<Vec<Row>> {
     crate::platform::db::query_all(
         c,
         &format!(
@@ -74,10 +72,9 @@ pub async fn on_after(c: &Connection, after: (i64, &str), limit: i64) -> anyhow:
         (after.0, after.1, limit),
         row,
     )
-    .await
 }
 
-pub async fn mark_sent(
+pub fn mark_sent(
     c: &Connection,
     project_id: i64,
     cadence: &str,
@@ -86,7 +83,6 @@ pub async fn mark_sent(
     c.execute(
         "UPDATE report_schedules SET last_sent = ?3 WHERE project_id = ?1 AND cadence = ?2",
         (project_id, cadence, first_day),
-    )
-    .await?;
+    )?;
     Ok(())
 }

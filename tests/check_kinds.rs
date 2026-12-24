@@ -8,9 +8,8 @@ use common::{TestApp, json_of};
 use monita::platform::db::query_i64;
 use serde_json::{Value, json};
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -20,16 +19,15 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 async fn check_all(app: &TestApp, n: i64) {
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
-    let monitors = count(app, "SELECT count(*) FROM monitors").await;
+    let monitors = count(app, "SELECT count(*) FROM monitors");
     for _ in 0..100 {
-        if count(app, "SELECT count(*) FROM check_results").await >= monitors * n {
+        if count(app, "SELECT count(*) FROM check_results") >= monitors * n {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -161,9 +159,7 @@ async fn a_failing_tcp_check_opens_an_incident_like_an_http_one() {
         if count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL",
-        )
-        .await
-            == 1
+        ) == 1
         {
             return;
         }

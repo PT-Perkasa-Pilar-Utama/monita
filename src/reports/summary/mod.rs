@@ -88,7 +88,7 @@ pub struct Summary {
 }
 
 /// Reads the report's numbers through each module's interface.
-pub async fn gather(
+pub fn gather(
     db: &Db,
     project: &Project,
     range: Range,
@@ -96,8 +96,8 @@ pub async fn gather(
     off: i64,
 ) -> anyhow::Result<Summary> {
     let mut sources = Vec::new();
-    let monitors = crate::checks::list_monitors(db, project.id).await?;
-    let beats = crate::checks::heartbeat::list(db, project.id).await?;
+    let monitors = crate::checks::list_monitors(db, project.id)?;
+    let beats = crate::checks::heartbeat::list(db, project.id)?;
     let all = monitors
         .iter()
         .map(|m| (SourceKind::Monitor, m.id, &m.name, m.created_at))
@@ -107,8 +107,7 @@ pub async fn gather(
                 .map(|h| (SourceKind::Heartbeat, h.id, &h.name, h.created_at)),
         );
     for (kind, id, name, created_at) in all {
-        let p = availability::between(db, ItemRef { kind, id }, created_at, range.from, range.to)
-            .await?;
+        let p = availability::between(db, ItemRef { kind, id }, created_at, range.from, range.to)?;
         sources.push(SourceLine {
             kind,
             id,
@@ -122,7 +121,7 @@ pub async fn gather(
         });
     }
     // The same outages as the numbers above: automatic, not reclassified (history.rs).
-    let spans = crate::incidents::history::intervals(db, project.id, range.from, now).await?;
+    let spans = crate::incidents::history::intervals(db, project.id, range.from, now)?;
     let days = by_day(
         &sources
             .iter()
@@ -135,8 +134,7 @@ pub async fn gather(
         off,
     );
     let mut incidents: Vec<IncidentLine> =
-        crate::incidents::list(db, project.id, None, (Some(range.from), Some(range.to)))
-            .await?
+        crate::incidents::list(db, project.id, None, (Some(range.from), Some(range.to)))?
             .into_iter()
             .map(|i| IncidentLine {
                 id: i.id,
@@ -152,9 +150,9 @@ pub async fn gather(
             })
             .collect();
     incidents.sort_by_key(|i| std::cmp::Reverse(i.resolved_at.unwrap_or(now) - i.started_at));
-    let names = crate::incidents::item_names(db, project.id).await?;
+    let names = crate::incidents::item_names(db, project.id)?;
     for line in incidents.iter_mut().take(caps::REPORT_INCIDENTS as usize) {
-        if let Some((_, refs, updates)) = crate::incidents::find(db, project.id, line.id).await? {
+        if let Some((_, refs, updates)) = crate::incidents::find(db, project.id, line.id)? {
             line.items = refs
                 .iter()
                 .map(|r| {
@@ -178,8 +176,7 @@ pub async fn gather(
         from: Some(range.from),
         to: Some(range.to),
     };
-    let (windows, windows_total) =
-        crate::maintenance::page(db, project.id, 1, &filter, now).await?;
+    let (windows, windows_total) = crate::maintenance::page(db, project.id, 1, &filter, now)?;
     Ok(Summary {
         project: project.name.clone(),
         range,

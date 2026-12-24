@@ -26,15 +26,14 @@ pub fn per_day(intervals: &[(i64, i64)], first_day: i64, days: usize) -> Vec<i64
 
 /// One item's automatic-incident intervals overlapping `[since, until)`, open ones ending at
 /// `now`, newest first. At most `caps::SPANS`.
-pub async fn spans(
+pub fn spans(
     c: &crate::platform::sql::Connection,
     item: ItemRef,
     since: i64,
     until: i64,
     now: i64,
 ) -> anyhow::Result<Vec<(i64, i64)>> {
-    Ok(store::source_spans(c, item, since, until)
-        .await?
+    Ok(store::source_spans(c, item, since, until)?
         .into_iter()
         .map(|(s, e)| (s, e.unwrap_or(now)))
         .collect())
@@ -42,13 +41,13 @@ pub async fn spans(
 
 /// A project's automatic-incident intervals per item since `since`, open ones ending at `now`.
 /// At most `caps::SPANS`, newest first.
-pub async fn intervals(
+pub fn intervals(
     db: &Db,
     project_id: i64,
     since: i64,
     now: i64,
 ) -> anyhow::Result<HashMap<(SourceKind, i64), Vec<(i64, i64)>>> {
-    let rows = store::auto_intervals(&db.read().await?, project_id, since).await?;
+    let rows = store::auto_intervals(&db.read()?, project_id, since)?;
     let mut out: HashMap<(SourceKind, i64), Vec<(i64, i64)>> = HashMap::new();
     for (item, start, end) in rows {
         out.entry((item.kind, item.id))
@@ -80,18 +79,18 @@ pub use store::Touching;
 /// Incidents that touch a public item, newest first, at most `limit`. Items are cut down to the
 /// public ones. Monita's own "Detected" entry drops its cause, which can name internal hosts;
 /// TL messages show as written. No author is ever included.
-pub async fn public(
+pub fn public(
     db: &Db,
     project_id: i64,
     public: &[ItemRef],
     which: Touching,
     limit: i64,
 ) -> anyhow::Result<Vec<PublicIncident>> {
-    let conn = db.read().await?;
-    let rows = store::touching(&conn, project_id, public, which, limit).await?;
+    let conn = db.read()?;
+    let rows = store::touching(&conn, project_id, public, which, limit)?;
     let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
-    let mut items = store::items_of(&conn, &ids).await?;
-    let mut updates = store::updates_of(&conn, &ids, crate::platform::caps::PUBLIC_UPDATES).await?;
+    let mut items = store::items_of(&conn, &ids)?;
+    let mut updates = store::updates_of(&conn, &ids, crate::platform::caps::PUBLIC_UPDATES)?;
     Ok(rows
         .into_iter()
         .map(|row| PublicIncident {

@@ -43,7 +43,7 @@ async fn profile(
     Path(slug): Path<String>,
     Body(input): Body<ProfileInput>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::update_profile(&state.db, p.id, &input)
         .await
         .map_err(form_error)?;
@@ -56,7 +56,7 @@ async fn owners(
     AdminUser(admin): AdminUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    super::find_for(&state.db, &admin, &slug).await?;
+    super::find_for(&state.db, &admin, &slug)?;
     Ok(data(super::api::owners(&state, &admin).await?))
 }
 
@@ -72,8 +72,8 @@ async fn reassign(
     Path(slug): Path<String>,
     Body(f): Body<OwnerInput>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &admin, &slug).await?;
-    let Some(owner_id) = super::find_owner(&state.db, &admin, &f.owner_email).await? else {
+    let p = super::find_for(&state.db, &admin, &slug)?;
+    let Some(owner_id) = super::find_owner(&state.db, &admin, &f.owner_email)? else {
         return Err(UiError::field(
             "owner_email",
             ProjectError::UnknownOwner.to_string(),
@@ -88,8 +88,8 @@ async fn keys(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
-    Ok(data(super::list_keys(&state.db, p.id).await?))
+    let p = super::find_for(&state.db, &user, &slug)?;
+    Ok(data(super::list_keys(&state.db, p.id)?))
 }
 
 #[derive(Deserialize)]
@@ -112,7 +112,7 @@ async fn create_key(
     Path(slug): Path<String>,
     Body(f): Body<KeyInput>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     let scope = match f.scope.trim() {
         "" => super::KeyScope::RefIds,
         s => super::KeyScope::parse(s).ok_or_else(|| {
@@ -130,7 +130,7 @@ async fn revoke_key(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::revoke_key(&state.db, p.id, id).await?;
     no_content()
 }
@@ -147,7 +147,7 @@ async fn allowlist(
     Path(slug): Path<String>,
     Body(f): Body<AllowlistInput>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::set_allowlist(&state.db, p.id, &f.cidrs)
         .await
         .map_err(form_error)?;
@@ -161,7 +161,7 @@ async fn public_pages(
     Path(slug): Path<String>,
     Body(pages): Body<super::PublicPages>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::set_pages(&state.db, p.id, pages).await?;
     no_content()
 }
@@ -178,7 +178,7 @@ async fn public_languages(
     Path(slug): Path<String>,
     Body(f): Body<LanguagesForm>,
 ) -> UiResult {
-    let p = super::find_for(&state.db, &user, &slug).await?;
+    let p = super::find_for(&state.db, &user, &slug)?;
     super::set_indonesian(&state.db, p.id, f.indonesian).await?;
     no_content()
 }

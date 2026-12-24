@@ -53,12 +53,12 @@ pub enum ProjectError {
 
 /// Projects in id order after `last_id`, at most `limit`, for a job that walks every project
 /// inside its own transaction. Loop until a batch comes back short.
-pub async fn after_id(
+pub fn after_id(
     c: &crate::platform::sql::Connection,
     last_id: i64,
     limit: i64,
 ) -> anyhow::Result<Vec<Project>> {
-    store::after_id(c, last_id, limit).await
+    store::after_id(c, last_id, limit)
 }
 
 pub use pulse::{Pulse, pulse, state};
@@ -101,17 +101,17 @@ pub struct TabCounts {
 }
 
 /// Each number read through its module's interface.
-pub async fn tab_counts(db: &Db, project_id: i64) -> anyhow::Result<TabCounts> {
+pub fn tab_counts(db: &Db, project_id: i64) -> anyhow::Result<TabCounts> {
     use crate::incidents::{ItemState, SourceKind};
-    let (monitors, heartbeats) = crate::checks::counts(db, project_id).await?;
-    let states = crate::incidents::team_states_for(db, project_id).await?;
+    let (monitors, heartbeats) = crate::checks::counts(db, project_id)?;
+    let states = crate::incidents::team_states_for(db, project_id)?;
     let down = |kind: SourceKind| {
         states
             .iter()
             .filter(|((k, _), s)| *k == kind && **s == ItemState::Down)
             .count() as i64
     };
-    let mut held = crate::checks::paused_keys(db, project_id).await?;
+    let mut held = crate::checks::paused_keys(db, project_id)?;
     held.extend(
         states
             .iter()
@@ -119,8 +119,7 @@ pub async fn tab_counts(db: &Db, project_id: i64) -> anyhow::Result<TabCounts> {
             .map(|(k, _)| *k),
     );
     let on_hold = held.len() as i64;
-    let triage = crate::tickets::stage_counts(db, project_id)
-        .await?
+    let triage = crate::tickets::stage_counts(db, project_id)?
         .into_iter()
         .find(|(stage, _)| stage == "triage")
         .map_or(0, |(_, n)| n);
@@ -129,19 +128,16 @@ pub async fn tab_counts(db: &Db, project_id: i64) -> anyhow::Result<TabCounts> {
         heartbeats,
         monitors_down: down(SourceKind::Monitor),
         heartbeats_down: down(SourceKind::Heartbeat),
-        incidents: crate::incidents::open_count(db, project_id).await?,
-        tickets: crate::tickets::open_count(db, project_id).await?,
+        incidents: crate::incidents::open_count(db, project_id)?,
+        tickets: crate::tickets::open_count(db, project_id)?,
         triage,
         on_hold,
     })
 }
 
 /// Who `reassign` accepts, for the owner list: the acting super admin first, then active TLs.
-pub async fn eligible_owners(
-    db: &Db,
-    acting: &User,
-) -> anyhow::Result<Vec<crate::accounts::UserRow>> {
-    let mut all = crate::accounts::list_users(db).await?;
+pub fn eligible_owners(db: &Db, acting: &User) -> anyhow::Result<Vec<crate::accounts::UserRow>> {
+    let mut all = crate::accounts::list_users(db)?;
     all.retain(|u| u.id == acting.id || (u.role == "tl" && u.disabled_at.is_none()));
     all.sort_by_key(|u| u.id != acting.id);
     Ok(all)
@@ -149,8 +145,8 @@ pub async fn eligible_owners(
 
 /// Runs inside the caller's write: a user who owns a project cannot become a supervisor, since
 /// an owner must be able to change their project.
-pub async fn owns_any(c: &crate::platform::sql::Connection, user_id: i64) -> anyhow::Result<bool> {
-    store::owns_any(c, user_id).await
+pub fn owns_any(c: &crate::platform::sql::Connection, user_id: i64) -> anyhow::Result<bool> {
+    store::owns_any(c, user_id)
 }
 
 /// A super admin and a supervisor see every project; a tech lead sees their own, and an API key
@@ -163,8 +159,8 @@ pub fn can_view(user: &User, project: &Project) -> bool {
 }
 
 /// The project a user may open, or 404 so other projects' names do not leak.
-pub async fn find_for(db: &Db, user: &User, slug: &str) -> Result<Project, PageError> {
-    let project = store::find_by_slug(&db.read().await?, slug).await?;
+pub fn find_for(db: &Db, user: &User, slug: &str) -> Result<Project, PageError> {
+    let project = store::find_by_slug(&db.read()?, slug)?;
     match project {
         Some(p) if can_view(user, &p) => Ok(p),
         _ => Err(PageError::NotFound),
@@ -172,19 +168,15 @@ pub async fn find_for(db: &Db, user: &User, slug: &str) -> Result<Project, PageE
 }
 
 /// The projects a cross-project page names, keyed by id. Ids come from rows the caller may see.
-pub async fn by_ids(
-    db: &Db,
-    ids: &[i64],
-) -> anyhow::Result<std::collections::HashMap<i64, Project>> {
-    Ok(store::by_ids(&db.read().await?, ids)
-        .await?
+pub fn by_ids(db: &Db, ids: &[i64]) -> anyhow::Result<std::collections::HashMap<i64, Project>> {
+    Ok(store::by_ids(&db.read()?, ids)?
         .into_iter()
         .map(|p| (p.id, p))
         .collect())
 }
 
-pub async fn find_public(db: &Db, slug: &str) -> anyhow::Result<Option<Project>> {
-    store::find_by_slug(&db.read().await?, slug).await
+pub fn find_public(db: &Db, slug: &str) -> anyhow::Result<Option<Project>> {
+    store::find_by_slug(&db.read()?, slug)
 }
 
 /// The status page's icon URL, versioned by `icon_at` like the team's; `None` shows the first letter.
@@ -194,20 +186,20 @@ pub fn public_icon_url(p: &Project) -> Option<String> {
 }
 
 /// Name and slug for messages, inside a caller's transaction.
-pub async fn name_slug(
+pub fn name_slug(
     c: &crate::platform::sql::Connection,
     project_id: i64,
 ) -> anyhow::Result<Option<(String, String)>> {
-    store::name_slug(c, project_id).await
+    store::name_slug(c, project_id)
 }
 
 /// The owner's address while the owner is active, for alerts to the owner's cards. A disabled
 /// owner has left and gets none.
-pub async fn owner_email(
+pub fn owner_email(
     c: &crate::platform::sql::Connection,
     project_id: i64,
 ) -> anyhow::Result<Option<String>> {
-    store::owner_email(c, project_id).await
+    store::owner_email(c, project_id)
 }
 
 /// US-05: monitors, incidents and tickets stay with the project. The new owner is an active TL
@@ -219,11 +211,11 @@ pub async fn reassign(
     acting: &User,
 ) -> Result<(), PageError> {
     let done = db
-        .write(async |c| {
-            if new_owner != acting.id && !crate::accounts::is_active_tl(c, new_owner).await? {
+        .write(|c| {
+            if new_owner != acting.id && !crate::accounts::is_active_tl(c, new_owner)? {
                 return Ok(false);
             }
-            store::set_owner(c, project_id, new_owner, now()).await?;
+            store::set_owner(c, project_id, new_owner, now())?;
             Ok(true)
         })
         .await?;
@@ -278,45 +270,45 @@ pub async fn create_key(
     let raw = format!("mk_{}", token::random_token());
     let hash = token::hash(&raw);
     let prefix: String = raw.chars().take(9).collect();
-    db.write(async |c| {
-        if store::count_live_keys(c, project_id).await? >= caps::KEYS_PER_PROJECT {
+    db.write(|c| {
+        if store::count_live_keys(c, project_id)? >= caps::KEYS_PER_PROJECT {
             return Ok(Err(ProjectError::Full(format!(
                 "A project holds {} live keys at most, so revoke one first.",
                 caps::KEYS_PER_PROJECT
             ))));
         }
-        store::insert_key(c, project_id, name, &hash, &prefix, scope.as_str()).await?;
+        store::insert_key(c, project_id, name, &hash, &prefix, scope.as_str())?;
         Ok(Ok(()))
     })
     .await??;
     Ok(raw)
 }
 
-pub async fn list_keys(db: &Db, project_id: i64) -> anyhow::Result<Vec<ApiKeyRow>> {
-    store::list_keys(&db.read().await?, project_id).await
+pub fn list_keys(db: &Db, project_id: i64) -> anyhow::Result<Vec<ApiKeyRow>> {
+    store::list_keys(&db.read()?, project_id)
 }
 
 pub async fn revoke_key(db: &Db, project_id: i64, key_id: i64) -> anyhow::Result<()> {
-    db.write(async |c| store::revoke_key(c, project_id, key_id, now()).await)
+    db.write(|c| store::revoke_key(c, project_id, key_id, now()))
         .await
 }
 
 /// Which public tabs visitors see besides Status.
 pub async fn set_pages(db: &Db, project_id: i64, pages: PublicPages) -> anyhow::Result<()> {
-    db.write(async |c| store::set_pages(c, project_id, pages, now()).await)
+    db.write(|c| store::set_pages(c, project_id, pages, now()))
         .await
 }
 
 /// Whether the public pages offer Indonesian beside English (Q71).
 pub async fn set_indonesian(db: &Db, project_id: i64, on: bool) -> anyhow::Result<()> {
-    db.write(async |c| store::set_indonesian(c, project_id, on, now()).await)
+    db.write(|c| store::set_indonesian(c, project_id, on, now()))
         .await
 }
 
 /// US-08: an empty value turns the allowlist off.
 pub async fn set_allowlist(db: &Db, project_id: i64, raw: &str) -> Result<(), ProjectError> {
     let value = allowlist::normalize(raw).map_err(ProjectError::InvalidCidr)?;
-    db.write(async |c| store::set_allowlist(c, project_id, value.as_deref(), now()).await)
+    db.write(|c| store::set_allowlist(c, project_id, value.as_deref(), now()))
         .await?;
     Ok(())
 }
@@ -326,10 +318,10 @@ pub async fn delete(db: &Db, project: &Project, confirm: &str) -> Result<(), Pro
     if confirm.trim() != project.name {
         return Err(ProjectError::ConfirmMismatch);
     }
-    db.write(async |c| {
-        let sources = crate::checks::forget_project(c, project.id).await?;
-        crate::incidents::forget_sources(c, &sources).await?;
-        store::delete_project(c, project.id).await
+    db.write(|c| {
+        let sources = crate::checks::forget_project(c, project.id)?;
+        crate::incidents::forget_sources(c, &sources)?;
+        store::delete_project(c, project.id)
     })
     .await?;
     Ok(())

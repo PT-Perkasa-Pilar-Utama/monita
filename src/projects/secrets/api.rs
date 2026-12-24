@@ -43,8 +43,8 @@ async fn list(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    Ok(data(super::list(&state.db, p.id).await?))
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    Ok(data(super::list(&state.db, p.id)?))
 }
 
 #[derive(Deserialize, Default)]
@@ -61,7 +61,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<SecretForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let id = super::create(&state.db, p.id, &f.name, &f.value).await?;
     Ok(created(serde_json::json!({ "id": id })))
 }
@@ -72,7 +72,7 @@ async fn replace(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<SecretForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::replace(&state.db, p.id, id, &f.value).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -82,7 +82,7 @@ async fn delete(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::delete(&state.db, p.id, id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

@@ -120,8 +120,8 @@ impl ColumnQuery {
 }
 
 /// Every ticket in one column, for a page's "of N".
-async fn stage_total(state: &AppState, project_id: i64, stage: &str) -> Result<i64, UiError> {
-    let rows = crate::tickets::stage_counts(&state.db, project_id).await?;
+fn stage_total(state: &AppState, project_id: i64, stage: &str) -> Result<i64, UiError> {
+    let rows = crate::tickets::stage_counts(&state.db, project_id)?;
     Ok(rows.iter().find(|(s, _)| s == stage).map_or(0, |(_, n)| *n))
 }
 

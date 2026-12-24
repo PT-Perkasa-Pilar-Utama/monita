@@ -89,8 +89,7 @@ async fn options(State(state): State<AppState>, CurrentUser(_): CurrentUser) -> 
         })
         .collect();
     let m = super::MonitorInput::defaults();
-    let locations: Vec<serde_json::Value> = super::locations::names(&state.db)
-        .await?
+    let locations: Vec<serde_json::Value> = super::locations::names(&state.db)?
         .into_iter()
         .map(|(id, name)| serde_json::json!({ "id": id, "name": name }))
         .collect();

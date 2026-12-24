@@ -65,10 +65,10 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
             // One read connection serves the tick's cheap checks. `healthy` is false when any
             // database step failed, and then the peer is not told Monita is alive.
             let mut healthy = false;
-            match state.db.read().await {
+            match state.db.read() {
                 Ok(conn) => {
                     // A primary-key read; a changed cap applies on the next tick.
-                    cap = resize(&conn, &slots, cap).await;
+                    cap = resize(&conn, &slots, cap);
                     healthy = true;
                     if let Err(e) =
                         run_due_monitors(&state, &conn, &slots, &holds, cap, &pass).await
@@ -83,7 +83,7 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
                         tracing::error!(error = %e, "scheduler: heartbeat sweep failed");
                         healthy = false;
                     }
-                    match crate::notify::any_due(&conn, now()).await {
+                    match crate::notify::any_due(&conn, now()) {
                         Ok(true) => crate::notify::spawn_delivery(&state, &delivering),
                         Ok(false) => {}
                         Err(e) => {
@@ -111,10 +111,8 @@ pub fn spawn(state: AppState) -> JoinHandle<()> {
 }
 
 /// Grows or shrinks the slot pool to `check_concurrency`. Returns the new cap.
-async fn resize(conn: &crate::platform::sql::Connection, slots: &Semaphore, cap: usize) -> usize {
-    let wanted = settings::get_or(conn, "check_concurrency", 50)
-        .await
-        .clamp(1, 500) as usize;
+fn resize(conn: &crate::platform::sql::Connection, slots: &Semaphore, cap: usize) -> usize {
+    let wanted = settings::get_or(conn, "check_concurrency", 50).clamp(1, 500) as usize;
     reshape(slots, cap, wanted)
 }
 
@@ -203,17 +201,17 @@ async fn run_due_monitors(
         return Ok(());
     }
     let t = now();
-    if !store::any_due(conn, t).await? {
+    if !store::any_due(conn, t)? {
         return Ok(());
     }
     // A copy: a probe that ends meanwhile only makes this pick a little cautious.
     let now_held = holds.lock().unwrap().clone();
     let due = state
         .db
-        .write(async |c| {
-            let found = store::due(c, t, cap as i64).await?;
+        .write(|c| {
+            let found = store::due(c, t, cap as i64)?;
             let picked = pick(found, |m| m.project_id, &now_held, cap, free);
-            store::claim(c, t, &picked).await?;
+            store::claim(c, t, &picked)?;
             Ok(picked)
         })
         .await?;

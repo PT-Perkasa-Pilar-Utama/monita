@@ -83,10 +83,9 @@ pub fn slug_for(name: &str, suffix: &str) -> String {
 }
 
 /// The user a super admin names by email: the admin or an active tech lead. Case is ignored.
-pub async fn find_owner(db: &Db, acting: &User, email: &str) -> anyhow::Result<Option<i64>> {
+pub fn find_owner(db: &Db, acting: &User, email: &str) -> anyhow::Result<Option<i64>> {
     let email = email.trim();
-    Ok(eligible_owners(db, acting)
-        .await?
+    Ok(eligible_owners(db, acting)?
         .into_iter()
         .find(|u| u.email.eq_ignore_ascii_case(email))
         .map(|u| u.id))
@@ -121,31 +120,28 @@ pub async fn create(db: &Db, acting: &User, input: &ProjectInput) -> Result<Proj
         return Err(ProjectError::Invalid(bad));
     };
     let owner = if acting.is_admin() && !input.owner_email.trim().is_empty() {
-        find_owner(db, acting, &input.owner_email)
-            .await?
-            .ok_or(ProjectError::UnknownOwner)?
+        find_owner(db, acting, &input.owner_email)?.ok_or(ProjectError::UnknownOwner)?
     } else {
         acting.id
     };
     let slug = db
-        .write(async |c| {
-            if owner != acting.id && !crate::accounts::is_active_tl(c, owner).await? {
+        .write(|c| {
+            if owner != acting.id && !crate::accounts::is_active_tl(c, owner)? {
                 return Ok(Err(ProjectError::UnknownOwner));
             }
-            if owner == acting.id && !crate::accounts::can_own_projects(c, owner).await? {
+            if owner == acting.id && !crate::accounts::can_own_projects(c, owner)? {
                 return Ok(Err(ProjectError::CannotOwn));
             }
             // A taken slug needs the same name and the same suffix; three draws in a row is not
             // a real case, so it is an error rather than a loop.
             for _ in 0..3 {
                 let slug = slug_for(name, &token::random_token()[..SUFFIX]);
-                if store::find_by_slug(c, &slug).await?.is_none() {
-                    let id =
-                        store::insert(c, owner, name, &slug, description, homepage_url).await?;
+                if store::find_by_slug(c, &slug)?.is_none() {
+                    let id = store::insert(c, owner, name, &slug, description, homepage_url)?;
                     if let Some(i) = &icon {
-                        store::set_icon(c, id, i.mime, i.data.clone(), now()).await?;
+                        store::set_icon(c, id, i.mime, i.data.clone(), now())?;
                     }
-                    crate::notify::create_alerts(c, id).await?;
+                    crate::notify::create_alerts(c, id)?;
                     return Ok(Ok(slug));
                 }
             }
@@ -154,8 +150,7 @@ pub async fn create(db: &Db, acting: &User, input: &ProjectInput) -> Result<Proj
             ))
         })
         .await??;
-    store::find_by_slug(&db.read().await?, &slug)
-        .await?
+    store::find_by_slug(&db.read()?, &slug)?
         .ok_or_else(|| ProjectError::Other(anyhow::anyhow!("project {slug} vanished after insert")))
 }
 
@@ -187,12 +182,12 @@ pub async fn update_profile(
         return Err(ProjectError::Invalid(bad));
     };
     let remove = input.remove_icon == "on";
-    db.write(async |c| {
+    db.write(|c| {
         let at = now();
-        store::set_description(c, project_id, description, homepage_url, at).await?;
+        store::set_description(c, project_id, description, homepage_url, at)?;
         match &icon {
-            Some(i) => store::set_icon(c, project_id, i.mime, i.data.clone(), at).await?,
-            None if remove => store::remove_icon(c, project_id, at).await?,
+            Some(i) => store::set_icon(c, project_id, i.mime, i.data.clone(), at)?,
+            None if remove => store::remove_icon(c, project_id, at)?,
             None => {}
         }
         Ok(())
@@ -202,8 +197,8 @@ pub async fn update_profile(
 }
 
 /// The icon's type and bytes, for its own route.
-pub async fn icon(db: &Db, project_id: i64) -> anyhow::Result<Option<(String, Vec<u8>)>> {
-    store::icon(&db.read().await?, project_id).await
+pub fn icon(db: &Db, project_id: i64) -> anyhow::Result<Option<(String, Vec<u8>)>> {
+    store::icon(&db.read()?, project_id)
 }
 
 #[cfg(test)]

@@ -20,7 +20,7 @@ fn kind_at(
 }
 
 /// The project's public monitors and heartbeats, monitors first (the last column orders them).
-pub async fn public_items(
+pub fn public_items(
     c: &Connection,
     project_id: i64,
 ) -> anyhow::Result<Vec<crate::checks::PublicItem>> {
@@ -43,12 +43,11 @@ pub async fn public_items(
             })
         },
     )
-    .await
 }
 
 /// Every monitor and heartbeat of a project as (kind, id, name), monitors first (the last
 /// column orders them).
-pub async fn source_names(
+pub fn source_names(
     c: &Connection,
     project_id: i64,
 ) -> anyhow::Result<Vec<(crate::incidents::SourceKind, i64, String)>> {
@@ -59,11 +58,10 @@ pub async fn source_names(
         (project_id, caps::SOURCES_PER_PROJECT),
         |r| Ok((kind_at(r, 0)?, r.get(1)?, r.get(2)?)),
     )
-    .await
 }
 
 /// Whether a monitor's or heartbeat's failures alert; a deleted one counts as on.
-pub async fn alert_on(
+pub fn alert_on(
     c: &Connection,
     kind: crate::incidents::SourceKind,
     id: i64,
@@ -76,26 +74,22 @@ pub async fn alert_on(
         c,
         &format!("SELECT alert FROM {table} WHERE id = ?1"),
         [id],
-    )
-    .await?;
+    )?;
     Ok(on.unwrap_or(1) == 1)
 }
 
-pub async fn secret_users(c: &Connection, project_id: i64, secret_id: i64) -> anyhow::Result<i64> {
+pub fn secret_users(c: &Connection, project_id: i64, secret_id: i64) -> anyhow::Result<i64> {
     Ok(crate::platform::db::query_i64(
         c,
         "SELECT count(*) FROM monitors WHERE project_id = ?1 AND auth_secret_id = ?2 AND auth_kind != 'none'",
         (project_id, secret_id),
     )
-    .await?
+    ?
     .unwrap_or(0))
 }
 
 /// The projects that hold these sources.
-pub async fn projects_of(
-    c: &Connection,
-    refs: &[crate::incidents::ItemRef],
-) -> anyhow::Result<Vec<i64>> {
+pub fn projects_of(c: &Connection, refs: &[crate::incidents::ItemRef]) -> anyhow::Result<Vec<i64>> {
     use crate::incidents::SourceKind;
     let mut out = Vec::new();
     for (kind, table) in [
@@ -110,40 +104,37 @@ pub async fn projects_of(
         if ids.is_empty() {
             continue;
         }
-        out.extend(
-            crate::platform::db::query_all(
-                c,
-                format!(
-                    "SELECT DISTINCT project_id FROM {table} WHERE id IN ({})",
-                    ids.join(",")
-                ),
-                (),
-                |r| r.get::<i64>(0),
-            )
-            .await?,
-        );
+        out.extend(crate::platform::db::query_all(
+            c,
+            &format!(
+                "SELECT DISTINCT project_id FROM {table} WHERE id IN ({})",
+                ids.join(",")
+            ),
+            (),
+            |r| r.get::<i64>(0),
+        )?);
     }
     Ok(out)
 }
 
 /// Every monitor and heartbeat of the project as (kind, id), at most `caps::SOURCES_PER_PROJECT`.
 /// `paused_only` keeps the paused ones.
-pub async fn source_keys(
+pub fn source_keys(
     c: &Connection,
     project_id: i64,
     paused_only: bool,
 ) -> anyhow::Result<std::collections::HashSet<(crate::incidents::SourceKind, i64)>> {
     use crate::incidents::SourceKind;
-    let mut rows = c
+    let rows = c
         .query(
             "SELECT 'monitor', id FROM monitors WHERE project_id = ?1 AND (?3 = 0 OR paused_at IS NOT NULL)
              UNION ALL SELECT 'heartbeat', id FROM heartbeats WHERE project_id = ?1 AND (?3 = 0 OR paused_at IS NOT NULL)
              LIMIT ?2",
             (project_id, crate::platform::caps::SOURCES_PER_PROJECT, paused_only),
         )
-        .await?;
+        ?;
     let mut out = std::collections::HashSet::new();
-    while let Some(r) = rows.next().await? {
+    for r in rows {
         if let Some(kind) = SourceKind::parse(&r.get::<String>(0)?) {
             out.insert((kind, r.get(1)?));
         }

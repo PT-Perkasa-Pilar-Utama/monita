@@ -70,7 +70,7 @@ Two builders (the user and Claude), 2 days, sprints 1 to 4 in `docs/business/spr
 - Every write goes through `Db::write` (one writer connection, `BEGIN IMMEDIATE`). Reads use `Db::read()`. Never open a writing connection elsewhere.
 - No unbounded list. No page renders every row of a list that can grow: it reads one page (a page size from `platform::caps`) and paginates. Every multi-row query has a `LIMIT` from `platform::caps`, a keyset or offset page, or a `GROUP BY` with a fixed number of groups. A per-project list with an insert cap (monitors, keys) reads that same number, so it never hides a row. Projects have no cap; their list pages 20 at a time on the server. Every job reads and deletes in batches and loops until a batch comes back short.
 - `Db::write_without_fk` exists for `platform::migrate` and reset-state only.
-- No transaction stays open across a network call.
+- No transaction stays open across a network call: a `Db::write` closure cannot await. SQLite never waits on the network, so a store function is a plain `fn`; an `async fn` with no `.await` in it costs a state machine at every call (0.9 MB of the binary until 2026-12-24).
 - Frontend pages call `/api/ui/` through `web/src/lib/api.ts`. Each module's JSON lives in its `api.rs` and calls the module's interface. A refused form is 422 with `error.fields`. Public JSON lives under `/api/ui/public/`.
 - Components come from `web/src/components/ui` (shadcn) before custom markup. Colours are the tokens in `web/src/index.css`; no hex values in components. CSP allows inline styles (Radix needs them); scripts stay `'self'`.
 - A rule a page applies in the browser (a filter, a headline, which systems get bars) is a pure function in `web/src/lib/` with a `bun test` beside it.
@@ -82,7 +82,7 @@ Two builders (the user and Claude), 2 days, sprints 1 to 4 in `docs/business/spr
 | --- | --- |
 | `make` targets, `cargo` | nextest, cargo-watch, bacon (not installed, not needed) |
 | `conn.query(...)` for any statement that returns rows | `conn.execute(...)` on a SELECT or a row-returning PRAGMA: it errors "Execute returned results" |
-| `Db::write(async \|c\| { ... })` | Many connections writing: they meet SQLITE_BUSY instead of taking turns |
+| `Db::write(\|c\| { ... })` | Many connections writing: they meet SQLITE_BUSY instead of taking turns |
 | `bun` in `e2e/` and `web/` | npm, npx, `playwright install` (system Chrome is used) |
 | `make web` before a build that must serve pages | Expecting pages from a binary built without `web/dist`: every page answers 503 |
 | `platform::now()` for Unix seconds | Local time in storage |

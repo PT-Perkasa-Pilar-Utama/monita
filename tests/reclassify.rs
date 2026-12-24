@@ -26,7 +26,7 @@ async fn setup(app: &TestApp) -> String {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "UPDATE monitors SET created_at = {old}, next_check_at = 9999999999;
                  INSERT INTO check_results (monitor_id, checked_at, ok) VALUES (1, {t}, 1), (2, {t}, 0);
@@ -40,7 +40,7 @@ async fn setup(app: &TestApp) -> String {
                 start = t - 1200,
                 end = t - 600,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await

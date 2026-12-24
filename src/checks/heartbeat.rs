@@ -172,13 +172,11 @@ pub async fn create(
 ) -> anyhow::Result<Option<i64>> {
     let tok = token::random_token();
     let deadline = now() + input.period_s + input.grace_s;
-    db.write(async |c| {
-        if store::count(c, project_id).await? >= caps::HEARTBEATS_PER_PROJECT {
+    db.write(|c| {
+        if store::count(c, project_id)? >= caps::HEARTBEATS_PER_PROJECT {
             return Ok(None);
         }
-        store::insert(c, project_id, input, &tok, deadline)
-            .await
-            .map(Some)
+        store::insert(c, project_id, input, &tok, deadline).map(Some)
     })
     .await
 }
@@ -190,15 +188,14 @@ pub async fn update(
     id: i64,
     input: &HeartbeatInput,
 ) -> anyhow::Result<bool> {
-    db.write(async |c| store::update(c, project_id, id, input).await)
-        .await
+    db.write(|c| store::update(c, project_id, id, input)).await
 }
 
 /// Also closes the heartbeat's open incident and alerts that it ended.
 pub async fn delete(db: &Db, base_url: &str, project_id: i64, id: i64) -> anyhow::Result<()> {
-    db.write(async |c| {
+    db.write(|c| {
         let kind = incidents::SourceKind::Heartbeat;
-        super::batch::delete_on(c, base_url, project_id, kind, id, now()).await?;
+        super::batch::delete_on(c, base_url, project_id, kind, id, now())?;
         Ok(())
     })
     .await
@@ -215,32 +212,27 @@ pub struct LastPing {
 }
 
 /// The newest ping of each heartbeat in the project, by heartbeat id.
-pub async fn last_pings(
+pub fn last_pings(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<std::collections::HashMap<i64, LastPing>> {
-    Ok(store::last_pings(&db.read().await?, project_id)
-        .await?
+    Ok(store::last_pings(&db.read()?, project_id)?
         .into_iter()
         .collect())
 }
 
-pub async fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<Heartbeat>> {
-    store::list(&db.read().await?, project_id).await
+pub fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<Heartbeat>> {
+    store::list(&db.read()?, project_id)
 }
 
-pub async fn find(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Heartbeat>> {
-    store::find(&db.read().await?, project_id, id).await
+pub fn find(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Heartbeat>> {
+    store::find(&db.read()?, project_id, id)
 }
 
 /// One page of the last 7 days' pings, newest first, older than `before`.
-pub async fn recent_pings(
-    db: &Db,
-    id: i64,
-    before: Option<(i64, i64)>,
-) -> anyhow::Result<Vec<PingRow>> {
+pub fn recent_pings(db: &Db, id: i64, before: Option<(i64, i64)>) -> anyhow::Result<Vec<PingRow>> {
     let since = now() - 7 * 86_400;
-    store::recent_pings(&db.read().await?, id, since, before, caps::PINGS_PAGE).await
+    store::recent_pings(&db.read()?, id, since, before, caps::PINGS_PAGE)
 }
 
 /// Proof that `admit` passed. Only `admit` makes one and only `record` takes it, so no caller can
@@ -270,13 +262,13 @@ pub struct Ping<'a> {
 /// `rl_ping_per_s` a ping is refused, and the ping already counted this second keeps the
 /// heartbeat alive. `/fail` has its own bucket, so a job that pings and then fails in one second
 /// is still heard. A caller reads a ping body only after `Admitted`.
-pub async fn admit(db: &Db, limiter: &Limiter, p: &Ping<'_>) -> anyhow::Result<Admission> {
+pub fn admit(db: &Db, limiter: &Limiter, p: &Ping<'_>) -> anyhow::Result<Admission> {
     let (hb, limit) = {
-        let conn = db.read().await?;
-        let Some(hb) = store::find_by_token(&conn, p.token).await? else {
+        let conn = db.read()?;
+        let Some(hb) = store::find_by_token(&conn, p.token)? else {
             return Ok(Admission::UnknownToken);
         };
-        (hb, settings::get_or(&conn, "rl_ping_per_s", 1).await)
+        (hb, settings::get_or(&conn, "rl_ping_per_s", 1))
     };
     let bucket = match p.kind {
         PingKind::Ok => format!("ping:{}", hb.id),
@@ -316,15 +308,14 @@ pub async fn record(
                 .unwrap_or_else(|| "The job reported a failure".into()),
         },
     };
-    db.write(async |c| {
+    db.write(|c| {
         // Read again inside the write: the body may have taken seconds, so the heartbeat may have
         // been renamed, re-ranked or deleted since `admit`. Deleted is a 404, not a 500.
-        let Some(hb) = store::find_by_token(c, &token).await? else {
+        let Some(hb) = store::find_by_token(c, &token)? else {
             return Ok(false);
         };
-        let held = crate::maintenance::covers(c, incidents::SourceKind::Heartbeat, hb.id, t)
-            .await?
-            .is_some();
+        let held =
+            crate::maintenance::covers(c, incidents::SourceKind::Heartbeat, hb.id, t)?.is_some();
         store::insert_ping(
             c,
             hb.id,
@@ -333,22 +324,21 @@ pub async fn record(
             cause.as_deref(),
             t,
             held,
-        )
-        .await?;
+        )?;
         // Paused (v1.1 Q38): the ping is kept, but it opens and closes nothing.
         if hb.paused_at.is_some() {
             return Ok(true);
         }
-        if let Some(ev) = incidents::observe(c, &hb.source(), &signal, t).await? {
-            notify::send(c, &ev, base_url).await?;
+        if let Some(ev) = incidents::observe(c, &hb.source(), &signal, t)? {
+            notify::send(c, &ev, base_url)?;
         }
         // Q18: in a maintenance window a reported failure opens nothing, but it is not lost. Its
         // deadline moves to the window's end, so the missed-ping sweep raises it then, unless a
         // success ping comes first and moves the deadline on.
         if let (PingKind::Fail, Signal::FailPing { cause }) = (kind, &signal)
-            && let Some(end) = maintenance::covers(c, SourceKind::Heartbeat, hb.id, t).await?
+            && let Some(end) = maintenance::covers(c, SourceKind::Heartbeat, hb.id, t)?
         {
-            store::hold_failure(c, hb.id, end.min(t + 60), cause).await?;
+            store::hold_failure(c, hb.id, end.min(t + 60), cause)?;
         }
         Ok(true)
     })
@@ -363,32 +353,30 @@ pub async fn sweep_missed(
     base_url: &str,
     at: i64,
 ) -> anyhow::Result<usize> {
-    if !store::any_missed(read, at).await? {
+    if !store::any_missed(read, at)? {
         return Ok(0);
     }
     // One write per batch: after an outage every heartbeat can be late at once.
     let mut total = 0;
     loop {
         let n = db
-            .write(async |c| {
-                let missed = store::take_missed(c, at, caps::MISSED_BATCH).await?;
+            .write(|c| {
+                let missed = store::take_missed(c, at, caps::MISSED_BATCH)?;
                 for hb in &missed {
                     // Q18: in a maintenance window the miss waits. Looking again each minute
                     // and at the window's end opens the incident at once if the job stays
                     // silent, and soon after an End now.
-                    if let Some(end) =
-                        maintenance::covers(c, SourceKind::Heartbeat, hb.id, at).await?
-                    {
-                        store::hold(c, hb.id, end.min(at + 60)).await?;
+                    if let Some(end) = maintenance::covers(c, SourceKind::Heartbeat, hb.id, at)? {
+                        store::hold(c, hb.id, end.min(at + 60))?;
                         continue;
                     }
                     // A failure the job reported in a window opens with the job's own words.
-                    let signal = match store::take_held_cause(c, hb.id).await? {
+                    let signal = match store::take_held_cause(c, hb.id)? {
                         Some(cause) => Signal::FailPing { cause },
                         None => Signal::HeartbeatMissed,
                     };
-                    if let Some(ev) = incidents::observe(c, &hb.source(), &signal, at).await? {
-                        notify::send(c, &ev, base_url).await?;
+                    if let Some(ev) = incidents::observe(c, &hb.source(), &signal, at)? {
+                        notify::send(c, &ev, base_url)?;
                     }
                 }
                 Ok(missed.len())

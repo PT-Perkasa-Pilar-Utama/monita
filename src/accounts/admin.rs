@@ -43,14 +43,14 @@ pub async fn set_role(db: &Db, actor: i64, user_id: i64, role: Role) -> Result<(
     not_self(actor, user_id)?;
     let at = now();
     let changed = db
-        .write(async |c| {
-            if !store::is_active_super_admin(c, actor).await? {
+        .write(|c| {
+            if !store::is_active_super_admin(c, actor)? {
                 return Ok(Err(AdminError::NotSuperAdmin));
             }
-            if role == Role::Supervisor && crate::projects::owns_any(c, user_id).await? {
+            if role == Role::Supervisor && crate::projects::owns_any(c, user_id)? {
                 return Ok(Err(AdminError::OwnsProjects));
             }
-            Ok(Ok(store::set_role(c, user_id, role, at).await?))
+            Ok(Ok(store::set_role(c, user_id, role, at)?))
         })
         .await??;
     found(changed)
@@ -61,11 +61,11 @@ pub async fn disable(db: &Db, actor: i64, user_id: i64) -> Result<(), AdminError
     not_self(actor, user_id)?;
     let at = now();
     let changed = db
-        .write(async |c| {
-            if !store::is_active_super_admin(c, actor).await? {
+        .write(|c| {
+            if !store::is_active_super_admin(c, actor)? {
                 return Ok(Err(AdminError::NotSuperAdmin));
             }
-            Ok(Ok(store::disable_user(c, user_id, at).await?))
+            Ok(Ok(store::disable_user(c, user_id, at)?))
         })
         .await??;
     found(changed)
@@ -76,14 +76,14 @@ pub async fn disable(db: &Db, actor: i64, user_id: i64) -> Result<(), AdminError
 pub async fn turn_off_two_factor(db: &Db, actor: i64, user_id: i64) -> Result<(), AdminError> {
     not_self(actor, user_id)?;
     let changed = db
-        .write(async |c| {
-            if !store::is_active_super_admin(c, actor).await? {
+        .write(|c| {
+            if !store::is_active_super_admin(c, actor)? {
                 return Ok(Err(AdminError::NotSuperAdmin));
             }
-            if store::active_email(c, user_id).await?.is_none() {
+            if store::active_email(c, user_id)?.is_none() {
                 return Ok(Ok(false));
             }
-            super::two_factor::clear(c, user_id).await?;
+            super::two_factor::clear(c, user_id)?;
             Ok(Ok(true))
         })
         .await??;
@@ -94,10 +94,7 @@ pub async fn turn_off_two_factor(db: &Db, actor: i64, user_id: i64) -> Result<()
 /// needs a new invite, since disabling dropped theirs.
 pub async fn enable(db: &Db, user_id: i64) -> Result<(), AdminError> {
     let at = now();
-    found(
-        db.write(async |c| store::enable_user(c, user_id, at).await)
-            .await?,
-    )
+    found(db.write(|c| store::enable_user(c, user_id, at)).await?)
 }
 
 /// A new invite for someone else; it resets their sign-in. Returns their email and the link.

@@ -10,7 +10,7 @@ use std::{
 };
 
 use anyhow::Context;
-use tokio::sync::Mutex;
+use tokio::sync::{Mutex, MutexGuard};
 
 use super::sql::{Connection, Pool};
 
@@ -37,16 +37,31 @@ struct Inner {
 struct Writer {
     conn: Connection,
     /// True from just before `PRAGMA foreign_keys = OFF` until `clean` turns the checks back on,
-    /// so a `write_without_fk` dropped at any point still leaves foreign keys on for the next user.
+    /// so a `write_without_fk` that panics still leaves foreign keys on for the next user.
     fk_off: bool,
 }
 
 impl Writer {
-    /// Undoes what a dropped caller future left behind. A client that disconnects mid-request
-    /// drops its handler, and with it a `write` at any await point, BEGIN included. A ping runs
-    /// in its own task, so its `write` is not dropped this way. The connection itself says
-    /// whether a transaction is open, so no flag can miss one.
-    async fn clean(&mut self, path: &Path) {
+    /// Commits, or rolls back when the write failed or the commit does.
+    fn end(&mut self, commit: bool, path: &Path) -> anyhow::Result<()> {
+        let ended = if commit {
+            self.conn.execute("COMMIT", ())
+        } else {
+            Ok(0)
+        };
+        if (!commit || ended.is_err())
+            && let Err(e) = self.conn.execute("ROLLBACK", ())
+        {
+            tracing::error!(error = %e, "rollback failed");
+        }
+        self.clean(path);
+        ended?;
+        Ok(())
+    }
+
+    /// Undoes what a write that panicked left behind. The connection itself says whether a
+    /// transaction is open, so no flag can miss one.
+    fn clean(&mut self, path: &Path) {
         let open = match self.conn.is_autocommit() {
             Ok(autocommit) => !autocommit,
             Err(e) => {
@@ -56,8 +71,8 @@ impl Writer {
         };
         let mut stuck = false;
         if open {
-            tracing::warn!("rolling back a transaction left open by a dropped write");
-            if let Err(e) = self.conn.execute("ROLLBACK", ()).await {
+            tracing::warn!("rolling back a transaction left open by a write that panicked");
+            if let Err(e) = self.conn.execute("ROLLBACK", ()) {
                 tracing::error!(error = %e, "rollback of an abandoned transaction failed");
                 stuck = true;
             }
@@ -69,7 +84,6 @@ impl Writer {
                 && self
                     .conn
                     .execute("PRAGMA foreign_keys = ON", ())
-                    .await
                     .inspect_err(
                         |e| tracing::error!(error = %e, "could not turn foreign keys back on"),
                     )
@@ -96,7 +110,7 @@ impl Writer {
 }
 
 impl Db {
-    pub async fn open(path: &Path) -> anyhow::Result<Self> {
+    pub fn open(path: &Path) -> anyhow::Result<Self> {
         if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
@@ -134,7 +148,7 @@ impl Db {
 
     /// A reading connection from the pool. It skips the `foreign_keys` pragma: only the writer
     /// needs it.
-    pub async fn read(&self) -> anyhow::Result<Connection> {
+    pub fn read(&self) -> anyhow::Result<Connection> {
         let conn = match self.0.readers.take() {
             Some(c) => c,
             None => open_raw(&self.0.path, false)?,
@@ -145,7 +159,7 @@ impl Db {
     /// Runs `f` on the writer inside `BEGIN IMMEDIATE ... COMMIT`. Rolls back when `f` fails.
     pub async fn write<T>(
         &self,
-        f: impl AsyncFnOnce(&Connection) -> anyhow::Result<T>,
+        f: impl FnOnce(&Connection) -> anyhow::Result<T>,
     ) -> anyhow::Result<T> {
         self.write_inner(false, f).await
     }
@@ -155,52 +169,49 @@ impl Db {
     /// Nothing checks the references afterwards, so `f` must keep every one valid itself.
     pub async fn write_without_fk<T>(
         &self,
-        f: impl AsyncFnOnce(&Connection) -> anyhow::Result<T>,
+        f: impl FnOnce(&Connection) -> anyhow::Result<T>,
     ) -> anyhow::Result<T> {
         self.write_inner(true, f).await
     }
 
+    /// Compiled once for each write in the program, so all but the call to `f` is in `begin` and
+    /// `end`. `f` cannot await: a transaction never stays open across a network call, and a
+    /// request whose client leaves is never dropped halfway through one.
     async fn write_inner<T>(
         &self,
         fk_off: bool,
-        f: impl AsyncFnOnce(&Connection) -> anyhow::Result<T>,
+        f: impl FnOnce(&Connection) -> anyhow::Result<T>,
     ) -> anyhow::Result<T> {
+        let mut w = self.begin(fk_off).await?;
+        let result = f(&w.conn);
+        let ended = w.end(result.is_ok(), &self.0.path);
+        let value = result?;
+        ended?;
+        Ok(value)
+    }
+
+    /// The writer, inside a new transaction.
+    async fn begin(&self, fk_off: bool) -> anyhow::Result<MutexGuard<'_, Writer>> {
         let mut w = self.0.writer.lock().await;
-        w.clean(&self.0.path).await;
+        w.clean(&self.0.path);
         anyhow::ensure!(
             fk_off || !w.fk_off,
             "foreign keys could not be turned back on; refusing to write without them"
         );
-        // Each flag is set before its statement: a future dropped while the statement runs must
-        // still leave `clean` a flag to undo. A statement that fails clears its flag again.
+        // The flag is set before its statement, so `clean` always knows what to undo. A
+        // statement that fails clears it again.
         if fk_off {
             w.fk_off = true;
-            if let Err(e) = w.conn.execute("PRAGMA foreign_keys = OFF", ()).await {
+            if let Err(e) = w.conn.execute("PRAGMA foreign_keys = OFF", ()) {
                 w.fk_off = false;
                 return Err(e.into());
             }
         }
-        let result = Self::transaction(&mut w, f).await;
-        w.clean(&self.0.path).await;
-        result
-    }
-
-    async fn transaction<T>(
-        w: &mut Writer,
-        f: impl AsyncFnOnce(&Connection) -> anyhow::Result<T>,
-    ) -> anyhow::Result<T> {
-        w.conn.execute("BEGIN IMMEDIATE", ()).await?;
-        let result = match f(&w.conn).await {
-            Ok(v) => match w.conn.execute("COMMIT", ()).await {
-                Ok(_) => return Ok(v),
-                Err(e) => Err(e.into()),
-            },
-            Err(e) => Err(e),
-        };
-        if let Err(rb) = w.conn.execute("ROLLBACK", ()).await {
-            tracing::error!(error = %rb, "rollback failed");
+        if let Err(e) = w.conn.execute("BEGIN IMMEDIATE", ()) {
+            w.clean(&self.0.path);
+            return Err(e.into());
         }
-        result
+        Ok(w)
     }
 
     /// Writes a consistent copy of the database to `path` (US-33). It runs on its own connection
@@ -227,13 +238,12 @@ impl Db {
     /// so it runs at start, before the server listens. Answers whether it switched.
     pub async fn enable_incremental_vacuum(&self) -> anyhow::Result<bool> {
         let mut w = self.0.writer.lock().await;
-        w.clean(&self.0.path).await;
-        if query_i64(&w.conn, "PRAGMA auto_vacuum", ()).await? == Some(INCREMENTAL) {
+        w.clean(&self.0.path);
+        if query_i64(&w.conn, "PRAGMA auto_vacuum", ())? == Some(INCREMENTAL) {
             return Ok(false);
         }
         w.conn
-            .execute_batch("PRAGMA auto_vacuum = INCREMENTAL; VACUUM")
-            .await?;
+            .execute_batch("PRAGMA auto_vacuum = INCREMENTAL; VACUUM")?;
         Ok(true)
     }
 
@@ -243,15 +253,12 @@ impl Db {
         let mut before = i64::MAX;
         loop {
             let left = self
-                .write(async |c| {
-                    if query_i64(c, "PRAGMA auto_vacuum", ()).await? != Some(INCREMENTAL) {
+                .write(|c| {
+                    if query_i64(c, "PRAGMA auto_vacuum", ())? != Some(INCREMENTAL) {
                         return Ok(0);
                     }
-                    c.execute_batch(format!("PRAGMA incremental_vacuum({FREE_BATCH})"))
-                        .await?;
-                    Ok(query_i64(c, "PRAGMA freelist_count", ())
-                        .await?
-                        .unwrap_or(0))
+                    c.execute_batch(&format!("PRAGMA incremental_vacuum({FREE_BATCH})"))?;
+                    Ok(query_i64(c, "PRAGMA freelist_count", ())?.unwrap_or(0))
                 })
                 .await?;
             if left == 0 || left >= before {
@@ -264,19 +271,17 @@ impl Db {
     /// Drops every table. Only reset-state calls this.
     pub async fn drop_all_tables(&self) -> anyhow::Result<()> {
         let names = query_all(
-            &self.read().await?,
+            &self.read()?,
             "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 100",
             (),
             |r| r.get::<String>(0),
-        )
-        .await?;
-        self.write_without_fk(async |c| {
+        )?;
+        self.write_without_fk(|c| {
             for name in &names {
                 c.execute(
                     &format!("DROP TABLE IF EXISTS \"{}\"", name.replace('"', "\"\"")),
                     (),
-                )
-                .await?;
+                )?;
             }
             Ok(())
         })
@@ -336,28 +341,28 @@ fn open_raw(path: &Path, writer: bool) -> anyhow::Result<rusqlite::Connection> {
 }
 
 /// Runs a query and maps every row with `f`.
-pub async fn query_all<T>(
+pub fn query_all<T>(
     conn: &Connection,
-    sql: impl AsRef<str>,
+    sql: &str,
     params: impl super::sql::IntoParams,
     f: impl Fn(&super::sql::Row) -> super::sql::Result<T>,
 ) -> anyhow::Result<Vec<T>> {
-    let mut rows = conn.query(sql.as_ref(), params).await?;
+    let rows = conn.query(sql, params)?;
     let mut out = Vec::new();
-    while let Some(r) = rows.next().await? {
+    for r in rows {
         out.push(f(&r)?);
     }
     Ok(out)
 }
 
 /// Runs a query that returns one integer, such as `SELECT count(*) ...`.
-pub async fn query_i64(
+pub fn query_i64(
     conn: &Connection,
     sql: &str,
     params: impl super::sql::IntoParams,
 ) -> anyhow::Result<Option<i64>> {
-    let mut rows = conn.query(sql, params).await?;
-    match rows.next().await? {
+    let mut rows = conn.query(sql, params)?;
+    match rows.next() {
         Some(row) => Ok(row.get::<Option<i64>>(0)?),
         None => Ok(None),
     }

@@ -48,8 +48,8 @@ pub struct Schedule {
     pub emails: Vec<String>,
 }
 
-pub async fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<Schedule>> {
-    let saved = store::of_project(&db.read().await?, project_id).await?;
+pub fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<Schedule>> {
+    let saved = store::of_project(&db.read()?, project_id)?;
     Ok(Cadence::ALL
         .into_iter()
         .map(|cadence| {
@@ -88,9 +88,9 @@ pub async fn save(
         Err(e) => return Err(e.into()),
     };
     let joined = list.join("\n");
-    db.write(async |c| {
-        let off = settings::utc_offset(c).await?;
-        let before = store::one(c, project_id, cadence.as_str()).await?;
+    db.write(|c| {
+        let off = settings::utc_offset(c)?;
+        let before = store::one(c, project_id, cadence.as_str())?;
         let was_on = before.as_ref().is_some_and(|r| r.enabled);
         let last_sent = match (&before, enabled && !was_on) {
             (_, true) => Some(time::day_at(cadence.closed(now, off).from, off)),
@@ -105,7 +105,6 @@ pub async fn save(
             &joined,
             last_sent.as_deref(),
         )
-        .await
     })
     .await?;
     Ok(())
@@ -114,13 +113,12 @@ pub async fn save(
 /// Sends every schedule whose period closed since it last sent. Returns the emails queued, or
 /// the last error after trying every schedule, so the daily job tries the pass again.
 pub async fn run_due(db: &Db, base_url: &str, now: i64) -> anyhow::Result<usize> {
-    let off = settings::utc_offset(&db.read().await?).await?;
+    let off = settings::utc_offset(&db.read()?)?;
     let mut queued = 0;
     let mut failed = None;
     let mut after = (0_i64, String::new());
     loop {
-        let batch =
-            store::on_after(&db.read().await?, (after.0, &after.1), caps::JOB_BATCH).await?;
+        let batch = store::on_after(&db.read()?, (after.0, &after.1), caps::JOB_BATCH)?;
         for row in &batch {
             // One project's failure must not hold back the others; the job retries the pass.
             match send_one(db, base_url, row, now, off).await {
@@ -164,16 +162,14 @@ async fn send_one(
     if sent_already(row, &first_day) {
         return Ok(0);
     }
-    let Some(project) = crate::projects::by_ids(db, &[row.project_id])
-        .await?
-        .remove(&row.project_id)
+    let Some(project) = crate::projects::by_ids(db, &[row.project_id])?.remove(&row.project_id)
     else {
         return Ok(0);
     };
     // The PDF is read before the write, so the writer is never held while it is drawn.
     let pdf = Pdf {
         name: super::file_name(&project.slug, range, off),
-        bytes: super::summary_pdf(db, &project, range, now, off).await?,
+        bytes: super::summary_pdf(db, &project, range, now, off)?,
     };
     let (first, last) = (first_day.clone(), time::day_at(range.to - 1, off));
     let word = cadence.as_str();
@@ -187,19 +183,19 @@ async fn send_one(
         time::zone(off),
         project.slug,
     );
-    db.write(async |c| {
+    db.write(|c| {
         // Read again inside the write: another pass may have sent it, or a tech lead turned it off
         // or changed the addresses while the PDF was drawn.
-        let Some(now_row) = store::one(c, row.project_id, &row.cadence).await? else {
+        let Some(now_row) = store::one(c, row.project_id, &row.cadence)? else {
             return Ok(0);
         };
         if !now_row.enabled || sent_already(&now_row, &first_day) {
             return Ok(0);
         }
-        store::mark_sent(c, row.project_id, &row.cadence, &first_day).await?;
+        store::mark_sent(c, row.project_id, &row.cadence, &first_day)?;
         let to = notify::split_emails(&now_row.emails);
         for email in &to {
-            notify::queue_email_with_pdf(c, email, &subject, &body, &pdf, now).await?;
+            notify::queue_email_with_pdf(c, email, &subject, &body, &pdf, now)?;
         }
         Ok(to.len())
     })

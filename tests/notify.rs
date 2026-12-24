@@ -23,12 +23,12 @@ async fn queue_webhook(app: &TestApp, url: &str) {
     let url = url.to_string();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO outbox (channel, recipient, body, next_attempt_at) VALUES ('webhook', ?1, '{}', 0)",
                 [url.as_str()],
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -59,13 +59,12 @@ async fn counting_sink(count_on_arrival: bool) -> (std::net::SocketAddr, Arc<Ato
     (addr, hits)
 }
 
-async fn last_error(app: &TestApp) -> String {
-    let conn = app.state.db.read().await.unwrap();
+fn last_error(app: &TestApp) -> String {
+    let conn = app.state.db.read().unwrap();
     let mut rows = conn
         .query("SELECT coalesce(last_error, '') FROM outbox", ())
-        .await
         .unwrap();
-    rows.next().await.unwrap().unwrap().get(0).unwrap()
+    rows.next().unwrap().get(0).unwrap()
 }
 
 #[tokio::test]
@@ -82,13 +81,12 @@ async fn a_webhook_that_redirects_is_a_failed_send() {
     let monita = TestApp::spawn("test").await;
     queue_webhook(&monita, &format!("http://{addr}/hook")).await;
     monita::notify::deliver_due(&monita.state).await.unwrap();
-    assert_eq!(last_error(&monita).await, "webhook answered HTTP 301");
+    assert_eq!(last_error(&monita), "webhook answered HTTP 301");
     let sent = query_i64(
-        &monita.state.db.read().await.unwrap(),
+        &monita.state.db.read().unwrap(),
         "SELECT count(*) FROM outbox WHERE sent_at IS NOT NULL",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(sent, Some(0));
 }
@@ -98,7 +96,7 @@ async fn a_failed_webhook_never_stores_its_url() {
     let app = TestApp::spawn("test").await;
     queue_webhook(&app, "http://127.0.0.1:9/services/T0/B0/secret-token").await;
     monita::notify::deliver_due(&app.state).await.unwrap();
-    let error = last_error(&app).await;
+    let error = last_error(&app);
     assert!(!error.is_empty());
     assert!(!error.contains("secret-token"), "{error}");
 }
@@ -155,8 +153,8 @@ fn opened(severity: &str) -> monita::incidents::Event {
 async fn send(app: &TestApp, ev: &monita::incidents::Event) {
     app.state
         .db
-        .write(async |c| {
-            monita::notify::send(c, ev, common::BASE_URL).await?;
+        .write(|c| {
+            monita::notify::send(c, ev, common::BASE_URL)?;
             Ok(())
         })
         .await
@@ -167,8 +165,8 @@ async fn send(app: &TestApp, ev: &monita::incidents::Event) {
 async fn clear_outbox(app: &TestApp) {
     app.state
         .db
-        .write(async |c| {
-            c.execute("DELETE FROM outbox", ()).await?;
+        .write(|c| {
+            c.execute("DELETE FROM outbox", ())?;
             Ok(())
         })
         .await
@@ -176,14 +174,13 @@ async fn clear_outbox(app: &TestApp) {
 }
 
 /// Email recipients in the outbox, sorted.
-async fn mailed(app: &TestApp) -> Vec<String> {
+fn mailed(app: &TestApp) -> Vec<String> {
     monita::platform::db::query_all(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT recipient FROM outbox WHERE channel = 'email' ORDER BY recipient",
         (),
         |r| r.get::<String>(0),
     )
-    .await
     .unwrap()
 }
 
@@ -208,7 +205,7 @@ async fn a_card_switched_off_sends_nothing_and_keeps_its_recipients() {
     };
     assert_eq!(switch(id, false).await, 204);
     send(&app, &opened("critical")).await;
-    assert!(mailed(&app).await.is_empty(), "off: no alert");
+    assert!(mailed(&app).is_empty(), "off: no alert");
     let cards = app.alert_cards(&tl, "payments").await;
     let card = cards
         .as_array()
@@ -225,11 +222,7 @@ async fn a_card_switched_off_sends_nothing_and_keeps_its_recipients() {
 
     assert_eq!(switch(id, true).await, 204);
     send(&app, &opened("critical")).await;
-    assert_eq!(
-        mailed(&app).await,
-        ["oncall@x.co"],
-        "back on: the alert goes out"
-    );
+    assert_eq!(mailed(&app), ["oncall@x.co"], "back on: the alert goes out");
     assert_eq!(switch(9999, false).await, 404);
 }
 
@@ -253,16 +246,15 @@ async fn with_no_card_listening_an_alert_goes_nowhere_without_an_error() {
     let queued = app
         .state
         .db
-        .write(async |c| monita::notify::send_cert_warning(c, &cert, common::BASE_URL).await)
+        .write(|c| monita::notify::send_cert_warning(c, &cert, common::BASE_URL))
         .await
         .unwrap();
     assert!(!queued, "no warning card: nothing queued");
     let rows = query_i64(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT count(*) FROM outbox",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(rows, Some(0));
 
@@ -278,7 +270,6 @@ async fn with_no_card_listening_an_alert_goes_nowhere_without_an_error() {
     .unwrap()
     .unwrap();
     let token = monita::checks::heartbeat::find(&app.state.db, 1, hb)
-        .await
         .unwrap()
         .unwrap()
         .token;
@@ -291,11 +282,10 @@ async fn with_no_card_listening_an_alert_goes_nowhere_without_an_error() {
         .unwrap();
     assert_eq!(fail.status(), 200, "the ping is heard");
     let open = query_i64(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT count(*) FROM incidents WHERE resolved_at IS NULL",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(open, Some(1), "the incident opens though no one is alerted");
 }
@@ -315,7 +305,7 @@ async fn an_address_in_two_cards_gets_one_email() {
     .await;
     clear_outbox(&app).await;
     send(&app, &opened("critical")).await;
-    assert_eq!(mailed(&app).await, ["oncall@x.co", "rina@x.co"]);
+    assert_eq!(mailed(&app), ["oncall@x.co", "rina@x.co"]);
 }
 
 /// AC-15.02: with the setup unchanged, both levels email the project's owner, also when a super
@@ -354,7 +344,7 @@ async fn a_new_project_emails_its_owner() {
         )
         .await;
     assert_eq!(common::json_of(test).await["data"]["sent_to"], 1);
-    assert_eq!(mailed(&app).await, ["rina@x.co"]);
+    assert_eq!(mailed(&app), ["rina@x.co"]);
 }
 
 /// Mail to Monita's own sender address loops back to the mailbox that sent it. It is dropped,
@@ -366,7 +356,7 @@ async fn mail_to_the_sender_address_is_dropped_unless_a_user_has_it() {
         let to = to.to_string();
         app.state
             .db
-            .write(async |c| monita::notify::queue_email(c, &to, "s", "b", 0).await)
+            .write(|c| monita::notify::queue_email(c, &to, "s", "b", 0))
             .await
             .unwrap();
     };
@@ -376,7 +366,7 @@ async fn mail_to_the_sender_address_is_dropped_unless_a_user_has_it() {
     let to: Vec<String> = app.state.mailer.sent().into_iter().map(|m| m.to).collect();
     assert_eq!(to, ["rina@x.co"]);
     assert!(
-        mailed(&app).await.iter().all(|r| r != "alerts@x.co"),
+        mailed(&app).iter().all(|r| r != "alerts@x.co"),
         "the row is gone"
     );
 

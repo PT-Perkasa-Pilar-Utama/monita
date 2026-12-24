@@ -22,25 +22,25 @@ pub async fn open_manual(db: &Db, n: &NewIncident, now: i64) -> Result<i64, Upda
     }
     // Settled in CLAUDE.md: items are checked on a read connection, so a rejected form never
     // takes the writer, then again inside the write, so a source deleted meanwhile is skipped.
-    if picked(&item_names(db, n.project_id).await?, n).is_empty() {
+    if picked(&item_names(db, n.project_id)?, n).is_empty() {
         return Err(UpdateError::NoItems);
     }
     if !matches!(n.severity.as_str(), "critical" | "warning") {
         return Err(UpdateError::BadSeverity);
     }
     check_message(&n.message)?;
-    if store::manual_full(&db.read().await?, n.project_id).await? {
+    if store::manual_full(&db.read()?, n.project_id)? {
         return Err(UpdateError::TooManyOpen);
     }
-    db.write(async |c| {
-        if store::manual_full(c, n.project_id).await? {
+    db.write(|c| {
+        if store::manual_full(c, n.project_id)? {
             return Ok(Err(UpdateError::TooManyOpen));
         }
-        let items = picked(&item_names_on(c, n.project_id).await?, n);
+        let items = picked(&item_names_on(c, n.project_id)?, n);
         if items.is_empty() {
             return Ok(Err(UpdateError::NoItems));
         }
-        Ok(Ok(store::open_manual(c, n, &items, now).await?))
+        Ok(Ok(store::open_manual(c, n, &items, now)?))
     })
     .await?
 }

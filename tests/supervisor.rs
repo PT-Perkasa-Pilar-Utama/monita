@@ -25,10 +25,9 @@ async fn supervisor(app: &TestApp, admin: &str, email: &str) -> String {
         .await
 }
 
-async fn user_id(app: &TestApp, email: &str) -> i64 {
-    let conn = app.state.db.read().await.unwrap();
+fn user_id(app: &TestApp, email: &str) -> i64 {
+    let conn = app.state.db.read().unwrap();
     monita::platform::db::query_i64(&conn, "SELECT id FROM users WHERE email = ?1", [email])
-        .await
         .unwrap()
         .unwrap()
 }
@@ -95,10 +94,9 @@ async fn a_supervisor_reads_every_project_and_the_admin_pages_but_changes_nothin
         let res = app.api_send(method.clone(), path, body, Some(&sup)).await;
         assert_eq!(res.status(), 403, "{method} {path}");
     }
-    let conn = app.state.db.read().await.unwrap();
-    let projects = monita::platform::db::query_i64(&conn, "SELECT count(*) FROM projects", ())
-        .await
-        .unwrap();
+    let conn = app.state.db.read().unwrap();
+    let projects =
+        monita::platform::db::query_i64(&conn, "SELECT count(*) FROM projects", ()).unwrap();
     assert_eq!(projects, Some(1), "nothing was created or deleted");
     drop(conn);
 
@@ -195,11 +193,11 @@ async fn a_project_owner_cannot_become_a_supervisor_and_a_supervisor_is_never_an
         }
     };
 
-    let refused = set(user_id(&app, "rina@x.co").await, "supervisor").await;
+    let refused = set(user_id(&app, "rina@x.co"), "supervisor").await;
     assert_eq!(refused.status(), 422);
     assert!(json_of(refused).await["error"]["fields"]["role"].is_string());
 
-    let budi = user_id(&app, "budi@x.co").await;
+    let budi = user_id(&app, "budi@x.co");
     assert_eq!(
         set(budi, "supervisor").await.status(),
         204,
@@ -237,7 +235,7 @@ async fn a_tech_lead_made_a_supervisor_while_their_request_runs_does_not_get_a_p
     let app = TestApp::spawn("test").await;
     let admin = app.super_admin("admin@x.co").await;
     app.tl("rina@x.co").await;
-    let id = user_id(&app, "rina@x.co").await;
+    let id = user_id(&app, "rina@x.co");
     // The request read the role before the admin's change landed.
     let stale = monita::accounts::User {
         id,

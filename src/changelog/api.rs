@@ -62,9 +62,9 @@ async fn list(
     Path(slug): Path<String>,
     Query(q): Query<PageQuery>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let page = q.page.trim().parse().unwrap_or(1).max(1);
-    let (releases, total) = super::page(&state.db, p.id, &q.q, &q.sort, page).await?;
+    let (releases, total) = super::page(&state.db, p.id, &q.q, &q.sort, page)?;
     Ok(data(serde_json::json!({
         "releases": releases, "total": total, "page": page, "page_size": caps::CHANGELOG_PAGE,
     })))
@@ -76,7 +76,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<ReleaseInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let id = super::create(&state.db, p.id, &f).await?;
     Ok(created(serde_json::json!({ "id": id })))
 }
@@ -87,7 +87,7 @@ async fn update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<ReleaseInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::update(&state.db, p.id, id, &f).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -97,15 +97,14 @@ async fn delete(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::delete(&state.db, p.id, id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
 /// The project when its Changelog tab is on; not found otherwise.
-async fn public_project(state: &AppState, slug: &str) -> Result<projects::Project, UiError> {
-    projects::find_public(&state.db, slug)
-        .await?
+fn public_project(state: &AppState, slug: &str) -> Result<projects::Project, UiError> {
+    projects::find_public(&state.db, slug)?
         .filter(|p| p.pages.changelog)
         .ok_or(UiError::NotFound)
 }
@@ -124,12 +123,12 @@ async fn public_index(
     Path(slug): Path<String>,
     Query(q): Query<Before>,
 ) -> UiResult {
-    let p = public_project(&state, &slug).await?;
+    let p = public_project(&state, &slug)?;
     let cursor = q
         .before
         .split_once('.')
         .and_then(|(d, id)| Some((d.to_string(), id.parse::<i64>().ok()?)));
-    let releases = super::index(&state.db, p.id, &q.q, cursor).await?;
+    let releases = super::index(&state.db, p.id, &q.q, cursor)?;
     let older = (releases.len() as i64 == caps::CHANGELOG_PAGE)
         .then(|| {
             releases
@@ -147,11 +146,9 @@ async fn public_one(
     State(state): State<AppState>,
     Path((slug, version)): Path<(String, String)>,
 ) -> UiResult {
-    let p = public_project(&state, &slug).await?;
+    let p = public_project(&state, &slug)?;
     let want = (version != "latest").then_some(version.as_str());
-    let (release, newer, older) = super::one(&state.db, p.id, want)
-        .await?
-        .ok_or(UiError::NotFound)?;
+    let (release, newer, older) = super::one(&state.db, p.id, want)?.ok_or(UiError::NotFound)?;
     let body = serde_json::json!({
         "release": { "version": release.version, "released_on": release.released_on, "title": release.title, "sections": release.sections },
         "newer": newer,

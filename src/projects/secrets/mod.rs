@@ -53,11 +53,11 @@ fn valid_value(value: &str) -> bool {
 }
 
 /// A project's secrets by name, with how many monitors use each. Never the values.
-pub async fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<SecretRow>> {
-    let c = db.read().await?;
+pub fn list(db: &Db, project_id: i64) -> anyhow::Result<Vec<SecretRow>> {
+    let c = db.read()?;
     let mut out = Vec::new();
-    for (id, name, updated_at) in store::list(&c, project_id).await? {
-        let used_by = crate::checks::secret_users(&c, project_id, id).await?;
+    for (id, name, updated_at) in store::list(&c, project_id)? {
+        let used_by = crate::checks::secret_users(&c, project_id, id)?;
         out.push(SecretRow {
             id,
             name,
@@ -77,14 +77,14 @@ pub async fn create(db: &Db, project_id: i64, name: &str, value: &str) -> Result
         return Err(SecretError::BadValue);
     }
     let at = now();
-    db.write(async |c| {
-        if store::count(c, project_id).await? >= caps::SECRETS_PER_PROJECT {
+    db.write(|c| {
+        if store::count(c, project_id)? >= caps::SECRETS_PER_PROJECT {
             return Ok(Err(SecretError::Full));
         }
-        if store::name_taken(c, project_id, name).await? {
+        if store::name_taken(c, project_id, name)? {
             return Ok(Err(SecretError::NameTaken));
         }
-        Ok(Ok(store::insert(c, project_id, name, value, at).await?))
+        Ok(Ok(store::insert(c, project_id, name, value, at)?))
     })
     .await?
 }
@@ -95,7 +95,7 @@ pub async fn replace(db: &Db, project_id: i64, id: i64, value: &str) -> Result<(
     }
     let at = now();
     let found = db
-        .write(async |c| store::replace(c, project_id, id, value, at).await)
+        .write(|c| store::replace(c, project_id, id, value, at))
         .await?;
     if found {
         Ok(())
@@ -106,12 +106,12 @@ pub async fn replace(db: &Db, project_id: i64, id: i64, value: &str) -> Result<(
 
 /// Refused while a monitor uses it, so no check silently loses its credentials.
 pub async fn delete(db: &Db, project_id: i64, id: i64) -> Result<(), SecretError> {
-    db.write(async |c| {
+    db.write(|c| {
         // Another project's id is NotFound, as on every by-id route, before anything is counted.
-        if store::find(c, project_id, id).await?.is_none() {
+        if store::find(c, project_id, id)?.is_none() {
             return Ok(Err(SecretError::NotFound));
         }
-        let n = crate::checks::secret_users(c, project_id, id).await?;
+        let n = crate::checks::secret_users(c, project_id, id)?;
         if n > 0 {
             let who = if n == 1 {
                 "1 monitor".to_string()
@@ -120,7 +120,7 @@ pub async fn delete(db: &Db, project_id: i64, id: i64) -> Result<(), SecretError
             };
             return Ok(Err(SecretError::InUse(who)));
         }
-        Ok(if store::delete(c, project_id, id).await? {
+        Ok(if store::delete(c, project_id, id)? {
             Ok(())
         } else {
             Err(SecretError::NotFound)
@@ -130,18 +130,18 @@ pub async fn delete(db: &Db, project_id: i64, id: i64) -> Result<(), SecretError
 }
 
 /// Whether `id` is a secret of this project, for a monitor form.
-pub async fn exists(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<bool> {
-    Ok(store::find(c, project_id, id).await?.is_some())
+pub fn exists(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<bool> {
+    Ok(store::find(c, project_id, id)?.is_some())
 }
 
 /// The name of a project's secret, for a monitor's view.
-pub async fn name_of(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<String>> {
-    Ok(store::find(c, project_id, id).await?.map(|s| s.name))
+pub fn name_of(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<String>> {
+    Ok(store::find(c, project_id, id)?.map(|s| s.name))
 }
 
 /// The value a check sends. The only door to a secret's value.
-pub async fn value_of(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<String>> {
-    store::value_of(c, project_id, id).await
+pub fn value_of(c: &Connection, project_id: i64, id: i64) -> anyhow::Result<Option<String>> {
+    store::value_of(c, project_id, id)
 }
 
 #[cfg(test)]

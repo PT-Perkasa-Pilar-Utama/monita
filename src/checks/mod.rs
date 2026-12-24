@@ -74,11 +74,11 @@ pub struct PublicItem {
 }
 
 /// How many monitors and heartbeats a project has, for its tab bar.
-pub async fn counts(db: &Db, project_id: i64) -> anyhow::Result<(i64, i64)> {
-    let c = db.read().await?;
+pub fn counts(db: &Db, project_id: i64) -> anyhow::Result<(i64, i64)> {
+    let c = db.read()?;
     Ok((
-        store::count_monitors(&c, project_id).await?,
-        store::heartbeats::count(&c, project_id).await?,
+        store::count_monitors(&c, project_id)?,
+        store::heartbeats::count(&c, project_id)?,
     ))
 }
 
@@ -97,11 +97,10 @@ pub struct Summary {
 /// The Overview's monitor and heartbeat lines, in that order.
 pub async fn summaries(db: &Db, project_id: i64) -> anyhow::Result<[Summary; 2]> {
     use crate::incidents::SourceKind;
-    let states = crate::incidents::team_states_for(db, project_id).await?;
+    let states = crate::incidents::team_states_for(db, project_id)?;
     let state = |kind, id| states.get(&(kind, id)).copied();
     let span = |from: i64, paused: Option<i64>| (from, paused.unwrap_or(i64::MAX));
-    let monitors: Vec<(&'static str, (i64, i64))> = list_monitors(db, project_id)
-        .await?
+    let monitors: Vec<(&'static str, (i64, i64))> = list_monitors(db, project_id)?
         .iter()
         .map(|m| {
             let s = item_state(
@@ -112,8 +111,7 @@ pub async fn summaries(db: &Db, project_id: i64) -> anyhow::Result<[Summary; 2]>
             (s.0, span(m.created_at, m.paused_at))
         })
         .collect();
-    let beats: Vec<(&'static str, (i64, i64))> = heartbeat::list(db, project_id)
-        .await?
+    let beats: Vec<(&'static str, (i64, i64))> = heartbeat::list(db, project_id)?
         .iter()
         .map(|h| {
             let s = h.state(state(SourceKind::Heartbeat, h.id));
@@ -133,8 +131,8 @@ pub async fn summaries(db: &Db, project_id: i64) -> anyhow::Result<[Summary; 2]>
     Ok([line(monitors, "monitor"), line(beats, "heartbeat")])
 }
 
-pub async fn public_items(db: &Db, project_id: i64) -> anyhow::Result<Vec<PublicItem>> {
-    store::public_items(&db.read().await?, project_id).await
+pub fn public_items(db: &Db, project_id: i64) -> anyhow::Result<Vec<PublicItem>> {
+    store::public_items(&db.read()?, project_id)
 }
 
 /// AC-11.01: a random point inside the interval, so checks spread out. Never sooner than 5 s, so
@@ -159,14 +157,14 @@ pub enum Saved {
 }
 
 /// Whether every location the form names exists, on the writer's connection.
-async fn known_locations(
+fn known_locations(
     c: &crate::platform::sql::Connection,
     input: &MonitorInput,
 ) -> anyhow::Result<bool> {
     if input.location_ids.is_empty() {
         return Ok(true);
     }
-    let known = store::locations::names(c).await?;
+    let known = store::locations::names(c)?;
     Ok(input
         .location_ids
         .iter()
@@ -174,13 +172,13 @@ async fn known_locations(
 }
 
 /// Whether the form's secret belongs to the project, on the writer's connection.
-async fn own_secret(
+fn own_secret(
     c: &crate::platform::sql::Connection,
     project_id: i64,
     input: &MonitorInput,
 ) -> anyhow::Result<bool> {
     match input.auth_secret_id.filter(|_| input.auth_kind() != "none") {
-        Some(id) => crate::projects::secrets::exists(c, project_id, id).await,
+        Some(id) => crate::projects::secrets::exists(c, project_id, id),
         None => Ok(true),
     }
 }
@@ -193,18 +191,18 @@ pub async fn create_monitor(
 ) -> anyhow::Result<Saved> {
     let input = &input.for_kind();
     let next = now() + first_check_offset(input.interval_s);
-    db.write(async |c| {
-        if store::count_monitors(c, project_id).await? >= caps::MONITORS_PER_PROJECT {
+    db.write(|c| {
+        if store::count_monitors(c, project_id)? >= caps::MONITORS_PER_PROJECT {
             return Ok(Saved::Full);
         }
-        if !own_secret(c, project_id, input).await? {
+        if !own_secret(c, project_id, input)? {
             return Ok(Saved::ForeignSecret);
         }
-        if !known_locations(c, input).await? {
+        if !known_locations(c, input)? {
             return Ok(Saved::UnknownLocation);
         }
-        let id = store::insert_monitor(c, project_id, input, next).await?;
-        store::locations::set_for_monitor(c, id, &input.location_ids, next).await?;
+        let id = store::insert_monitor(c, project_id, input, next)?;
+        store::locations::set_for_monitor(c, id, &input.location_ids, next)?;
         Ok(Saved::Done(id))
     })
     .await
@@ -219,17 +217,17 @@ pub async fn update_monitor(
 ) -> anyhow::Result<Saved> {
     let input = &input.for_kind();
     let next = now() + first_check_offset(input.interval_s);
-    db.write(async |c| {
-        if !own_secret(c, project_id, input).await? {
+    db.write(|c| {
+        if !own_secret(c, project_id, input)? {
             return Ok(Saved::ForeignSecret);
         }
-        if !known_locations(c, input).await? {
+        if !known_locations(c, input)? {
             return Ok(Saved::UnknownLocation);
         }
-        if !store::update_monitor(c, project_id, id, input, next).await? {
+        if !store::update_monitor(c, project_id, id, input, next)? {
             return Ok(Saved::NotFound);
         }
-        store::locations::set_for_monitor(c, id, &input.location_ids, next).await?;
+        store::locations::set_for_monitor(c, id, &input.location_ids, next)?;
         Ok(Saved::Done(id))
     })
     .await
@@ -243,7 +241,7 @@ pub const SECRET_GONE: &str =
 /// secret could not be read: the check is skipped then, not failed.
 pub async fn run_check(db: &Db, clients: &Clients, m: &Monitor) -> anyhow::Result<CheckResult> {
     let secret = if Job::signs_in(m) {
-        Job::read_secret(&db.read().await?, m).await?
+        Job::read_secret(&db.read()?, m)?
     } else {
         None
     };
@@ -257,9 +255,9 @@ pub async fn delete_monitor(
     project_id: i64,
     id: i64,
 ) -> anyhow::Result<()> {
-    db.write(async |c| {
+    db.write(|c| {
         let kind = crate::incidents::SourceKind::Monitor;
-        batch::delete_on(c, base_url, project_id, kind, id, now()).await?;
+        batch::delete_on(c, base_url, project_id, kind, id, now())?;
         Ok(())
     })
     .await
@@ -277,7 +275,7 @@ pub async fn record_check(
 
 /// Keeps the certificate expiry an HTTPS check saw, and warns once per certificate when the
 /// monitor asks for it and its alerts are on (v1.1 Q25).
-async fn record_cert(
+fn record_cert(
     c: &crate::platform::sql::Connection,
     base_url: &str,
     monitor: &Monitor,
@@ -300,59 +298,58 @@ async fn record_cert(
                 expires_at,
             },
             base_url,
-        )
-        .await?;
-    store::set_cert(c, monitor.id, expires_at, warned).await
+        )?;
+    store::set_cert(c, monitor.id, expires_at, warned)
 }
 
 /// The names of a project's monitors and heartbeats, on the caller's connection, so a writer can
 /// read them inside its own transaction.
-pub async fn source_names(
+pub fn source_names(
     c: &crate::platform::sql::Connection,
     project_id: i64,
 ) -> anyhow::Result<Vec<(crate::incidents::SourceKind, i64, String)>> {
-    store::source_names(c, project_id).await
+    store::source_names(c, project_id)
 }
 
 /// After a tech lead resolves a heartbeat's incident by hand: a new deadline from `now`, so a job
 /// that stays silent opens the next incident one period plus grace later.
-pub async fn rearm_heartbeat(
+pub fn rearm_heartbeat(
     c: &crate::platform::sql::Connection,
     id: i64,
     now: i64,
 ) -> anyhow::Result<()> {
-    store::heartbeats::rearm(c, id, now).await
+    store::heartbeats::rearm(c, id, now)
 }
 
 /// How many of the project's monitors authenticate with its secret `id`. Scoped to the project,
 /// so a count never tells a tech lead about another owner's secrets.
-pub async fn secret_users(
+pub fn secret_users(
     c: &crate::platform::sql::Connection,
     project_id: i64,
     id: i64,
 ) -> anyhow::Result<i64> {
-    store::secret_users(c, project_id, id).await
+    store::secret_users(c, project_id, id)
 }
 
 /// Whether a source's failures alert, on the caller's connection. A deleted source counts as on.
-pub async fn alert_on(
+pub fn alert_on(
     c: &crate::platform::sql::Connection,
     kind: crate::incidents::SourceKind,
     id: i64,
 ) -> anyhow::Result<bool> {
-    store::alert_on(c, kind, id).await
+    store::alert_on(c, kind, id)
 }
 
-pub async fn list_monitors(db: &Db, project_id: i64) -> anyhow::Result<Vec<Monitor>> {
-    store::list_monitors(&db.read().await?, project_id).await
+pub fn list_monitors(db: &Db, project_id: i64) -> anyhow::Result<Vec<Monitor>> {
+    store::list_monitors(&db.read()?, project_id)
 }
 
-pub async fn find_monitor(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Monitor>> {
-    store::find_monitor(&db.read().await?, project_id, id).await
+pub fn find_monitor(db: &Db, project_id: i64, id: i64) -> anyhow::Result<Option<Monitor>> {
+    store::find_monitor(&db.read()?, project_id, id)
 }
 
 /// AC-10.01: checks of the last 7 days, newest first, at most `limit`, older than `before`.
-pub async fn recent_checks(
+pub fn recent_checks(
     db: &Db,
     monitor_id: i64,
     before: Option<(i64, i64)>,
@@ -360,33 +357,31 @@ pub async fn recent_checks(
 ) -> anyhow::Result<Vec<CheckRow>> {
     let since = now() - 7 * 86_400;
     store::recent_checks(
-        &db.read().await?,
+        &db.read()?,
         monitor_id,
         since,
         before.unwrap_or((i64::MAX, i64::MAX)),
         limit,
     )
-    .await
 }
 
 /// Before its project is deleted, inside the same write: drops the daily summaries of its
 /// monitors and heartbeats, which have no foreign key, and returns those sources so the incident
 /// engine can forget them too. The project's rows cascade with it.
-pub async fn forget_project(
+pub fn forget_project(
     c: &crate::platform::sql::Connection,
     project_id: i64,
 ) -> anyhow::Result<Vec<(crate::incidents::SourceKind, i64)>> {
     use crate::incidents::SourceKind;
-    let mut gone: Vec<(SourceKind, i64)> = store::list_monitors(c, project_id)
-        .await?
+    let mut gone: Vec<(SourceKind, i64)> = store::list_monitors(c, project_id)?
         .iter()
         .map(|m| (SourceKind::Monitor, m.id))
         .collect();
-    for h in store::heartbeats::list(c, project_id).await? {
+    for h in store::heartbeats::list(c, project_id)? {
         gone.push((SourceKind::Heartbeat, h.id));
     }
     for (kind, id) in &gone {
-        store::rollup::delete_summaries(c, *kind, *id).await?;
+        store::rollup::delete_summaries(c, *kind, *id)?;
     }
     Ok(gone)
 }

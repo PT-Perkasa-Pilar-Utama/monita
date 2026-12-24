@@ -222,9 +222,9 @@ impl axum::extract::FromRequestParts<crate::app::AppState> for ViewerOffset {
             .filter(|m| super::settings::valid_offset(*m));
         match sent {
             Some(m) => Ok(ViewerOffset(m)),
-            None => Ok(ViewerOffset(
-                super::settings::utc_offset(&state.db.read().await?).await?,
-            )),
+            None => Ok(ViewerOffset(super::settings::utc_offset(
+                &state.db.read()?,
+            )?)),
         }
     }
 }

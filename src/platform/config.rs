@@ -162,7 +162,8 @@ impl Config {
             }
             .into()
         });
-        tracing_subscriber::EnvFilter::try_new(&log_filter)
+        log_filter
+            .parse::<tracing_subscriber::filter::Targets>()
             .context("MONITA_LOG must be a log filter such as info or info,monita=debug")?;
 
         Ok(Self {

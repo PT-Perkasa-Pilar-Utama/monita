@@ -40,16 +40,16 @@ pub struct Calendar {
 }
 
 /// None when the project does not exist, or `pick` names a system that is not public.
-pub async fn calendar(
+pub fn calendar(
     db: &Db,
     slug: &str,
     pick: Option<(SourceKind, i64)>,
     to: Option<i64>,
 ) -> anyhow::Result<Option<Calendar>> {
-    let Some(project) = projects::find_public(db, slug).await? else {
+    let Some(project) = projects::find_public(db, slug)? else {
         return Ok(None);
     };
-    let public = checks::public_items(db, project.id).await?;
+    let public = checks::public_items(db, project.id)?;
     let chosen = match pick {
         Some(key) => match public.iter().find(|i| (i.kind, i.id) == key) {
             Some(item) => Some(item),
@@ -77,10 +77,10 @@ pub async fn calendar(
         return Ok(Some(page));
     };
     let t = now();
-    let off = crate::platform::settings::utc_offset(&db.read().await?).await?;
+    let off = crate::platform::settings::utc_offset(&db.read()?)?;
     let w = window(to, t, off, item.created_at);
     let spans = history::spans(
-        &db.read().await?,
+        &db.read()?,
         ItemRef {
             kind: item.kind,
             id: item.id,
@@ -88,8 +88,7 @@ pub async fn calendar(
         w.starts[0],
         w.end,
         t,
-    )
-    .await?;
+    )?;
     let ends = [w.starts[1], w.starts[2], w.end];
     for (&start, &end) in w.starts.iter().zip(&ends) {
         let n = ((end - start) / 86_400) as usize;

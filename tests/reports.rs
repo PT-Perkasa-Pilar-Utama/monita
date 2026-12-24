@@ -36,8 +36,8 @@ async fn seed(app: &TestApp) {
     );
     app.state
         .db
-        .write(async move |c| {
-            c.execute_batch(&sql).await?;
+        .write(move |c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await
@@ -258,8 +258,8 @@ async fn long_names_titles_emails_and_tokens_are_wrapped_never_cut() {
     );
     app.state
         .db
-        .write(async move |c| {
-            c.execute_batch(&sql).await?;
+        .write(move |c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await

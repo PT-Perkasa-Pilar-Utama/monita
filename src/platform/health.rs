@@ -21,12 +21,12 @@ struct Health {
 
 /// One query proves the database answers and reads the outbox backlog: rows not yet sent or
 /// failed, retries included, so SMTP being down shows as a growing number.
-async fn probe(state: &AppState) -> anyhow::Result<i64> {
-    crate::notify::pending_count(&state.db.read().await?).await
+fn probe(state: &AppState) -> anyhow::Result<i64> {
+    crate::notify::pending_count(&state.db.read()?)
 }
 
 pub async fn healthz(State(state): State<AppState>) -> impl IntoResponse {
-    let (db_ok, outbox_pending) = match probe(&state).await {
+    let (db_ok, outbox_pending) = match probe(&state) {
         Ok(pending) => (true, Some(pending)),
         Err(e) => {
             tracing::error!(error = %e, "health check: database unavailable");

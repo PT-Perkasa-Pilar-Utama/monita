@@ -3,16 +3,14 @@
 
 use super::*;
 
-async fn public_project(state: &AppState, slug: &str) -> Result<projects::Project, UiError> {
-    projects::find_public(&state.db, slug)
-        .await?
-        .ok_or(UiError::NotFound)
+fn public_project(state: &AppState, slug: &str) -> Result<projects::Project, UiError> {
+    projects::find_public(&state.db, slug)?.ok_or(UiError::NotFound)
 }
 
 /// The project's name for a public page's header.
 pub(super) async fn project(State(state): State<AppState>, Path(slug): Path<String>) -> UiResult {
-    let p = public_project(&state, &slug).await?;
-    let off = crate::platform::settings::utc_offset(&state.db.read().await?).await?;
+    let p = public_project(&state, &slug)?;
+    let off = crate::platform::settings::utc_offset(&state.db.read()?)?;
     let languages: &[&str] = if p.indonesian { &["en", "id"] } else { &["en"] };
     Ok(data(
         serde_json::json!({ "name": p.name, "slug": p.slug, "pages": p.pages, "languages": languages, "utc_offset_min": off, "homepage_url": p.homepage_url, "icon_url": projects::public_icon_url(&p) }),
@@ -25,7 +23,7 @@ pub(super) async fn public_board(
     Path(slug): Path<String>,
     Query(q): Query<ColumnQuery>,
 ) -> UiResult {
-    let p = public_project(&state, &slug).await?;
+    let p = public_project(&state, &slug)?;
     if !p.pages.known_issues {
         return Err(UiError::NotFound);
     }
@@ -35,12 +33,12 @@ pub(super) async fn public_board(
             return Err(UiError::NotFound);
         }
         let page = q.page.unwrap_or(1);
-        let tickets = crate::tickets::public_column(&state.db, p.id, stage, page).await?;
-        let total = stage_total(&state, p.id, stage).await?;
+        let tickets = crate::tickets::public_column(&state.db, p.id, stage, page)?;
+        let total = stage_total(&state, p.id, stage)?;
         let body = serde_json::json!({ "tickets": tickets, "page": page, "total": total, "page_size": crate::platform::caps::TICKETS_PER_COLUMN });
         return Ok(crate::platform::ui::public_cache(data(body)));
     }
-    let (mut tickets, rows) = crate::tickets::public_board(&state.db, p.id).await?;
+    let (mut tickets, rows) = crate::tickets::public_board(&state.db, p.id)?;
     // SEC-14, second layer: the SQL leaves Triage out, and so does this, count included.
     tickets.retain(|t| t.stage != "triage");
     let mut counts = counts(rows);
@@ -55,7 +53,7 @@ pub(super) async fn report(
     Path(slug): Path<String>,
     req: Request,
 ) -> UiResult {
-    let p = public_project(&state, &slug).await?;
+    let p = public_project(&state, &slug)?;
     if !p.pages.report {
         return Err(UiError::NotFound);
     }
@@ -86,10 +84,10 @@ pub(super) async fn mine(
     Path(slug): Path<String>,
     Body(f): Body<MineForm>,
 ) -> UiResult {
-    let p = public_project(&state, &slug).await?;
+    let p = public_project(&state, &slug)?;
     if !p.pages.report {
         return Err(UiError::NotFound);
     }
-    let tickets = crate::tickets::mine(&state.db, &f.ref_id, Some(p.id)).await?;
+    let tickets = crate::tickets::mine(&state.db, &f.ref_id, Some(p.id))?;
     Ok(data(serde_json::json!({ "tickets": tickets })))
 }

@@ -30,9 +30,9 @@ async fn another_process_reading_the_live_file_leaves_monita_working() {
         )
         .unwrap();
     }
-    let db = Db::open(&path).await.unwrap();
-    db.write(async |c| {
-        c.execute("INSERT INTO notes VALUES (2)", ()).await?;
+    let db = Db::open(&path).unwrap();
+    db.write(|c| {
+        c.execute("INSERT INTO notes VALUES (2)", ())?;
         Ok(())
     })
     .await
@@ -51,14 +51,12 @@ async fn another_process_reading_the_live_file_leaves_monita_working() {
         wal.exists(),
         "the other process saw Monita's locks and kept the WAL"
     );
-    db.write(async |c| {
-        c.execute("INSERT INTO notes VALUES (3)", ()).await?;
+    db.write(|c| {
+        c.execute("INSERT INTO notes VALUES (3)", ())?;
         Ok(())
     })
     .await
     .unwrap();
-    let n = query_i64(&db.read().await.unwrap(), "SELECT count(*) FROM notes", ())
-        .await
-        .unwrap();
+    let n = query_i64(&db.read().unwrap(), "SELECT count(*) FROM notes", ()).unwrap();
     assert_eq!(n, Some(3));
 }

@@ -118,7 +118,7 @@ impl Mailer {
             }
             Mailer::Live { env } => env,
         };
-        let saved = settings::mail(&db.read().await?).await?;
+        let saved = settings::mail(&db.read()?)?;
         let (transport, from) = match (saved, env) {
             (Some(m), _) => (transport(&m)?, m.from.parse::<Mailbox>()?),
             (None, Some(e)) => (e.transport.clone(), e.from.clone()),
@@ -195,7 +195,7 @@ mod tests {
     }
 
     /// The SMTP pool needs a Tokio runtime, as in `monita serve`.
-    #[tokio::test]
+    #[tokio::test] // lettre builds its pool on a runtime
     async fn every_security_choice_and_the_env_url_build_a_transport() {
         for security in ["tls", "starttls", "none"] {
             assert!(

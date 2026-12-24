@@ -95,11 +95,10 @@ async fn super_admin_invites_a_tl_and_the_email_goes_out() {
     monita::notify::deliver_due(&app.state).await.unwrap();
     let sent_rows = async || {
         monita::platform::db::query_i64(
-            &app.state.db.read().await.unwrap(),
+            &app.state.db.read().unwrap(),
             "SELECT count(*) FROM outbox WHERE sent_at IS NOT NULL",
             (),
         )
-        .await
         .unwrap()
     };
     for _ in 0..20 {
@@ -113,11 +112,10 @@ async fn super_admin_invites_a_tl_and_the_email_goes_out() {
     assert_eq!(emails[0].to, "rina@x.co");
     assert!(emails[0].body.contains(&format!("{BASE_URL}{path}")));
     let kept = monita::platform::db::query_i64(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT count(*) FROM outbox WHERE body != ''",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(kept, Some(0), "the invite link does not stay in the outbox");
 }
@@ -165,7 +163,7 @@ async fn new_invite_replaces_the_password_and_kills_old_links_and_sessions() {
     let old_path = first.strip_prefix(BASE_URL).unwrap().to_string();
     let tl_session = app.accept(&old_path, PASSWORD).await;
 
-    let users = accounts::list_users(&app.state.db).await.unwrap();
+    let users = accounts::list_users(&app.state.db).unwrap();
     let rina = users.iter().find(|u| u.email == "rina@x.co").unwrap().id;
     let res = app
         .api_post(
@@ -274,7 +272,6 @@ async fn disabled_tl_is_signed_out_and_cannot_sign_in() {
     let admin = app.super_admin("admin@x.co").await;
     let tl = app.tl("rina@x.co").await;
     let id = accounts::list_users(&app.state.db)
-        .await
         .unwrap()
         .into_iter()
         .find(|u| u.email == "rina@x.co")
@@ -297,9 +294,8 @@ async fn disabled_tl_is_signed_out_and_cannot_sign_in() {
     assert_eq!(res.status(), 422);
 }
 
-async fn user_id(app: &TestApp, email: &str) -> i64 {
+fn user_id(app: &TestApp, email: &str) -> i64 {
     accounts::list_users(&app.state.db)
-        .await
         .unwrap()
         .into_iter()
         .find(|u| u.email == email)
@@ -315,7 +311,7 @@ async fn disabling_a_tl_kills_their_pending_invite() {
         .await
         .unwrap();
     let path = link.strip_prefix(BASE_URL).unwrap();
-    let id = user_id(&app, "rina@x.co").await;
+    let id = user_id(&app, "rina@x.co");
     app.api_post(
         &format!("/api/ui/admin/users/{id}/disable"),
         json!({}),
@@ -332,7 +328,6 @@ async fn disabling_a_tl_kills_their_pending_invite() {
         .await;
     assert_eq!(res.status(), 410);
     let user = accounts::list_users(&app.state.db)
-        .await
         .unwrap()
         .into_iter()
         .find(|u| u.id == id)
@@ -345,8 +340,8 @@ async fn an_admin_acts_on_others_but_never_on_their_own_account() {
     let app = TestApp::spawn("test").await;
     let admin = app.super_admin("admin@x.co").await;
     app.tl("rina@x.co").await;
-    let admin_id = user_id(&app, "admin@x.co").await;
-    let tl_id = user_id(&app, "rina@x.co").await;
+    let admin_id = user_id(&app, "admin@x.co");
+    let tl_id = user_id(&app, "rina@x.co");
     for action in ["invite", "disable"] {
         let res = app
             .api_post(
@@ -387,7 +382,7 @@ async fn a_promotion_and_a_demotion_hold_from_the_next_request() {
     let app = TestApp::spawn("test").await;
     let admin = app.super_admin("admin@x.co").await;
     let rina = app.tl("rina@x.co").await;
-    let rina_id = user_id(&app, "rina@x.co").await;
+    let rina_id = user_id(&app, "rina@x.co");
     let users = "/api/ui/admin/users";
     assert_eq!(app.api_get(users, Some(&rina)).await.status(), 403);
     let role_path = format!("/api/ui/admin/users/{rina_id}/role");
@@ -428,7 +423,7 @@ async fn a_disabled_super_admin_signs_in_again_once_enabled() {
         .to_string();
     app.accept(link.strip_prefix(BASE_URL).unwrap(), PASSWORD)
         .await;
-    let budi_id = user_id(&app, "budi@x.co").await;
+    let budi_id = user_id(&app, "budi@x.co");
     let disable = format!("/api/ui/admin/users/{budi_id}/disable");
     assert_eq!(
         app.api_post(&disable, json!({}), Some(&admin))
@@ -517,9 +512,8 @@ async fn an_existing_address_signs_in_even_if_new_ones_would_be_refused() {
         .unwrap();
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE users SET email = 'jörg@x.co'", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE users SET email = 'jörg@x.co'", ())?;
             Ok(())
         })
         .await
@@ -542,9 +536,8 @@ async fn a_corrupt_stored_hash_refuses_the_sign_in_without_a_crash() {
         .unwrap();
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE users SET password_hash = 'not-a-phc-string'", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE users SET password_hash = 'not-a-phc-string'", ())?;
             Ok(())
         })
         .await
@@ -615,11 +608,10 @@ async fn an_admin_disabled_or_demoted_meanwhile_cannot_act_on_the_other() {
     app.super_admin("b@x.co").await;
     let id = async |email: &str| {
         monita::platform::db::query_i64(
-            &app.state.db.read().await.unwrap(),
+            &app.state.db.read().unwrap(),
             "SELECT id FROM users WHERE email = ?1",
             [email],
         )
-        .await
         .unwrap()
         .unwrap()
     };
@@ -639,11 +631,10 @@ async fn an_admin_disabled_or_demoted_meanwhile_cannot_act_on_the_other() {
         Err(accounts::AdminError::NotSuperAdmin)
     ));
     let admins = monita::platform::db::query_i64(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT count(*) FROM users WHERE role = 'super_admin' AND disabled_at IS NULL",
         (),
     )
-    .await
     .unwrap();
     assert_eq!(admins, Some(1));
 }

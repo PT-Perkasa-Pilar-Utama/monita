@@ -14,9 +14,8 @@ use serde_json::{Value, json};
 const MONITORS: &str = "/api/ui/projects/payments/monitors";
 const DAY: i64 = 86_400;
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -24,8 +23,8 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 async fn sql(app: &TestApp, sql: &str) {
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(sql).await?;
+        .write(|c| {
+            c.execute_batch(sql)?;
             Ok(())
         })
         .await
@@ -46,10 +45,7 @@ async fn setup(app: &TestApp) -> String {
 
 /// One passing check on monitor 1 that saw a certificate expiring at `expires_at`.
 async fn check_sees(app: &TestApp, expires_at: i64) {
-    let m = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     let result = CheckResult {
         checked_at: now(),
         ok: true,
@@ -116,8 +112,7 @@ async fn the_warning_needs_an_https_monitor_and_a_listed_number_of_days() {
         count(
             &app,
             "SELECT count(*) FROM monitors WHERE kind = 'tcp' AND cert_warn_days IS NULL"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -138,39 +133,33 @@ async fn a_certificate_warns_once_inside_its_window_and_a_renewal_warns_again_la
 
     let far = now() + 60 * DAY;
     check_sees(&app, far).await;
-    assert_eq!(count(&app, CERT_MAILS).await, 0, "outside the window");
+    assert_eq!(count(&app, CERT_MAILS), 0, "outside the window");
     assert_eq!(
         count(
             &app,
             &format!("SELECT count(*) FROM monitors WHERE cert_expires_at = {far}")
-        )
-        .await,
+        ),
         1
     );
 
     let soon = now() + 10 * DAY;
     check_sees(&app, soon).await;
     check_sees(&app, soon).await;
+    assert_eq!(count(&app, CERT_MAILS), 1, "one warning per certificate");
     assert_eq!(
-        count(&app, CERT_MAILS).await,
-        1,
-        "one warning per certificate"
-    );
-    assert_eq!(
-        count(&app, "SELECT count(*) FROM incidents").await,
+        count(&app, "SELECT count(*) FROM incidents"),
         0,
         "no incident"
     );
     let subject: String = {
-        let c = app.state.db.read().await.unwrap();
+        let c = app.state.db.read().unwrap();
         let mut rows = c
             .query(
                 "SELECT subject FROM outbox WHERE subject LIKE '[CERT]%'",
                 (),
             )
-            .await
             .unwrap();
-        rows.next().await.unwrap().unwrap().get(0).unwrap()
+        rows.next().unwrap().get(0).unwrap()
     };
     assert!(
         subject.contains("Checkout") && subject.contains("expires in"),
@@ -179,9 +168,9 @@ async fn a_certificate_warns_once_inside_its_window_and_a_renewal_warns_again_la
 
     // Renewed for 90 days: quiet now, and it warns again when the new one nears its end.
     check_sees(&app, now() + 90 * DAY).await;
-    assert_eq!(count(&app, CERT_MAILS).await, 1);
+    assert_eq!(count(&app, CERT_MAILS), 1);
     check_sees(&app, now() + 5 * DAY).await;
-    assert_eq!(count(&app, CERT_MAILS).await, 2);
+    assert_eq!(count(&app, CERT_MAILS), 2);
 }
 
 #[tokio::test]
@@ -193,17 +182,16 @@ async fn no_warning_when_the_monitor_alerts_are_off_or_the_warning_is_off() {
     assert_eq!(app.api_post(MONITORS, body, Some(&tl)).await.status(), 201);
     sql(&app, "UPDATE monitors SET next_check_at = 9999999999").await;
     check_sees(&app, now() + 3 * DAY).await;
-    assert_eq!(count(&app, CERT_MAILS).await, 0, "alerts off");
+    assert_eq!(count(&app, CERT_MAILS), 0, "alerts off");
 
     sql(&app, "UPDATE monitors SET alert = 1, cert_warn_days = NULL").await;
     check_sees(&app, now() + 3 * DAY).await;
-    assert_eq!(count(&app, CERT_MAILS).await, 0, "warning off");
+    assert_eq!(count(&app, CERT_MAILS), 0, "warning off");
     assert_eq!(
         count(
             &app,
             "SELECT count(*) FROM monitors WHERE cert_expires_at IS NOT NULL"
-        )
-        .await,
+        ),
         1,
         "the expiry is still kept"
     );

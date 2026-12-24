@@ -117,15 +117,15 @@ pub const IMAGES: &str = "ticket-images";
 const KEY: &str = "storage";
 
 /// The saved setting; the data folder until an admin saves one.
-pub async fn saved(c: &Connection) -> anyhow::Result<StorageSettings> {
-    Ok(match settings::get_raw(c, KEY).await? {
+pub fn saved(c: &Connection) -> anyhow::Result<StorageSettings> {
+    Ok(match settings::get_raw(c, KEY)? {
         Some(v) => serde_json::from_str(&v)?,
         None => StorageSettings::default(),
     })
 }
 
-pub async fn save(c: &Connection, s: &StorageSettings) -> anyhow::Result<()> {
-    settings::set_raw(c, KEY, &serde_json::to_string(s)?).await
+pub fn save(c: &Connection, s: &StorageSettings) -> anyhow::Result<()> {
+    settings::set_raw(c, KEY, &serde_json::to_string(s)?)
 }
 
 /// The stores as they are set now. A key is a relative path such as `ticket-images/abc.png`, made
@@ -153,9 +153,9 @@ pub fn clear_images(state: &AppState) -> std::io::Result<()> {
 }
 
 impl Storage {
-    pub async fn open(state: &AppState) -> anyhow::Result<Self> {
+    pub fn open(state: &AppState) -> anyhow::Result<Self> {
         Ok(Self {
-            settings: saved(&state.db.read().await?).await?,
+            settings: saved(&state.db.read()?)?,
             folder: data_folder(state),
             http: state.http.webhook().clone(),
         })

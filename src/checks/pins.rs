@@ -30,17 +30,17 @@ pub async fn set(
     on: bool,
 ) -> Result<(), PinError> {
     let done = db
-        .write(async |c| {
+        .write(|c| {
             if !on {
-                store::remove(c, user_id, kind, id).await?;
+                store::remove(c, user_id, kind, id)?;
                 return Ok(true);
             }
-            if !store::has(c, user_id, kind, id).await?
-                && store::count(c, user_id, project_id, kind).await? >= caps::PINS
+            if !store::has(c, user_id, kind, id)?
+                && store::count(c, user_id, project_id, kind)? >= caps::PINS
             {
                 return Ok(false);
             }
-            store::add(c, user_id, kind, id, now()).await?;
+            store::add(c, user_id, kind, id, now())?;
             Ok(true)
         })
         .await?;
@@ -58,15 +58,14 @@ pub async fn set(
 }
 
 /// The viewer's pinned ids of this kind in the project. A key principal (`None`) has none.
-pub async fn ids(
+pub fn ids(
     db: &Db,
     viewer: Option<i64>,
     project_id: i64,
     kind: SourceKind,
 ) -> anyhow::Result<HashSet<i64>> {
     match viewer {
-        Some(user) => Ok(store::ids(&db.read().await?, user, project_id, kind)
-            .await?
+        Some(user) => Ok(store::ids(&db.read()?, user, project_id, kind)?
             .into_iter()
             .collect()),
         None => Ok(HashSet::new()),

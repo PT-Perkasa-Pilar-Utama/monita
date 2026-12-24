@@ -150,12 +150,9 @@ pub fn view(saved: Option<&MailSettings>, smtp_url: Option<&str>, env_from: &str
 }
 
 async fn save(State(state): State<AppState>, _: AdminUser, Body(f): Body<MailInput>) -> UiResult {
-    let saved = settings::mail(&state.db.read().await?).await?;
+    let saved = settings::mail(&state.db.read()?)?;
     let m = f.settings(saved.as_ref()).map_err(UiError::fields)?;
-    state
-        .db
-        .write(async |c| settings::set_mail(c, Some(&m)).await)
-        .await?;
+    state.db.write(|c| settings::set_mail(c, Some(&m))).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
@@ -166,7 +163,7 @@ async fn test_connection(
     _: AdminUser,
     Body(f): Body<MailInput>,
 ) -> UiResult {
-    let saved = settings::mail(&state.db.read().await?).await?;
+    let saved = settings::mail(&state.db.read()?)?;
     let m = f.settings(saved.as_ref()).map_err(UiError::fields)?;
     Ok(data(match crate::notify::test_connection(&m).await {
         Ok(()) => serde_json::json!({ "ok": true, "server": format!("{}:{}", m.host, m.port) }),
@@ -194,7 +191,7 @@ async fn test_send(
             "Enter an email address, for example you@company.co.id.",
         ));
     }
-    let saved = settings::mail(&state.db.read().await?).await?;
+    let saved = settings::mail(&state.db.read()?)?;
     let source = view(
         saved.as_ref(),
         state.config.smtp_url.as_deref(),
@@ -219,10 +216,7 @@ async fn test_send(
 }
 
 async fn clear(State(state): State<AppState>, _: AdminUser) -> UiResult {
-    state
-        .db
-        .write(async |c| settings::set_mail(c, None).await)
-        .await?;
+    state.db.write(|c| settings::set_mail(c, None)).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

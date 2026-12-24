@@ -66,7 +66,7 @@ fn search(q: &str) -> String {
     q.trim().to_lowercase().chars().take(100).collect()
 }
 
-pub async fn across(
+pub fn across(
     c: &Connection,
     owner: Option<i64>,
     f: &AcrossFilter<'_>,
@@ -75,7 +75,7 @@ pub async fn across(
 ) -> anyhow::Result<Vec<(i64, IncidentRow)>> {
     crate::platform::db::query_all(
         c,
-        format!(
+        &format!(
             "SELECT {COLS}, i.project_id FROM incidents i WHERE {} ORDER BY {} LIMIT ?6 OFFSET ?7",
             filter_sql(f),
             order_sql(f.sort)
@@ -91,10 +91,9 @@ pub async fn across(
         ),
         |r| Ok((r.get(11)?, row(r)?)),
     )
-    .await
 }
 
-pub async fn count_across(
+pub fn count_across(
     c: &Connection,
     owner: Option<i64>,
     f: &AcrossFilter<'_>,
@@ -103,7 +102,6 @@ pub async fn count_across(
         c,
         &format!("SELECT count(*) FROM incidents i WHERE {}", filter_sql(f)),
         (owner, search(f.q), f.severity, f.range.0, f.range.1),
-    )
-    .await?
+    )?
     .unwrap_or(0))
 }

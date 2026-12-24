@@ -28,10 +28,9 @@ async fn schedules(app: &TestApp, cookie: &str) -> Value {
         .clone()
 }
 
-async fn sql_i64(app: &TestApp, sql: &str) -> i64 {
-    let c = app.state.db.read().await.unwrap();
+fn sql_i64(app: &TestApp, sql: &str) -> i64 {
+    let c = app.state.db.read().unwrap();
     monita::platform::db::query_i64(&c, sql, ())
-        .await
         .unwrap()
         .unwrap_or(0)
 }
@@ -217,17 +216,15 @@ async fn a_closed_week_goes_out_once_to_each_address_with_its_pdf() {
         sql_i64(
             &app,
             "SELECT count(*) FROM outbox WHERE attachment IS NOT NULL"
-        )
-        .await,
+        ),
         2
     );
 
     // Due now, so this test's delivery pass sends them.
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE outbox SET next_attempt_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE outbox SET next_attempt_at = 0", ())?;
             Ok(())
         })
         .await
@@ -247,8 +244,7 @@ async fn a_closed_week_goes_out_once_to_each_address_with_its_pdf() {
         sql_i64(
             &app,
             "SELECT count(*) FROM outbox WHERE attachment IS NOT NULL"
-        )
-        .await,
+        ),
         0,
         "a sent email drops its PDF"
     );

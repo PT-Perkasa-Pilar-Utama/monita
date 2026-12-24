@@ -9,43 +9,42 @@ const LAST_DIGEST_TICKET: &str = "last_digest_ticket_id";
 /// that are still in Triage. No email when there are none, or when the owner's digest card is
 /// off. Returns emails queued.
 pub async fn digest(db: &Db, base_url: &str, now: i64) -> anyhow::Result<usize> {
-    let after = crate::platform::settings::get_raw(&db.read().await?, LAST_DIGEST_TICKET)
-        .await?
+    let after = crate::platform::settings::get_raw(&db.read()?, LAST_DIGEST_TICKET)?
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(0);
-    db.write(async |c| {
+    db.write(|c| {
         let mut sent = 0;
         let mut last_id = 0;
         loop {
-            let batch = crate::projects::after_id(c, last_id, caps::JOB_BATCH).await?;
+            let batch = crate::projects::after_id(c, last_id, caps::JOB_BATCH)?;
             last_id = batch.last().map_or(last_id, |p| p.id);
             // A disabled owner has left; ticket titles must not reach their mailbox.
             for p in batch.iter().filter(|p| p.owner_active) {
-                sent += queue_one(c, p, after, base_url, now).await?;
+                sent += queue_one(c, p, after, base_url, now)?;
             }
             if (batch.len() as i64) < caps::JOB_BATCH {
                 break;
             }
         }
-        let watermark = crate::tickets::max_id(c).await?;
-        crate::platform::settings::set_raw(c, LAST_DIGEST_TICKET, &watermark.to_string()).await?;
+        let watermark = crate::tickets::max_id(c)?;
+        crate::platform::settings::set_raw(c, LAST_DIGEST_TICKET, &watermark.to_string())?;
         Ok(sent)
     })
     .await
 }
 
 /// Queues one project's digest email; returns 1 when it had new tickets, else 0.
-async fn queue_one(
+fn queue_one(
     c: &crate::platform::sql::Connection,
     p: &crate::projects::Project,
     after: i64,
     base_url: &str,
     now: i64,
 ) -> anyhow::Result<usize> {
-    if !cards::digest_on(c, p.id).await? {
+    if !cards::digest_on(c, p.id)? {
         return Ok(0);
     }
-    let (fresh, total) = crate::tickets::new_in_triage_after(c, p.id, after).await?;
+    let (fresh, total) = crate::tickets::new_in_triage_after(c, p.id, after)?;
     if fresh.is_empty() {
         return Ok(0);
     }
@@ -69,6 +68,6 @@ async fn queue_one(
         lines.join("\n"),
         p.slug
     );
-    store::queue(c, "email", &p.owner_email, Some(&subject), &body, now).await?;
+    store::queue(c, "email", &p.owner_email, Some(&subject), &body, now)?;
     Ok(1)
 }

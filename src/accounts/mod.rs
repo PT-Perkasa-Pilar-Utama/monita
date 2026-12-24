@@ -85,7 +85,7 @@ pub async fn create_super_admin(
     let email = normalize_email(email)?;
     let hash = hash_password(password).await?;
     let id = db
-        .write(async |c| store::insert_user(c, &email, Role::SuperAdmin, Some(&hash)).await)
+        .write(|c| store::insert_user(c, &email, Role::SuperAdmin, Some(&hash)))
         .await??;
     Ok(User {
         id,
@@ -103,17 +103,15 @@ pub async fn reset_super_admin_password(
 ) -> Result<(), AccountError> {
     let email = email_key(email).ok_or(AccountError::NoSuchAdmin)?;
     let hash = hash_password(password).await?;
-    db.write(
-        async |c| match store::find_user_by_email(c, &email).await? {
-            Some(u) if u.role == "super_admin" => {
-                store::set_password(c, u.id, &hash, now()).await?;
-                // Q19: the CLI is also the way back in for a super admin who lost the phone.
-                two_factor::clear(c, u.id).await?;
-                Ok(Ok(()))
-            }
-            _ => Ok(Err(AccountError::NoSuchAdmin)),
-        },
-    )
+    db.write(|c| match store::find_user_by_email(c, &email)? {
+        Some(u) if u.role == "super_admin" => {
+            store::set_password(c, u.id, &hash, now())?;
+            // Q19: the CLI is also the way back in for a super admin who lost the phone.
+            two_factor::clear(c, u.id)?;
+            Ok(Ok(()))
+        }
+        _ => Ok(Err(AccountError::NoSuchAdmin)),
+    })
     .await?
 }
 
@@ -149,7 +147,7 @@ pub async fn login(
     {
         return Err(AccountError::TooMany(retry));
     }
-    let user = store::find_user_by_email(&db.read().await?, &email).await?;
+    let user = store::find_user_by_email(&db.read()?, &email)?;
     // An unknown, disabled or not yet activated account costs one argon2 run, as a real one does.
     let signed_in = match user.as_ref().filter(|u| u.disabled_at.is_none()) {
         Some(u) => match u.password_hash.as_deref() {
@@ -161,7 +159,7 @@ pub async fn login(
     match user {
         Some(u) if signed_in => {
             limiter.refund(&budget, WRONG_WINDOW_S, counted_at);
-            if two_factor::is_on(&db.read().await?, u.id).await? {
+            if two_factor::is_on(&db.read()?, u.id)? {
                 Ok(SignIn::Code(two_factor::challenge(db, u.id, now()).await?))
             } else {
                 Ok(SignIn::Session(new_session(db, u.id).await?))
@@ -187,15 +185,14 @@ pub async fn login_code(
 async fn new_session(db: &Db, user_id: i64) -> Result<String, AccountError> {
     let raw = token::random_token();
     let hash = token::hash(&raw);
-    db.write(async |c| store::insert_session(c, user_id, &hash, now() + SESSION_TTL_S).await)
+    db.write(|c| store::insert_session(c, user_id, &hash, now() + SESSION_TTL_S))
         .await?;
     Ok(raw)
 }
 
 pub async fn logout(db: &Db, raw_token: &str) -> anyhow::Result<()> {
     let hash = token::hash(raw_token);
-    db.write(async |c| store::delete_session(c, &hash).await)
-        .await
+    db.write(|c| store::delete_session(c, &hash)).await
 }
 
 /// US-02: creates a TL with no password and queues the invite email. Returns the invite link.
@@ -214,13 +211,13 @@ pub async fn invite(
     let raw = token::random_token();
     let link = format!("{base_url}/invite/{raw}");
     let hash = token::hash(&raw);
-    db.write(async |c| {
-        let id = match store::insert_user(c, &email, role, None).await? {
+    db.write(|c| {
+        let id = match store::insert_user(c, &email, role, None)? {
             Ok(id) => id,
             Err(e) => return Ok(Err(e)),
         };
-        store::replace_invite(c, id, &hash, now() + INVITE_TTL_S).await?;
-        queue_invite_email(c, &email, &link).await?;
+        store::replace_invite(c, id, &hash, now() + INVITE_TTL_S)?;
+        queue_invite_email(c, &email, &link)?;
         Ok(Ok(()))
     })
     .await??;
@@ -238,14 +235,14 @@ pub async fn reinvite(
     let link = format!("{base_url}/invite/{raw}");
     let hash = token::hash(&raw);
     let email = db
-        .write(async |c| {
-            let Some(email) = store::active_email(c, user_id).await? else {
+        .write(|c| {
+            let Some(email) = store::active_email(c, user_id)? else {
                 return Ok(None);
             };
-            store::replace_invite(c, user_id, &hash, now() + INVITE_TTL_S).await?;
+            store::replace_invite(c, user_id, &hash, now() + INVITE_TTL_S)?;
             // A reset sign-in starts over: the user sets a password and may turn two-factor on.
-            two_factor::clear(c, user_id).await?;
-            queue_invite_email(c, &email, &link).await?;
+            two_factor::clear(c, user_id)?;
+            queue_invite_email(c, &email, &link)?;
             Ok(Some(email))
         })
         .await?
@@ -262,7 +259,7 @@ pub async fn reset_sign_in_by_email(
     email: &str,
 ) -> Result<String, AccountError> {
     let email = email_key(email).ok_or(AccountError::NoSuchUser)?;
-    let user = match store::find_user_by_email(&db.read().await?, &email).await? {
+    let user = match store::find_user_by_email(&db.read()?, &email)? {
         Some(u) if u.disabled_at.is_none() => u,
         _ => return Err(AccountError::NoSuchUser),
     };
@@ -273,7 +270,7 @@ pub async fn reset_sign_in_by_email(
     }
 }
 
-async fn queue_invite_email(
+fn queue_invite_email(
     c: &crate::platform::sql::Connection,
     email: &str,
     link: &str,
@@ -281,11 +278,11 @@ async fn queue_invite_email(
     let body = format!(
         "You are invited to Monita.\n\nSet your password here:\n{link}\n\nThe link works once and expires in 72 hours."
     );
-    crate::notify::queue_email(c, email, "You are invited to Monita", &body, now()).await
+    crate::notify::queue_email(c, email, "You are invited to Monita", &body, now())
 }
 
-pub async fn invite_is_usable(db: &Db, raw_token: &str) -> anyhow::Result<bool> {
-    let invite = store::find_invite(&db.read().await?, &token::hash(raw_token)).await?;
+pub fn invite_is_usable(db: &Db, raw_token: &str) -> anyhow::Result<bool> {
+    let invite = store::find_invite(&db.read()?, &token::hash(raw_token))?;
     Ok(invite.is_some_and(|i| i.used_at.is_none() && i.expires_at > now()))
 }
 
@@ -295,21 +292,21 @@ pub async fn accept_invite(
     raw_token: &str,
     password: &str,
 ) -> Result<String, AccountError> {
-    if !invite_is_usable(db, raw_token).await? {
+    if !invite_is_usable(db, raw_token)? {
         return Err(AccountError::InviteInvalid);
     }
     let hash = hash_password(password).await?;
     let token_hash = token::hash(raw_token);
     // The write re-checks the invite: it may be used or revoked while argon2 runs.
     let user_id = db
-        .write(async |c| {
-            let Some(invite) = store::find_invite(c, &token_hash).await? else {
+        .write(|c| {
+            let Some(invite) = store::find_invite(c, &token_hash)? else {
                 return Ok(None);
             };
             if invite.used_at.is_some() || invite.expires_at <= now() {
                 return Ok(None);
             }
-            store::use_invite(c, invite.id, invite.user_id, &hash, now()).await?;
+            store::use_invite(c, invite.id, invite.user_id, &hash, now())?;
             Ok(Some(invite.user_id))
         })
         .await?
@@ -317,52 +314,48 @@ pub async fn accept_invite(
     new_session(db, user_id).await
 }
 
-pub async fn list_users(db: &Db) -> anyhow::Result<Vec<UserRow>> {
-    store::list_users(&db.read().await?).await
+pub fn list_users(db: &Db) -> anyhow::Result<Vec<UserRow>> {
+    store::list_users(&db.read()?)
 }
 
 /// Does an active user sign in with this address? Emails are stored lowercase.
-pub async fn email_is_active_user(
+pub fn email_is_active_user(
     c: &crate::platform::sql::Connection,
     email: &str,
 ) -> anyhow::Result<bool> {
-    store::email_is_active_user(c, &email.trim().to_lowercase()).await
+    store::email_is_active_user(c, &email.trim().to_lowercase())
 }
 
 /// The email of a user who is not disabled.
-pub async fn active_email(
+pub fn active_email(
     c: &crate::platform::sql::Connection,
     user_id: i64,
 ) -> anyhow::Result<Option<String>> {
-    store::active_email(c, user_id).await
+    store::active_email(c, user_id)
 }
 
-pub async fn is_active_tl(
-    c: &crate::platform::sql::Connection,
-    user_id: i64,
-) -> anyhow::Result<bool> {
-    Ok(store::active_tl_email(c, user_id).await?.is_some())
+pub fn is_active_tl(c: &crate::platform::sql::Connection, user_id: i64) -> anyhow::Result<bool> {
+    Ok(store::active_tl_email(c, user_id)?.is_some())
 }
 
 /// May own a project now: an active tech lead or an active super admin, never a supervisor.
 /// Read on the caller's write, so a role changed since the request began counts.
-pub async fn can_own_projects(
+pub fn can_own_projects(
     c: &crate::platform::sql::Connection,
     user_id: i64,
 ) -> anyhow::Result<bool> {
-    Ok(store::active_tl_email(c, user_id).await?.is_some()
-        || store::is_active_super_admin(c, user_id).await?)
+    Ok(store::active_tl_email(c, user_id)?.is_some() || store::is_active_super_admin(c, user_id)?)
 }
 
 /// Retention (US-32): runs inside the caller's write.
 /// Deletes up to `limit` each of sessions, invites and sign-in challenges; returns how many. The
 /// caller loops.
-pub async fn purge_expired(
+pub fn purge_expired(
     c: &crate::platform::sql::Connection,
     now: i64,
     limit: i64,
 ) -> anyhow::Result<u64> {
-    Ok(store::purge_expired(c, now, limit).await? + two_factor::purge(c, now, limit).await?)
+    Ok(store::purge_expired(c, now, limit)? + two_factor::purge(c, now, limit)?)
 }
 
 #[cfg(test)]

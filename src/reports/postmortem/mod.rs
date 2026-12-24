@@ -177,10 +177,10 @@ pub struct View {
     pub recipients: usize,
 }
 
-pub async fn view(db: &Db, project_id: i64, incident_id: i64) -> anyhow::Result<View> {
-    let c = db.read().await?;
-    let row = store::one(&c, project_id, incident_id).await?;
-    let (on, emails) = store::recipients(&c, project_id).await?;
+pub fn view(db: &Db, project_id: i64, incident_id: i64) -> anyhow::Result<View> {
+    let c = db.read()?;
+    let row = store::one(&c, project_id, incident_id)?;
+    let (on, emails) = store::recipients(&c, project_id)?;
     Ok(View {
         state: row.as_ref().map_or(State::None, |r| r.state),
         text: row.as_ref().map(|r| r.text.clone()).unwrap_or_default(),
@@ -196,14 +196,15 @@ pub async fn view(db: &Db, project_id: i64, incident_id: i64) -> anyhow::Result<
 }
 
 /// The text the incident PDF includes, and whether it is still a draft.
-pub async fn for_report(
+pub fn for_report(
     db: &Db,
     project_id: i64,
     incident_id: i64,
 ) -> anyhow::Result<Option<(Text, bool)>> {
-    Ok(store::one(&db.read().await?, project_id, incident_id)
-        .await?
-        .map(|r| (r.text, r.state == State::Draft)))
+    Ok(
+        store::one(&db.read()?, project_id, incident_id)?
+            .map(|r| (r.text, r.state == State::Draft)),
+    )
 }
 
 /// What a move did: the new state and how many emails it queued.
@@ -237,11 +238,11 @@ pub async fn apply(
     if matches!(action, Action::Save | Action::Publish) {
         check(&text, action)?;
     }
-    let Some((incident, _, _)) = crate::incidents::find(db, project.id, incident_id).await? else {
+    let Some((incident, _, _)) = crate::incidents::find(db, project.id, incident_id)? else {
         return Err(PostmortemError::NotFound);
     };
     let resolved = incident.resolved_at.is_some();
-    let before = view(db, project.id, incident_id).await?;
+    let before = view(db, project.id, incident_id)?;
     next(
         before.state,
         action,
@@ -250,8 +251,7 @@ pub async fn apply(
     )?;
     let pdf = if action == Action::Publish {
         let bytes =
-            super::incident_pdf_with(db, project, incident_id, Some((&text, false)), now, off)
-                .await?
+            super::incident_pdf_with(db, project, incident_id, Some((&text, false)), now, off)?
                 .ok_or(PostmortemError::NotFound)?;
         Some(Pdf {
             name: format!("{}-inc-{incident_id}-postmortem.pdf", project.slug),
@@ -269,8 +269,8 @@ pub async fn apply(
         },
         incident.title
     );
-    db.write(async |c| {
-        let row = store::one(c, project.id, incident_id).await?;
+    db.write(|c| {
+        let row = store::one(c, project.id, incident_id)?;
         let from = row.as_ref().map_or(State::None, |r| r.state);
         let was = row.as_ref().is_some_and(|r| r.published_at.is_some());
         let to = match next(from, action, resolved, was) {
@@ -279,14 +279,14 @@ pub async fn apply(
         };
         match action {
             Action::Save | Action::Publish => {
-                store::save(c, project.id, incident_id, to, &text, by, now).await?;
+                store::save(c, project.id, incident_id, to, &text, by, now)?;
             }
-            Action::Edit => store::set_state(c, incident_id, to, by, now).await?,
-            Action::Discard => store::delete(c, incident_id).await?,
+            Action::Edit => store::set_state(c, incident_id, to, by, now)?,
+            Action::Discard => store::delete(c, incident_id)?,
         }
         let mut emailed = 0;
         if let Some(pdf) = &pdf {
-            let (on, emails) = store::recipients(c, project.id).await?;
+            let (on, emails) = store::recipients(c, project.id)?;
             if on {
                 let body = format!(
                     "The post-mortem of INC-{incident_id}, {}, in {}, is attached as a PDF.\n\n\
@@ -295,7 +295,7 @@ pub async fn apply(
                     incident.title, project.name
                 );
                 for to in notify::split_emails(&emails) {
-                    notify::queue_email_with_pdf(c, &to, &subject, &body, pdf, now).await?;
+                    notify::queue_email_with_pdf(c, &to, &subject, &body, pdf, now)?;
                     emailed += 1;
                 }
             }
@@ -312,8 +312,8 @@ pub struct Recipients {
     pub emails: Vec<String>,
 }
 
-pub async fn recipients(db: &Db, project_id: i64) -> anyhow::Result<Recipients> {
-    let (enabled, emails) = store::recipients(&db.read().await?, project_id).await?;
+pub fn recipients(db: &Db, project_id: i64) -> anyhow::Result<Recipients> {
+    let (enabled, emails) = store::recipients(&db.read()?, project_id)?;
     Ok(Recipients {
         enabled,
         emails: notify::split_emails(&emails),
@@ -333,7 +333,7 @@ pub async fn save_recipients(
         Err(e) => return Err(e.into()),
     };
     let joined = list.join("\n");
-    db.write(async |c| store::save_recipients(c, project_id, enabled, &joined).await)
+    db.write(|c| store::save_recipients(c, project_id, enabled, &joined))
         .await?;
     Ok(())
 }

@@ -125,33 +125,28 @@ impl ReleaseInput {
 
 /// One page of the team's list matching `q` (version or title), newest first unless `sort` is
 /// `oldest`, and how many match.
-pub async fn page(
+pub fn page(
     db: &Db,
     project_id: i64,
     q: &str,
     sort: &str,
     page: i64,
 ) -> anyhow::Result<(Vec<Release>, i64)> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let offset = (page.max(1) - 1).saturating_mul(caps::CHANGELOG_PAGE);
     Ok((
-        store::page(&c, project_id, q, sort, caps::CHANGELOG_PAGE, offset).await?,
-        store::count(&c, project_id, q).await?,
+        store::page(&c, project_id, q, sort, caps::CHANGELOG_PAGE, offset)?,
+        store::count(&c, project_id, q)?,
     ))
 }
 
 pub async fn create(db: &Db, project_id: i64, input: &ReleaseInput) -> Result<i64, ChangelogError> {
     let sections = input.validate()?;
-    db.write(async |c| {
-        if store::find_version(c, project_id, input.version.trim())
-            .await?
-            .is_some()
-        {
+    db.write(|c| {
+        if store::find_version(c, project_id, input.version.trim())?.is_some() {
             return Ok(Err(ChangelogError::Taken));
         }
-        Ok(Ok(
-            store::insert(c, project_id, input, &sections, now()).await?
-        ))
+        Ok(Ok(store::insert(c, project_id, input, &sections, now())?))
     })
     .await?
 }
@@ -163,15 +158,14 @@ pub async fn update(
     input: &ReleaseInput,
 ) -> Result<(), ChangelogError> {
     let sections = input.validate()?;
-    db.write(async |c| {
-        if store::find_version(c, project_id, input.version.trim())
-            .await?
+    db.write(|c| {
+        if store::find_version(c, project_id, input.version.trim())?
             .is_some_and(|other| other != id)
         {
             return Ok(Err(ChangelogError::Taken));
         }
         Ok(
-            if store::update(c, project_id, id, input, &sections, now()).await? {
+            if store::update(c, project_id, id, input, &sections, now())? {
                 Ok(())
             } else {
                 Err(ChangelogError::NotFound)
@@ -182,44 +176,36 @@ pub async fn update(
 }
 
 pub async fn delete(db: &Db, project_id: i64, id: i64) -> anyhow::Result<()> {
-    db.write(async |c| store::delete(c, project_id, id).await)
-        .await
+    db.write(|c| store::delete(c, project_id, id)).await
 }
 
 /// The public index: version, title and day of one page of releases matching `q`, older than the
 /// `(released_on, id)` cursor, newest first.
-pub async fn index(
+pub fn index(
     db: &Db,
     project_id: i64,
     q: &str,
     before: Option<(String, i64)>,
 ) -> anyhow::Result<Vec<ReleaseHead>> {
-    store::index(
-        &db.read().await?,
-        project_id,
-        q,
-        before,
-        caps::CHANGELOG_PAGE,
-    )
-    .await
+    store::index(&db.read()?, project_id, q, before, caps::CHANGELOG_PAGE)
 }
 
 /// One release by version, with its newer and older neighbours' versions; the newest when
 /// `version` is `None`.
-pub async fn one(
+pub fn one(
     db: &Db,
     project_id: i64,
     version: Option<&str>,
 ) -> anyhow::Result<Option<(Release, Option<ReleaseHead>, Option<ReleaseHead>)>> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let found = match version {
-        Some(v) => store::by_version(&c, project_id, v).await?,
-        None => store::newest(&c, project_id).await?,
+        Some(v) => store::by_version(&c, project_id, v)?,
+        None => store::newest(&c, project_id)?,
     };
     let Some(r) = found else {
         return Ok(None);
     };
-    let (newer, older) = store::neighbours(&c, project_id, &r).await?;
+    let (newer, older) = store::neighbours(&c, project_id, &r)?;
     Ok(Some((r, newer, older)))
 }
 

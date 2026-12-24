@@ -56,7 +56,7 @@ async fn login_code(State(state): State<AppState>, Body(f): Body<CodeStep>) -> U
 }
 
 async fn status(State(state): State<AppState>, AccountUser(user): AccountUser) -> UiResult {
-    Ok(data(super::status(&state.db, user.id).await?))
+    Ok(data(super::status(&state.db, user.id)?))
 }
 
 #[derive(Deserialize, Default)]

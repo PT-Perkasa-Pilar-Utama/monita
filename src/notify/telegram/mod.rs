@@ -53,21 +53,19 @@ pub struct Chat {
 }
 
 /// The bot's `@name`, for pages; never the token.
-pub async fn bot_name(db: &Db) -> anyhow::Result<Option<String>> {
-    Ok(store::bot(&db.read().await?).await?.map(|(_, n)| n))
+pub fn bot_name(db: &Db) -> anyhow::Result<Option<String>> {
+    Ok(store::bot(&db.read()?)?.map(|(_, n)| n))
 }
 
 /// Whether one of the project's connect links was heard in `chat_id`. A telegram_bot card may
 /// only post to such a chat, so the shared bot speaks only where the project's team added it.
-pub async fn chat_proved(db: &Db, project_id: i64, chat_id: &str) -> anyhow::Result<bool> {
-    store::proved(&db.read().await?, project_id, chat_id).await
+pub fn chat_proved(db: &Db, project_id: i64, chat_id: &str) -> anyhow::Result<bool> {
+    store::proved(&db.read()?, project_id, chat_id)
 }
 
 /// Where `telegram_bot` alerts post, built at delivery so no route or outbox row holds the token.
-pub async fn send_url(db: &Db, api: &str) -> anyhow::Result<Option<String>> {
-    Ok(store::bot(&db.read().await?)
-        .await?
-        .map(|(t, _)| format!("{api}/bot{t}/sendMessage")))
+pub fn send_url(db: &Db, api: &str) -> anyhow::Result<Option<String>> {
+    Ok(store::bot(&db.read()?)?.map(|(t, _)| format!("{api}/bot{t}/sendMessage")))
 }
 
 /// Posts one alert. A refusal carries Telegram's reason, such as "chat not found", never the URL.
@@ -146,7 +144,7 @@ pub async fn set_bot(
 ) -> Result<Option<String>, TelegramError> {
     let token = token.trim();
     if token.is_empty() {
-        db.write(async |c| store::set_bot(c, None).await).await?;
+        db.write(|c| store::set_bot(c, None)).await?;
         return Ok(None);
     }
     if !token_shape(token) {
@@ -166,18 +164,18 @@ pub async fn set_bot(
     {
         return Err(TelegramError::WebhookSet);
     }
-    db.write(async |c| store::set_bot(c, Some((token, &name))).await)
+    db.write(|c| store::set_bot(c, Some((token, &name))))
         .await?;
     Ok(Some(name))
 }
 
 /// A new connect link for a card of a project. A project has one link open at a time.
 pub async fn new_link(db: &Db, project_id: i64, now: i64) -> Result<Link, TelegramError> {
-    let name = bot_name(db).await?.ok_or(TelegramError::NoBot)?;
+    let name = bot_name(db)?.ok_or(TelegramError::NoBot)?;
     let code = token::random_token();
     let hash = token::hash(&code);
     let expires_at = now + LINK_TTL_S;
-    db.write(async |c| store::new_link(c, &hash, project_id, expires_at, now).await)
+    db.write(|c| store::new_link(c, &hash, project_id, expires_at, now))
         .await?;
     let private = format!("https://t.me/{name}?start={code}");
     Ok(Link {
@@ -259,8 +257,8 @@ pub async fn check_link(
     now: i64,
 ) -> Result<Option<Chat>, TelegramError> {
     let (bot, offset) = {
-        let c = db.read().await?;
-        (store::bot(&c).await?, store::offset(&c).await?)
+        let c = db.read()?;
+        (store::bot(&c)?, store::offset(&c)?)
     };
     let (token, name) = bot.ok_or(TelegramError::NoBot)?;
     // allowed_updates=["message","channel_post"], URL-encoded: a channel admin proves a channel
@@ -279,16 +277,16 @@ pub async fn check_link(
     }
     let (codes, next) = heard_codes(&updates, &name);
     let found = db
-        .write(async |c| {
+        .write(|c| {
             for (code, chat) in &codes {
-                store::heard(c, &token::hash(code), &chat.chat_id, &chat.title, now).await?;
+                store::heard(c, &token::hash(code), &chat.chat_id, &chat.title, now)?;
             }
             if let Some(next) = next {
-                store::advance_offset(c, next).await?;
+                store::advance_offset(c, next)?;
             }
-            let found = store::take_heard(c, project_id, &token::hash(code), now).await?;
+            let found = store::take_heard(c, project_id, &token::hash(code), now)?;
             if let Some((chat_id, title)) = &found {
-                store::prove(c, project_id, chat_id, title, now).await?;
+                store::prove(c, project_id, chat_id, title, now)?;
             }
             Ok(found)
         })

@@ -49,7 +49,7 @@ async fn reclassify(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<ClassForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let class = super::Class::parse(f.class.trim()).ok_or_else(|| {
         UiError::field(
             "class",
@@ -127,14 +127,14 @@ async fn list(
     Path(slug): Path<String>,
     Query(q): Query<ListQuery>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let open = match q.state.as_str() {
         "resolved" => Some(false),
         "all" => None,
         _ => Some(true),
     };
     let range = crate::platform::time::day_range(&q.from, &q.to, off);
-    let incidents = super::list(&state.db, p.id, open, range).await?;
+    let incidents = super::list(&state.db, p.id, open, range)?;
     Ok(data(serde_json::json!({ "incidents": incidents })))
 }
 
@@ -154,10 +154,9 @@ async fn items(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let states = super::team_states_for(&state.db, p.id).await?;
-    let items: Vec<Item> = super::item_names(&state.db, p.id)
-        .await?
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let states = super::team_states_for(&state.db, p.id)?;
+    let items: Vec<Item> = super::item_names(&state.db, p.id)?
         .into_iter()
         .map(|(r, name)| Item {
             value: format!("{}:{}", r.kind.as_str(), r.id),
@@ -190,11 +189,9 @@ async fn detail(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let (incident, refs, updates) = super::find(&state.db, p.id, id)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    let all = super::item_names(&state.db, p.id).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let (incident, refs, updates) = super::find(&state.db, p.id, id)?.ok_or(UiError::NotFound)?;
+    let all = super::item_names(&state.db, p.id)?;
     let items = refs
         .iter()
         .map(|it| {
@@ -227,7 +224,7 @@ async fn post_update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<UpdateForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     match super::post_update(
         &state.db,
         &state.config.base_url,
@@ -262,7 +259,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<NewForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let incident = super::NewIncident {
         project_id: p.id,
         title: f.title,

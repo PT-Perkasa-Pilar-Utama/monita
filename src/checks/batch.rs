@@ -62,13 +62,13 @@ pub async fn apply(
         return Err(BatchError::TooMany(cap));
     }
     let done = db
-        .write(async |c| {
+        .write(|c| {
             let t = now();
             for &id in &ids {
                 let found = match action {
-                    Action::Pause => set_paused_on(c, project_id, kind, id, true, t).await?,
-                    Action::Resume => set_paused_on(c, project_id, kind, id, false, t).await?,
-                    Action::Delete => delete_on(c, base_url, project_id, kind, id, t).await?,
+                    Action::Pause => set_paused_on(c, project_id, kind, id, true, t)?,
+                    Action::Resume => set_paused_on(c, project_id, kind, id, false, t)?,
+                    Action::Delete => delete_on(c, base_url, project_id, kind, id, t)?,
                 };
                 // Returning an error rolls the whole write back.
                 if !found {
@@ -85,7 +85,7 @@ pub async fn apply(
 }
 
 /// Deletes one source inside the caller's write. False when it is not in the project.
-pub(super) async fn delete_on(
+pub(super) fn delete_on(
     c: &crate::platform::sql::Connection,
     base_url: &str,
     project_id: i64,
@@ -94,22 +94,18 @@ pub(super) async fn delete_on(
     t: i64,
 ) -> anyhow::Result<bool> {
     let source = match kind {
-        SourceKind::Monitor => store::find_monitor(c, project_id, id)
-            .await?
-            .map(|m| m.source()),
-        SourceKind::Heartbeat => store::heartbeats::find(c, project_id, id)
-            .await?
-            .map(|h| h.source()),
+        SourceKind::Monitor => store::find_monitor(c, project_id, id)?.map(|m| m.source()),
+        SourceKind::Heartbeat => store::heartbeats::find(c, project_id, id)?.map(|h| h.source()),
     };
     let Some(source) = source else {
         return Ok(false);
     };
-    if let Some(ev) = crate::incidents::source_deleted(c, &source, t).await? {
-        crate::notify::send(c, &ev, base_url).await?;
+    if let Some(ev) = crate::incidents::source_deleted(c, &source, t)? {
+        crate::notify::send(c, &ev, base_url)?;
     }
     match kind {
-        SourceKind::Monitor => store::delete_monitor(c, project_id, id).await?,
-        SourceKind::Heartbeat => store::heartbeats::delete(c, project_id, id).await?,
+        SourceKind::Monitor => store::delete_monitor(c, project_id, id)?,
+        SourceKind::Heartbeat => store::heartbeats::delete(c, project_id, id)?,
     }
     Ok(true)
 }

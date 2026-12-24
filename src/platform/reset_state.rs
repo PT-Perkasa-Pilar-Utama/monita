@@ -56,8 +56,8 @@ pub async fn handler(
         migrate::run(&state.db).await?;
         state
             .db
-            .write(async |c| {
-                c.execute_batch(seed).await?;
+            .write(|c| {
+                c.execute_batch(seed)?;
                 Ok(())
             })
             .await

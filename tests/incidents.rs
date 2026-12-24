@@ -99,32 +99,30 @@ fn alerts(app: &TestApp) -> Vec<monita::notify::SentEmail> {
         .collect()
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
 
 async fn wait_for(app: &TestApp, sql: &str, at_least: i64) -> i64 {
     for _ in 0..50 {
-        let n = count(app, sql).await;
+        let n = count(app, sql);
         if n >= at_least {
             return n;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    count(app, sql).await
+    count(app, sql)
 }
 
 /// Makes every monitor due and waits for one more check result.
 async fn check_once(app: &TestApp) {
-    let before = count(app, "SELECT count(*) FROM check_results").await;
+    let before = count(app, "SELECT count(*) FROM check_results");
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
@@ -165,9 +163,8 @@ async fn the_resolved_alert_goes_where_the_opened_one_went() {
     check_once(&app).await;
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET severity = 'critical'", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET severity = 'critical'", ())?;
             Ok(())
         })
         .await
@@ -269,7 +266,7 @@ async fn two_failed_checks_open_one_incident_and_alert_then_a_pass_closes_it() {
     up.store(false, Ordering::SeqCst);
     check_once(&app).await;
     assert_eq!(
-        count(&app, "SELECT count(*) FROM incidents").await,
+        count(&app, "SELECT count(*) FROM incidents"),
         0,
         "one failure is not an outage"
     );
@@ -279,8 +276,7 @@ async fn two_failed_checks_open_one_incident_and_alert_then_a_pass_closes_it() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1,
         "one incident, not one per failure"
     );
@@ -331,8 +327,7 @@ async fn two_failed_checks_open_one_incident_and_alert_then_a_pass_closes_it() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
     monita::notify::deliver_due(&app.state).await.unwrap();
@@ -364,7 +359,7 @@ async fn a_failure_between_passes_opens_nothing() {
         up.store(!down, Ordering::SeqCst);
         check_once(&app).await;
     }
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
 }
 
 #[tokio::test]
@@ -419,17 +414,12 @@ async fn heartbeat_miss_and_fail_ping_open_at_once_and_a_ping_closes() {
     )
     .await
     .unwrap();
-    let token = heartbeat::find(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap()
-        .token;
+    let token = heartbeat::find(&app.state.db, 1, 1).unwrap().unwrap().token;
 
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE heartbeats SET deadline_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE heartbeats SET deadline_at = 0", ())?;
             Ok(())
         })
         .await
@@ -464,8 +454,7 @@ async fn heartbeat_miss_and_fail_ping_open_at_once_and_a_ping_closes() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         0
     );
 
@@ -482,8 +471,7 @@ async fn heartbeat_miss_and_fail_ping_open_at_once_and_a_ping_closes() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1
     );
     let detail = incident(&app, &tl, 2).await;
@@ -632,7 +620,7 @@ Some(&tl),
     assert_eq!(res.status(), 201);
     assert_eq!(json_of(res).await["data"]["id"], 1);
     assert_eq!(
-        count(&app, "SELECT count(*) FROM incident_items").await,
+        count(&app, "SELECT count(*) FROM incident_items"),
         1,
         "a repeated item is stored once"
     );
@@ -658,8 +646,7 @@ Some(&tl),
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -688,8 +675,8 @@ async fn a_failing_webhook_is_retried_later_with_the_error_kept() {
     let sent: serde_json::Value = res.json().await.unwrap();
     assert_eq!(sent["data"]["sent_to"], 1);
     monita::notify::deliver_due(&app.state).await.unwrap();
-    assert_eq!(count(&app, "SELECT attempts FROM outbox").await, 1);
-    let next = count(&app, "SELECT next_attempt_at FROM outbox").await;
+    assert_eq!(count(&app, "SELECT attempts FROM outbox"), 1);
+    let next = count(&app, "SELECT next_attempt_at FROM outbox");
     assert!(
         next > monita::platform::now() + 50,
         "retried in about a minute"
@@ -698,8 +685,7 @@ async fn a_failing_webhook_is_retried_later_with_the_error_kept() {
         count(
             &app,
             "SELECT count(*) FROM outbox WHERE last_error = 'webhook answered HTTP 500'"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -728,8 +714,7 @@ async fn deleting_a_monitor_closes_its_open_incident() {
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         0
     );
     monita::notify::deliver_due(&app.state).await.unwrap();
@@ -752,9 +737,8 @@ async fn reset_state_waits_for_running_checks_so_no_stale_result_lands() {
     }
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
@@ -774,19 +758,19 @@ async fn reset_state_waits_for_running_checks_so_no_stale_result_lands() {
     // A probe from before the reset must not write to it.
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO projects (id, owner_id, name, slug) VALUES (1, 2, 'New', 'new');
                  INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES (1, 1, 'fresh', 'https://x.invalid/', 9999999999);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(1_000)).await;
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results").await,
+        count(&app, "SELECT count(*) FROM check_results"),
         0,
         "a stale result landed after the reset"
     );
@@ -812,8 +796,7 @@ async fn a_tech_lead_resolves_an_automatic_incident_and_its_monitor_starts_over(
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1
     );
 
@@ -829,8 +812,7 @@ async fn a_tech_lead_resolves_an_automatic_incident_and_its_monitor_starts_over(
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         0,
         "closed by hand"
     );
@@ -845,7 +827,7 @@ async fn a_tech_lead_resolves_an_automatic_incident_and_its_monitor_starts_over(
     // Still failing: the monitor starts over, so one failure opens nothing and the second does.
     check_once(&app).await;
     assert_eq!(
-        count(&app, "SELECT count(*) FROM incidents").await,
+        count(&app, "SELECT count(*) FROM incidents"),
         1,
         "one failure opens nothing"
     );
@@ -854,8 +836,7 @@ async fn a_tech_lead_resolves_an_automatic_incident_and_its_monitor_starts_over(
         count(
             &app,
             "SELECT count(*) FROM incidents WHERE resolved_at IS NULL"
-        )
-        .await,
+        ),
         1,
         "two failures open a new one"
     );
@@ -872,9 +853,8 @@ async fn a_heartbeat_resolved_by_hand_gets_a_new_deadline() {
     heartbeat::create(&app.state.db, 1, &input).await.unwrap();
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE heartbeats SET deadline_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE heartbeats SET deadline_at = 0", ())?;
             Ok(())
         })
         .await
@@ -913,19 +893,19 @@ async fn migration_12_gives_an_up_heartbeat_without_a_deadline_a_new_one() {
     // 1 lost its deadline to a hand resolve before the fix; 2 is down with incidents off.
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute("UPDATE heartbeats SET deadline_at = NULL", ())
-                .await?;
-            c.execute("INSERT INTO incident_sources (source_kind, source_id, fail_streak, open_incident_id, down_since) VALUES ('heartbeat', 2, 0, NULL, 100)", ()).await?;
+                ?;
+            c.execute("INSERT INTO incident_sources (source_kind, source_id, fail_streak, open_incident_id, down_since) VALUES ('heartbeat', 2, 0, NULL, 100)", ())?;
             c.execute_batch(include_str!("../migrations/0012_rearm_resolved_heartbeats.sql"))
-                .await?;
+                ?;
             Ok(())
         })
         .await
         .unwrap();
     let t = monita::platform::now();
     let rearmed = format!("SELECT count(*) FROM heartbeats WHERE id = 1 AND deadline_at > {t}");
-    assert_eq!(count(&app, &rearmed).await, 1, "re-armed");
+    assert_eq!(count(&app, &rearmed), 1, "re-armed");
     let waits = "SELECT count(*) FROM heartbeats WHERE id = 2 AND deadline_at IS NULL";
-    assert_eq!(count(&app, waits).await, 1, "a down one waits for its ping");
+    assert_eq!(count(&app, waits), 1, "a down one waits for its ping");
 }

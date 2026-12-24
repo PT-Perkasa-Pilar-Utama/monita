@@ -16,17 +16,16 @@ async fn sql(app: &TestApp, sql: &str) {
     let sql = sql.to_string();
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(&sql).await?;
+        .write(|c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await
         .unwrap();
 }
 
-async fn count(app: &TestApp, q: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), q, ())
-        .await
+fn count(app: &TestApp, q: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), q, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -64,7 +63,7 @@ async fn an_instance_has_no_project_cap() {
         )
         .await;
     assert_eq!(res.status(), 201);
-    assert_eq!(count(&app, "SELECT count(*) FROM projects").await, 252);
+    assert_eq!(count(&app, "SELECT count(*) FROM projects"), 252);
 }
 
 #[tokio::test]
@@ -310,19 +309,18 @@ async fn the_missed_sweep_works_through_a_backlog_in_batches() {
     tl_with_project(&app).await;
     let n = caps::MISSED_BATCH * 2 + 3;
     sql(&app, &format!("INSERT INTO heartbeats (project_id, name, token, period_s, grace_s, deadline_at) {} SELECT 1, 'h' || i, 'tok-' || i, 3600, 0, 1 FROM n;", upto(n))).await;
-    let read = app.state.db.read().await.unwrap();
+    let read = app.state.db.read().unwrap();
     let swept =
         monita::checks::heartbeat::sweep_missed(&app.state.db, &read, common::BASE_URL, now())
             .await
             .unwrap();
     assert_eq!(swept as i64, n);
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, n);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), n);
     assert_eq!(
         count(
             &app,
             "SELECT count(*) FROM heartbeats WHERE deadline_at IS NOT NULL"
-        )
-        .await,
+        ),
         0
     );
 }
@@ -335,7 +333,7 @@ async fn retention_deletes_a_large_outbox_backlog_in_batches() {
     monita::checks::retention::run(&app.state.db, now())
         .await
         .unwrap();
-    assert_eq!(count(&app, "SELECT count(*) FROM outbox").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM outbox"), 0);
 }
 
 #[tokio::test]
@@ -357,12 +355,11 @@ async fn a_digest_lists_50_tickets_and_says_how_many_more_wait() {
         1
     );
     let (subject, body): (String, String) = query_all(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT subject, body FROM outbox WHERE subject LIKE '[Monita]%'",
         (),
         |r| Ok((r.get(0)?, r.get(1)?)),
     )
-    .await
     .unwrap()
     .pop()
     .unwrap();
@@ -394,8 +391,7 @@ async fn the_rollup_summarizes_every_source_past_one_batch() {
         count(
             &app,
             "SELECT count(*) FROM daily_summaries WHERE source_kind = 'monitor'"
-        )
-        .await,
+        ),
         n
     );
 }

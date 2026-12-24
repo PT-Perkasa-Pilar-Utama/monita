@@ -26,7 +26,7 @@ pub struct Insight {
 }
 
 impl Insight {
-    pub async fn monitor(
+    pub fn monitor(
         db: &Db,
         m: &super::Monitor,
         range: Range,
@@ -39,14 +39,14 @@ impl Insight {
         };
         Ok(Self {
             title: "Response time",
-            series: series::monitor(db, m, range, now, off).await?,
-            report: availability::report(db, item, m.created_at, now, off).await?,
+            series: series::monitor(db, m, range, now, off)?,
+            report: availability::report(db, item, m.created_at, now, off)?,
             now,
             off,
         })
     }
 
-    pub async fn heartbeat(
+    pub fn heartbeat(
         db: &Db,
         hb: &super::heartbeat::Heartbeat,
         range: Range,
@@ -59,8 +59,8 @@ impl Insight {
         };
         Ok(Self {
             title: "Recorded pings",
-            series: series::heartbeat(db, hb, range, now, off).await?,
-            report: availability::report(db, item, hb.created_at, now, off).await?,
+            series: series::heartbeat(db, hb, range, now, off)?,
+            report: availability::report(db, item, hb.created_at, now, off)?,
             now,
             off,
         })

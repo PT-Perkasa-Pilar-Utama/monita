@@ -1,4 +1,7 @@
-use std::sync::{Arc, atomic::AtomicI64};
+use std::{
+    ops::Deref,
+    sync::{Arc, atomic::AtomicI64},
+};
 
 use anyhow::Context;
 use axum::{
@@ -17,8 +20,20 @@ use crate::platform::{
     headers, health, migrate, reset_state,
 };
 
+/// One pointer to what the server shares. Every request handler is compiled with its own copy and
+/// drop of its state, so a struct of a dozen pointers here costs size and time in each of them.
 #[derive(Clone)]
-pub struct AppState {
+pub struct AppState(Arc<Shared>);
+
+impl Deref for AppState {
+    type Target = Shared;
+
+    fn deref(&self) -> &Shared {
+        &self.0
+    }
+}
+
+pub struct Shared {
     pub db: Db,
     pub config: Arc<Config>,
     /// Unix seconds of the scheduler's last tick. `/healthz` reads it.
@@ -49,7 +64,7 @@ async fn start(
     config: Config,
     mailer: Mailer,
 ) -> anyhow::Result<(Router, AppState, tokio::task::JoinHandle<()>)> {
-    let db = Db::open(&config.db_path).await.with_context(|| {
+    let db = Db::open(&config.db_path).with_context(|| {
         format!(
             "could not open the database at {} (MONITA_DB_PATH)",
             config.db_path.display()
@@ -64,7 +79,7 @@ async fn start(
             "could not switch the database to incremental vacuum, so the file keeps its largest size"
         ),
     }
-    let state = AppState {
+    let state = AppState(Arc::new(Shared {
         db,
         config: Arc::new(config),
         last_tick: Arc::new(AtomicI64::new(0)),
@@ -75,7 +90,7 @@ async fn start(
         image_turns: Arc::default(),
         gate: Arc::default(),
         stopping: Arc::new(tokio::sync::watch::channel(false).0),
-    };
+    }));
     let scheduler = crate::checks::scheduler::spawn(state.clone());
     Ok((router(state.clone()), state, scheduler))
 }

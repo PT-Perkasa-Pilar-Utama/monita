@@ -53,9 +53,8 @@ async fn submit(app: &TestApp, ref_id: &str, title: &str) -> reqwest::Response {
         .unwrap()
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -114,7 +113,7 @@ async fn a_reporter_submits_through_the_api_and_the_form() {
     assert_eq!(form.status(), 201);
     assert_eq!(json_of(form).await["data"]["number"], 2);
     assert_eq!(
-        count(&app, "SELECT count(*) FROM tickets WHERE stage = 'triage'").await,
+        count(&app, "SELECT count(*) FROM tickets WHERE stage = 'triage'"),
         2
     );
 }
@@ -160,7 +159,7 @@ async fn bad_ref_ids_are_refused_before_the_caps_are_counted() {
     let res = revoke(&app, &s.tl).await;
     assert_eq!(res.status(), 204);
     assert_eq!(
-        count(&app, "SELECT count(*) FROM tickets").await,
+        count(&app, "SELECT count(*) FROM tickets"),
         1,
         "AC-27.02: tickets stay"
     );
@@ -173,12 +172,12 @@ async fn daily_caps_per_ref_id_and_per_project() {
     let s = setup(&app).await;
     app.state
         .db
-        .write(async |c| settings::set(c, "tickets_per_ref_per_day", 2).await)
+        .write(|c| settings::set(c, "tickets_per_ref_per_day", 2))
         .await
         .unwrap();
     app.state
         .db
-        .write(async |c| settings::set(c, "tickets_per_project_per_day", 3).await)
+        .write(|c| settings::set(c, "tickets_per_project_per_day", 3))
         .await
         .unwrap();
     let a = ref_id(&app, &s.key, false).await;
@@ -233,8 +232,7 @@ async fn kanban_moves_need_a_reason_for_done_and_leaving_done_clears_it() {
         count(
             &app,
             "SELECT count(*) FROM tickets WHERE stage = 'backlog' AND close_reason IS NULL"
-        )
-        .await,
+        ),
         1
     );
 }
@@ -423,7 +421,7 @@ async fn the_digest_lists_new_triage_tickets_once_and_skips_quiet_projects() {
 async fn sql_reset_watermark(app: &TestApp) {
     app.state
         .db
-        .write(async |c| settings::set_raw(c, "last_digest_ticket_id", "0").await)
+        .write(|c| settings::set_raw(c, "last_digest_ticket_id", "0"))
         .await
         .unwrap();
 }
@@ -539,7 +537,7 @@ async fn a_column_move_reaches_only_the_cards_that_listen_to_moves() {
     let path = format!("/api/ui/projects/payments/alert-cards/{id}");
     stage(&app, &s.tl, json!({ "stage": "backlog" })).await;
     assert_eq!(
-        count(&app, hooks).await,
+        count(&app, hooks),
         0,
         "a card for new tickets hears no move"
     );
@@ -555,20 +553,19 @@ async fn a_column_move_reaches_only_the_cards_that_listen_to_moves() {
         .await;
     assert_eq!(res.status(), 404, "a card stays in its section");
     stage(&app, &s.tl, json!({ "stage": "backlog" })).await;
-    assert_eq!(count(&app, hooks).await, 0, "the same column is no move");
+    assert_eq!(count(&app, hooks), 0, "the same column is no move");
     let done = json!({ "stage": "done", "close_reason": "fixed" });
     assert_eq!(stage(&app, &s.tl, done).await.status(), 204);
     submit(&app, &rid, "New tickets stay off").await;
-    assert_eq!(count(&app, hooks).await, 1, "one move; new tickets are off");
+    assert_eq!(count(&app, hooks), 1, "one move; new tickets are off");
 
-    let c = app.state.db.read().await.unwrap();
+    let c = app.state.db.read().unwrap();
     let body: String = monita::platform::db::query_all(
         &c,
         "SELECT body FROM outbox WHERE channel = 'webhook'",
         (),
         |r| r.get(0),
     )
-    .await
     .unwrap()
     .remove(0);
     let body: Value = serde_json::from_str(&body).unwrap();
@@ -609,19 +606,19 @@ async fn a_column_shows_25_and_pages_the_rest_on_both_boards() {
     let s = setup(&app).await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO ref_ids (id, project_id, token_hash) VALUES (1, 1, 'h')",
                 (),
             )
-            .await?;
+            ?;
             for n in 1..=61 {
                 let (stage, reason) = if n <= 31 { ("done", Some("fixed")) } else { ("backlog", None) };
                 c.execute(
                     "INSERT INTO tickets (project_id, number, ref_id, title, description, stage, close_reason, updated_at) VALUES (1, ?1, 1, ?2, 'd', ?3, ?4, ?1)",
                     (n, format!("Ticket {n}"), stage, reason),
                 )
-                .await?;
+                ?;
             }
             Ok(())
         })
@@ -700,12 +697,11 @@ async fn the_team_files_a_ticket_without_a_ref_id() {
         count(
             &app,
             "SELECT count(*) FROM tickets WHERE ref_id IS NULL AND created_by IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
     assert_eq!(
-        count(&app, "SELECT count(*) FROM ref_ids").await,
+        count(&app, "SELECT count(*) FROM ref_ids"),
         0,
         "no ref ID is made up"
     );
@@ -732,7 +728,7 @@ async fn the_digest_skips_a_disabled_owner() {
     let digest = app.owner_card(&s.tl, "payments", "digest").await;
     app.card_on(&s.tl, "payments", digest, true).await;
     app.super_admin("admin@x.co").await;
-    let users = monita::accounts::list_users(&app.state.db).await.unwrap();
+    let users = monita::accounts::list_users(&app.state.db).unwrap();
     let id_of = |email: &str| users.iter().find(|u| u.email == email).unwrap().id;
     monita::accounts::disable(&app.state.db, id_of("admin@x.co"), id_of("rina@x.co"))
         .await
@@ -824,7 +820,7 @@ async fn the_team_issues_a_ref_id_from_the_board_and_it_files_tickets() {
         "single use"
     );
     let stored = format!("SELECT count(*) FROM ref_ids WHERE token_hash = '{rid}'");
-    assert_eq!(count(&app, &stored).await, 0, "only the hash is stored");
+    assert_eq!(count(&app, &stored), 0, "only the hash is stored");
 }
 
 #[tokio::test]

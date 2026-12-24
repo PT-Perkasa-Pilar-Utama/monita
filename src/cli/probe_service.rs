@@ -66,9 +66,7 @@ pub async fn main(args: ProbeArgs) -> anyhow::Result<()> {
         Some(ProbeCmd::Uninstall) => uninstall(),
         None => {
             let filter = std::env::var("MONITA_LOG").unwrap_or_else(|_| "info".into());
-            tracing_subscriber::fmt()
-                .with_env_filter(tracing_subscriber::EnvFilter::new(filter))
-                .init();
+            super::init_tracing(&filter, false)?;
             let (server, token) = resolve(args.server, args.token)?;
             super::probe::run(&server, &token, args.concurrency).await
         }

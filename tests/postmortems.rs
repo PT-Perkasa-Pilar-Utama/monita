@@ -14,18 +14,17 @@ async fn sql(app: &TestApp, sql: &str) {
     let sql = sql.to_string();
     app.state
         .db
-        .write(async move |c| {
-            c.execute_batch(&sql).await?;
+        .write(move |c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await
         .unwrap();
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    let c = app.state.db.read().await.unwrap();
+fn count(app: &TestApp, sql: &str) -> i64 {
+    let c = app.state.db.read().unwrap();
     monita::platform::db::query_i64(&c, sql, ())
-        .await
         .unwrap()
         .unwrap_or(0)
 }
@@ -124,7 +123,10 @@ async fn a_post_mortem_moves_from_none_to_draft_to_published_and_back() {
         (json!("published"), json!(2))
     );
     assert_eq!(
-        count(&app, "SELECT count(*) FROM outbox WHERE subject = 'Post-mortem: INC-1 API is down' AND attachment IS NOT NULL").await,
+        count(
+            &app,
+            "SELECT count(*) FROM outbox WHERE subject = 'Post-mortem: INC-1 API is down' AND attachment IS NOT NULL"
+        ),
         2
     );
 
@@ -161,8 +163,7 @@ async fn a_post_mortem_moves_from_none_to_draft_to_published_and_back() {
         count(
             &app,
             "SELECT count(*) FROM outbox WHERE subject = 'Post-mortem updated: INC-1 API is down'"
-        )
-        .await,
+        ),
         2
     );
 

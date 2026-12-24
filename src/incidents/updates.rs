@@ -16,26 +16,26 @@ pub fn allowed_labels(_origin: &str, closed: bool) -> &'static [&'static str] {
 /// two new failed checks to open the next incident, and a heartbeat gets a new deadline from now.
 /// Returns the event, so whoever heard "opened" also hears the end; `None` when the source's
 /// alerts are off, as they were when it opened.
-pub(super) async fn resolve_by_hand(
+pub(super) fn resolve_by_hand(
     c: &Connection,
     project_id: i64,
     incident_id: i64,
     now: i64,
     ended: Ended,
 ) -> anyhow::Result<Option<Event>> {
-    let (started, severity) = store::release_auto(c, incident_id, now).await?;
-    let item = store::items(c, incident_id).await?.into_iter().next();
+    let (started, severity) = store::release_auto(c, incident_id, now)?;
+    let item = store::items(c, incident_id)?.into_iter().next();
     if let Some(it) = &item
         && it.kind == super::SourceKind::Heartbeat
     {
-        crate::checks::rearm_heartbeat(c, it.id, now).await?;
+        crate::checks::rearm_heartbeat(c, it.id, now)?;
     }
     if let Some(it) = &item
-        && !crate::checks::alert_on(c, it.kind, it.id).await?
+        && !crate::checks::alert_on(c, it.kind, it.id)?
     {
         return Ok(None);
     }
-    let names = item_names_on(c, project_id).await?;
+    let names = item_names_on(c, project_id)?;
     let source_name = item
         .and_then(|it| names.into_iter().find(|(r, _)| *r == it).map(|(_, n)| n))
         .unwrap_or_else(|| "A deleted monitor or heartbeat".into());
@@ -66,12 +66,11 @@ pub async fn post_update(
     if !LABELS.contains(&label) {
         return Err(UpdateError::BadLabel);
     }
-    db.write(async |c| {
-        let Some((origin, resolved_at)) = store::origin_and_end(c, project_id, incident_id).await?
-        else {
+    db.write(|c| {
+        let Some((origin, resolved_at)) = store::origin_and_end(c, project_id, incident_id)? else {
             return Ok(Ok(false));
         };
-        if store::count_updates(c, incident_id).await? >= caps::UPDATES_PER_INCIDENT {
+        if store::count_updates(c, incident_id)? >= caps::UPDATES_PER_INCIDENT {
             return Ok(Err(UpdateError::TooManyUpdates));
         }
         if !allowed_labels(&origin, resolved_at.is_some()).contains(&label) {
@@ -86,15 +85,13 @@ pub async fn post_update(
             message,
             Some(author),
             now,
-        )
-        .await?;
+        )?;
         if label == "resolved"
             && origin == "auto"
             && resolved_at.is_none()
-            && let Some(ev) =
-                resolve_by_hand(c, project_id, incident_id, now, Ended::ByHand).await?
+            && let Some(ev) = resolve_by_hand(c, project_id, incident_id, now, Ended::ByHand)?
         {
-            crate::notify::send(c, &ev, base_url).await?;
+            crate::notify::send(c, &ev, base_url)?;
         }
         Ok(Ok(true))
     })

@@ -17,17 +17,15 @@ pub enum PinError {
 /// checked inside the write, so two pins at once cannot pass it together.
 pub async fn set(db: &Db, user_id: i64, project: &Project, on: bool) -> Result<(), PinError> {
     let done = db
-        .write(async |c| {
+        .write(|c| {
             if !on {
-                store::remove(c, user_id, project.id).await?;
+                store::remove(c, user_id, project.id)?;
                 return Ok(true);
             }
-            if !store::has(c, user_id, project.id).await?
-                && store::count(c, user_id).await? >= caps::PINS
-            {
+            if !store::has(c, user_id, project.id)? && store::count(c, user_id)? >= caps::PINS {
                 return Ok(false);
             }
-            store::add(c, user_id, project.id, now()).await?;
+            store::add(c, user_id, project.id, now())?;
             Ok(true)
         })
         .await?;
@@ -39,9 +37,9 @@ pub async fn set(db: &Db, user_id: i64, project: &Project, on: bool) -> Result<(
 }
 
 /// The viewer's pinned project ids. A key principal (`None`) has none.
-pub async fn ids(db: &Db, viewer: Option<i64>) -> anyhow::Result<Vec<i64>> {
+pub fn ids(db: &Db, viewer: Option<i64>) -> anyhow::Result<Vec<i64>> {
     match viewer {
-        Some(id) => store::ids(&db.read().await?, id).await,
+        Some(id) => store::ids(&db.read()?, id),
         None => Ok(Vec::new()),
     }
 }

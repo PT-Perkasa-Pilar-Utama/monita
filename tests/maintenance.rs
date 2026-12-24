@@ -12,9 +12,8 @@ use serde_json::{Value, json};
 
 const LIST: &str = "/api/ui/projects/payments/maintenance";
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -22,8 +21,8 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 async fn sql(app: &TestApp, sql: &str) {
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(sql).await?;
+        .write(|c| {
+            c.execute_batch(sql)?;
             Ok(())
         })
         .await
@@ -50,10 +49,7 @@ async fn setup(app: &TestApp, fails: i64) -> String {
 }
 
 async fn record(app: &TestApp, ok: bool, at: i64) {
-    let m = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     let result = CheckResult {
         checked_at: at,
         ok,
@@ -89,15 +85,15 @@ const SENT: &str = "SELECT count(*) FROM outbox";
 async fn a_window_holds_back_incidents_and_alerts_and_the_first_failure_after_it_opens_one() {
     let app = TestApp::spawn("test").await;
     let tl = setup(&app, 2).await;
-    let invite = count(&app, SENT).await;
+    let invite = count(&app, SENT);
     plan(&app, &tl, &["monitor:1"], "").await;
     let t = now() + 5;
     for i in 0..3 {
         record(&app, false, t + i).await;
     }
-    assert_eq!(count(&app, "SELECT count(*) FROM check_results").await, 3);
-    assert_eq!(count(&app, OPEN).await, 0, "no incident in the window");
-    assert_eq!(count(&app, SENT).await, invite, "no alert in the window");
+    assert_eq!(count(&app, "SELECT count(*) FROM check_results"), 3);
+    assert_eq!(count(&app, OPEN), 0, "no incident in the window");
+    assert_eq!(count(&app, SENT), invite, "no alert in the window");
 
     sql(
         &app,
@@ -106,11 +102,11 @@ async fn a_window_holds_back_incidents_and_alerts_and_the_first_failure_after_it
     .await;
     record(&app, false, t + 20).await;
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         1,
         "the streak kept counting, so one more failure opens it"
     );
-    assert!(count(&app, SENT).await > invite, "and the alert goes out");
+    assert!(count(&app, SENT) > invite, "and the alert goes out");
 }
 
 #[tokio::test]
@@ -119,11 +115,11 @@ async fn an_incident_open_before_the_window_stays_open_and_closes_as_usual() {
     let tl = setup(&app, 1).await;
     let t = now();
     record(&app, false, t - 100).await;
-    assert_eq!(count(&app, OPEN).await, 1);
-    let opened = count(&app, SENT).await;
+    assert_eq!(count(&app, OPEN), 1);
+    let opened = count(&app, SENT);
     plan(&app, &tl, &["monitor:1"], "").await;
     record(&app, false, t + 5).await;
-    assert_eq!(count(&app, OPEN).await, 1);
+    assert_eq!(count(&app, OPEN), 1);
 
     let status = json_of(app.get("/api/ui/public/payments/status", None).await).await;
     assert_eq!(
@@ -143,9 +139,9 @@ async fn an_incident_open_before_the_window_stays_open_and_closes_as_usual() {
     );
 
     record(&app, true, t + 6).await;
-    assert_eq!(count(&app, OPEN).await, 0);
+    assert_eq!(count(&app, OPEN), 0);
     assert!(
-        count(&app, SENT).await > opened,
+        count(&app, SENT) > opened,
         "the resolved alert still goes out"
     );
 }
@@ -159,7 +155,7 @@ async fn a_heartbeat_missed_in_a_window_opens_its_incident_when_the_window_ends(
         ..heartbeat::HeartbeatInput::default()
     };
     heartbeat::create(&app.state.db, 1, &input).await.unwrap();
-    let invite = count(&app, SENT).await;
+    let invite = count(&app, SENT);
     plan(&app, &tl, &["heartbeat:1"], "").await;
     let t = now() + 5;
     let end = t + 100;
@@ -169,30 +165,30 @@ async fn a_heartbeat_missed_in_a_window_opens_its_incident_when_the_window_ends(
     ))
     .await;
     let sweep = async |at: i64| {
-        let read = app.state.db.read().await.unwrap();
+        let read = app.state.db.read().unwrap();
         heartbeat::sweep_missed(&app.state.db, &read, common::BASE_URL, at)
             .await
             .unwrap()
     };
 
     sweep(t).await;
-    assert_eq!(count(&app, OPEN).await, 0);
+    assert_eq!(count(&app, OPEN), 0);
     assert_eq!(
-        count(&app, "SELECT deadline_at FROM heartbeats").await,
+        count(&app, "SELECT deadline_at FROM heartbeats"),
         t + 60,
         "the miss waits a minute, then is looked at again"
     );
     sweep(t + 60).await;
-    assert_eq!(count(&app, "SELECT deadline_at FROM heartbeats").await, end);
-    assert_eq!(count(&app, OPEN).await, 0);
+    assert_eq!(count(&app, "SELECT deadline_at FROM heartbeats"), end);
+    assert_eq!(count(&app, OPEN), 0);
 
     sweep(end).await;
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         1,
         "the job stayed silent past the window"
     );
-    assert!(count(&app, SENT).await > invite);
+    assert!(count(&app, SENT) > invite);
 }
 
 #[tokio::test]
@@ -208,12 +204,11 @@ async fn a_failure_reported_in_a_window_opens_its_incident_after_it_unless_the_j
     }
     plan(&app, &tl, &["heartbeat:1", "heartbeat:2"], "").await;
     let token = async |id: i64| {
-        let c = app.state.db.read().await.unwrap();
+        let c = app.state.db.read().unwrap();
         let mut rows = c
             .query("SELECT token FROM heartbeats WHERE id = ?1", [id])
-            .await
             .unwrap();
-        let t: String = rows.next().await.unwrap().unwrap().get(0).unwrap();
+        let t: String = rows.next().unwrap().get(0).unwrap();
         t
     };
     let ping = async |path: String| {
@@ -228,11 +223,11 @@ async fn a_failure_reported_in_a_window_opens_its_incident_after_it_unless_the_j
     let (backup, export) = (token(1).await, token(2).await);
     assert_eq!(ping(format!("/ping/{backup}/fail")).await, 200);
     assert_eq!(ping(format!("/ping/{export}/fail")).await, 200);
-    assert_eq!(count(&app, OPEN).await, 0, "nothing opens in the window");
+    assert_eq!(count(&app, OPEN), 0, "nothing opens in the window");
     // The export job recovers before the window ends; its next deadline is a period away.
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     assert_eq!(ping(format!("/ping/{export}")).await, 200);
-    let held = count(&app, "SELECT deadline_at FROM heartbeats WHERE id = 1").await;
+    let held = count(&app, "SELECT deadline_at FROM heartbeats WHERE id = 1");
     assert!(held <= now() + 60, "the failure is held, not lost: {held}");
 
     sql(
@@ -240,22 +235,21 @@ async fn a_failure_reported_in_a_window_opens_its_incident_after_it_unless_the_j
         &format!("UPDATE maintenance_windows SET ends_at = {}", now() - 1),
     )
     .await;
-    let read = app.state.db.read().await.unwrap();
+    let read = app.state.db.read().unwrap();
     heartbeat::sweep_missed(&app.state.db, &read, common::BASE_URL, now() + 61)
         .await
         .unwrap();
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         1,
         "the backup stayed failed past the window"
     );
     let cause: String = {
-        let c = app.state.db.read().await.unwrap();
+        let c = app.state.db.read().unwrap();
         let mut rows = c
             .query("SELECT cause FROM incidents WHERE resolved_at IS NULL", ())
-            .await
             .unwrap();
-        rows.next().await.unwrap().unwrap().get(0).unwrap()
+        rows.next().unwrap().get(0).unwrap()
     };
     assert_eq!(
         cause, "disk full",
@@ -265,8 +259,7 @@ async fn a_failure_reported_in_a_window_opens_its_incident_after_it_unless_the_j
         count(
             &app,
             "SELECT count(*) FROM incident_items WHERE source_id = 2"
-        )
-        .await,
+        ),
         0,
         "the export recovered in time"
     );
@@ -392,15 +385,14 @@ async fn resolving_by_hand_forgets_a_held_failure() {
     sql(&app, "UPDATE heartbeats SET held_cause = 'disk full'").await;
     app.state
         .db
-        .write(async |c| checks::rearm_heartbeat(c, 1, now()).await)
+        .write(|c| checks::rearm_heartbeat(c, 1, now()))
         .await
         .unwrap();
     assert_eq!(
         count(
             &app,
             "SELECT count(*) FROM heartbeats WHERE held_cause IS NULL"
-        )
-        .await,
+        ),
         1
     );
 }

@@ -50,9 +50,8 @@ async fn recorder() -> (String, Seen) {
     (format!("http://{addr}/health"), seen)
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -61,15 +60,14 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 async fn checks(app: &TestApp, n: i64) {
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
     for _ in 0..50 {
-        if count(app, "SELECT count(*) FROM check_results").await >= n {
+        if count(app, "SELECT count(*) FROM check_results") >= n {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
@@ -158,12 +156,11 @@ async fn a_monitor_sends_its_method_headers_and_body() {
         count(
             &app,
             "SELECT count(*) FROM check_results WHERE error LIKE '%t0ken%'"
-        )
-        .await,
+        ),
         0
     );
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results WHERE ok = 0").await,
+        count(&app, "SELECT count(*) FROM check_results WHERE ok = 0"),
         1
     );
     let public = app

@@ -42,14 +42,14 @@ fn ticket_alert(
 }
 
 /// AC-30.03: a new ticket from a reporter, to every ticket card that listens to new tickets.
-pub async fn send_ticket(
+pub fn send_ticket(
     c: &Connection,
     project_id: i64,
     number: i64,
     title: &str,
     base_url: &str,
 ) -> anyhow::Result<()> {
-    let Some((name, slug)) = crate::projects::name_slug(c, project_id).await? else {
+    let Some((name, slug)) = crate::projects::name_slug(c, project_id)? else {
         return Ok(());
     };
     let at = now();
@@ -62,7 +62,7 @@ pub async fn send_ticket(
         Vec::new(),
         format!("[TICKET] {name} / #{number} {title}"),
     );
-    cards::queue_alert(c, project_id, &slug, Listen::NewTickets, &msg).await?;
+    cards::queue_alert(c, project_id, &slug, Listen::NewTickets, &msg)?;
     Ok(())
 }
 
@@ -77,7 +77,7 @@ pub struct Moved<'a> {
 
 /// A column move, to every ticket card that listens to moves. A move to the same column sends
 /// nothing.
-pub async fn send_ticket_moved(
+pub fn send_ticket_moved(
     c: &Connection,
     project_id: i64,
     m: &Moved<'_>,
@@ -86,7 +86,7 @@ pub async fn send_ticket_moved(
     if m.from == m.to {
         return Ok(());
     }
-    let Some((name, slug)) = crate::projects::name_slug(c, project_id).await? else {
+    let Some((name, slug)) = crate::projects::name_slug(c, project_id)? else {
         return Ok(());
     };
     let at = now();
@@ -99,7 +99,7 @@ pub async fn send_ticket_moved(
     let facts = vec![("From", label(m.from).to_string()), ("To", to)];
     let title = format!("#{} {}", m.number, m.title);
     let msg = ticket_alert(&name, json, "Ticket moved", title, facts, subject);
-    cards::queue_alert(c, project_id, &slug, Listen::TicketMoves, &msg).await?;
+    cards::queue_alert(c, project_id, &slug, Listen::TicketMoves, &msg)?;
     Ok(())
 }
 

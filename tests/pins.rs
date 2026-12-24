@@ -34,9 +34,8 @@ async fn monitor(app: &TestApp, cookie: &str, slug: &str, name: &str) -> i64 {
     json_of(res).await["data"]["id"].as_i64().unwrap()
 }
 
-async fn rows(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn rows(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -268,7 +267,7 @@ async fn monitor_and_heartbeat_pins_lead_their_lists_and_the_overview_and_go_wit
         .await;
     assert!(res.status().is_success());
     assert_eq!(
-        rows(&app, "SELECT count(*) FROM monitor_pins").await,
+        rows(&app, "SELECT count(*) FROM monitor_pins"),
         5,
         "a deleted monitor takes its pin"
     );

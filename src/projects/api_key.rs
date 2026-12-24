@@ -99,13 +99,10 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<store::LiveKey,
     };
     let ip =
         crate::platform::caller_ip(&parts.headers, &parts.extensions, state.config.trust_proxy);
-    let conn = state.db.read().await.map_err(internal)?;
+    let conn = state.db.read().map_err(internal)?;
     // A wrong key is not limited: a key is 130 random bits, so guessing one is hopeless, and a
     // limit per address would lock out everyone behind that address (v1.1 Q45).
-    let Some(key) = store::find_live_key(&conn, &token::hash(raw.trim()))
-        .await
-        .map_err(internal)?
-    else {
+    let Some(key) = store::find_live_key(&conn, &token::hash(raw.trim())).map_err(internal)? else {
         return Err(unauthorized());
     };
     if let Some(list) = &key.project.ip_allowlist
@@ -118,7 +115,7 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<store::LiveKey,
         ));
     }
     // SEC-12: per-key limit, read from settings on each call.
-    let limit = crate::platform::settings::get_or(&conn, "rl_key_per_min", 120).await;
+    let limit = crate::platform::settings::get_or(&conn, "rl_key_per_min", 120);
     drop(conn);
     if let crate::platform::rate_limit::Verdict::Deny(retry) = state.limiter.hit(
         &format!("key:{}", key.id),
@@ -133,10 +130,7 @@ async fn authenticate(parts: &Parts, state: &AppState) -> Result<store::LiveKey,
     }
     let t = now();
     if key.last_used_at.is_none_or(|at| t - at >= 60)
-        && let Err(e) = state
-            .db
-            .write(async |c| store::touch_key(c, key.id, t).await)
-            .await
+        && let Err(e) = state.db.write(|c| store::touch_key(c, key.id, t)).await
     {
         tracing::warn!(key_id = key.id, error = %e, "could not record the key's last use");
     }

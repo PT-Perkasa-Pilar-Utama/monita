@@ -51,9 +51,8 @@ pub async fn reclassify(
     author: &super::Author,
     now: i64,
 ) -> anyhow::Result<bool> {
-    db.write(async |c| {
-        let Some((origin, resolved_at)) = store::origin_and_end(c, project_id, incident_id).await?
-        else {
+    db.write(|c| {
+        let Some((origin, resolved_at)) = store::origin_and_end(c, project_id, incident_id)? else {
             return Ok(false);
         };
         let closing = resolved_at.is_none() && class != Class::Counted;
@@ -73,20 +72,19 @@ pub async fn reclassify(
                 message,
                 Some(author),
                 now,
-            )
-            .await?;
+            )?;
             if origin == "auto" {
                 let ended = if class == Class::Planned {
                     Ended::Planned
                 } else {
                     Ended::FalseAlarm
                 };
-                if let Some(ev) = resolve_by_hand(c, project_id, incident_id, now, ended).await? {
-                    crate::notify::send(c, &ev, base_url).await?;
+                if let Some(ev) = resolve_by_hand(c, project_id, incident_id, now, ended)? {
+                    crate::notify::send(c, &ev, base_url)?;
                 }
             }
         }
-        store::set_class(c, incident_id, class.column(), by, now).await?;
+        store::set_class(c, incident_id, class.column(), by, now)?;
         Ok(true)
     })
     .await

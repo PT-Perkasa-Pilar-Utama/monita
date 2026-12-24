@@ -16,9 +16,8 @@ use serde_json::{Value, json};
 const ADMIN: &str = "/api/ui/admin/locations";
 const MONITORS: &str = "/api/ui/projects/payments/monitors";
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -26,8 +25,8 @@ async fn count(app: &TestApp, sql: &str) -> i64 {
 async fn sql(app: &TestApp, sql: &str) {
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(sql).await?;
+        .write(|c| {
+            c.execute_batch(sql)?;
             Ok(())
         })
         .await
@@ -102,8 +101,7 @@ async fn a_super_admin_adds_locations_and_the_token_shows_once() {
                 "SELECT count(*) FROM locations WHERE token_hash = '{}'",
                 monita::platform::token::hash(&token)
             )
-        )
-        .await,
+        ),
         1
     );
 
@@ -213,8 +211,7 @@ async fn the_probe_api_needs_the_token_and_hands_out_each_due_check_once() {
         count(
             &app,
             "SELECT count(*) FROM locations WHERE last_seen_at IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
 
@@ -298,10 +295,7 @@ async fn a_check_fails_only_when_the_quorum_of_places_agrees() {
     const RESULTS: &str = "/api/v1/probe/results";
     const OPEN: &str = "SELECT count(*) FROM incidents WHERE resolved_at IS NULL";
     let local = async |ok: bool| {
-        let m = checks::find_monitor(&app.state.db, 1, 1)
-            .await
-            .unwrap()
-            .unwrap();
+        let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
         let r = CheckResult {
             checked_at: now(),
             ok,
@@ -345,7 +339,7 @@ async fn a_check_fails_only_when_the_quorum_of_places_agrees() {
     );
     local(false).await;
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         0,
         "one of two places is short of a quorum of 2"
     );
@@ -364,23 +358,22 @@ async fn a_check_fails_only_when_the_quorum_of_places_agrees() {
         json!({ "stored": 1, "skipped": 1 })
     );
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         0,
         "a location's result feeds no verdict by itself"
     );
     local(false).await;
     assert_eq!(
-        count(&app, OPEN).await,
+        count(&app, OPEN),
         1,
         "this server's next check sees both places fail"
     );
     let cause: String = {
-        let c = app.state.db.read().await.unwrap();
+        let c = app.state.db.read().unwrap();
         let mut rows = c
             .query("SELECT cause FROM incidents WHERE resolved_at IS NULL", ())
-            .await
             .unwrap();
-        rows.next().await.unwrap().unwrap().get(0).unwrap()
+        rows.next().unwrap().get(0).unwrap()
     };
     assert!(
         cause.starts_with(
@@ -428,8 +421,7 @@ async fn deleting_a_location_drops_its_results_and_lowers_the_quorum() {
         count(
             &app,
             "SELECT count(*) FROM check_results WHERE location_id IS NOT NULL"
-        )
-        .await,
+        ),
         1
     );
 
@@ -446,18 +438,11 @@ async fn deleting_a_location_drops_its_results_and_lowers_the_quorum() {
         count(
             &app,
             "SELECT count(*) FROM check_results WHERE location_id IS NOT NULL"
-        )
-        .await,
+        ),
         0
     );
-    assert_eq!(
-        count(&app, "SELECT count(*) FROM monitor_locations").await,
-        0
-    );
-    assert_eq!(
-        count(&app, "SELECT quorum FROM monitors WHERE id = 1").await,
-        1
-    );
+    assert_eq!(count(&app, "SELECT count(*) FROM monitor_locations"), 0);
+    assert_eq!(count(&app, "SELECT quorum FROM monitors WHERE id = 1"), 1);
     let gone = probe(
         &app,
         Method::GET,
@@ -494,8 +479,7 @@ async fn the_probe_command_runs_a_location_check_and_reports_it() {
         stored = count(
             &app,
             "SELECT count(*) FROM check_results WHERE location_id IS NOT NULL AND ok = 1",
-        )
-        .await;
+        );
         if stored > 0 {
             break;
         }
@@ -525,10 +509,7 @@ async fn a_place_newest_result_is_the_latest_by_time_not_the_last_stored() {
         201
     );
     sql(&app, "UPDATE monitors SET next_check_at = 9999999999").await;
-    let m = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     let at = |checked_at, ok| CheckResult {
         checked_at,
         ok,
@@ -545,7 +526,7 @@ async fn a_place_newest_result_is_the_latest_by_time_not_the_last_stored() {
     checks::record_check(&app.state.db, BASE_URL, &m, &at(t - 60, false))
         .await
         .unwrap();
-    assert_eq!(count(&app, "SELECT count(*) FROM incidents").await, 0);
+    assert_eq!(count(&app, "SELECT count(*) FROM incidents"), 0);
     let detail = json_of(app.api_get(&format!("{MONITORS}/1"), Some(&tl)).await).await;
     assert_eq!(detail["data"]["places"][0]["last"][1], true);
 }
@@ -658,9 +639,7 @@ async fn a_new_token_stops_the_old_probe_and_waits_for_the_new_one() {
         count(
             &app,
             "SELECT count(*) FROM locations WHERE last_seen_at IS NOT NULL"
-        )
-        .await
-            == 1
+        ) == 1
     );
 
     let res = app
@@ -676,8 +655,7 @@ async fn a_new_token_stops_the_old_probe_and_waits_for_the_new_one() {
         count(
             &app,
             "SELECT count(*) FROM locations WHERE last_seen_at IS NULL"
-        )
-        .await,
+        ),
         1,
         "not running until the new probe calls"
     );
@@ -727,9 +705,7 @@ async fn a_long_poll_waits_while_nothing_is_due_and_answers_when_a_check_falls_d
         count(
             &app,
             "SELECT count(*) FROM locations WHERE last_seen_at IS NOT NULL"
-        )
-        .await
-            == 1,
+        ) == 1,
         "a held poll still counts as seen"
     );
 

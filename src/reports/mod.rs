@@ -19,32 +19,32 @@ pub use schedule::{
 use crate::{platform::db::Db, projects::Project};
 
 /// The summary report of `range`, as a PDF.
-pub async fn summary_pdf(
+pub fn summary_pdf(
     db: &Db,
     project: &Project,
     range: Range,
     now: i64,
     off: i64,
 ) -> anyhow::Result<Vec<u8>> {
-    summary::render(&summary::gather(db, project, range, now, off).await?)
+    summary::render(&summary::gather(db, project, range, now, off)?)
 }
 
 /// The report of the project's incident `id`, with its post-mortem as stored, as a PDF; `None`
 /// when the project has no such incident.
-pub async fn incident_pdf(
+pub fn incident_pdf(
     db: &Db,
     project: &Project,
     id: i64,
     now: i64,
     off: i64,
 ) -> anyhow::Result<Option<Vec<u8>>> {
-    let pm = postmortem::for_report(db, project.id, id).await?;
-    incident_pdf_with(db, project, id, pm.as_ref().map(|(t, d)| (t, *d)), now, off).await
+    let pm = postmortem::for_report(db, project.id, id)?;
+    incident_pdf_with(db, project, id, pm.as_ref().map(|(t, d)| (t, *d)), now, off)
 }
 
 /// The incident report with the given post-mortem text, `true` when it is a draft. A publish
 /// passes the text it is about to store.
-pub async fn incident_pdf_with(
+pub fn incident_pdf_with(
     db: &Db,
     project: &Project,
     id: i64,
@@ -52,7 +52,7 @@ pub async fn incident_pdf_with(
     now: i64,
     off: i64,
 ) -> anyhow::Result<Option<Vec<u8>>> {
-    match incident::gather(db, project, id, now, off).await? {
+    match incident::gather(db, project, id, now, off)? {
         Some(r) => Ok(Some(incident::render(&r, postmortem)?)),
         None => Ok(None),
     }

@@ -267,7 +267,6 @@ async fn check(
     match filing {
         Filing::Reporter { project } => {
             crate::tickets::check_report(&state.db, *project, &form.ref_id, &form.ticket())
-                .await
                 .map(Some)
         }
         Filing::Team => crate::tickets::check_filing(&form.stage, &form.ticket()).map(|()| None),

@@ -67,11 +67,11 @@ async fn summary(
     Query(q): Query<RangeQuery>,
     ViewerOffset(off): ViewerOffset,
 ) -> Result<Response, UiError> {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let t = now();
     let range = super::range_of(&q.period, &q.from, &q.to, t, off)
         .map_err(|e| UiError::field("from", e.to_string()))?;
-    let body = super::summary_pdf(&state.db, &p, range, t, off).await?;
+    let body = super::summary_pdf(&state.db, &p, range, t, off)?;
     Ok(pdf(&super::file_name(&p.slug, range, off), body))
 }
 
@@ -82,10 +82,8 @@ async fn incident(
     Path((slug, id)): Path<(String, i64)>,
     ViewerOffset(off): ViewerOffset,
 ) -> Result<Response, UiError> {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let body = super::incident_pdf(&state.db, &p, id, now(), off)
-        .await?
-        .ok_or(UiError::NotFound)?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let body = super::incident_pdf(&state.db, &p, id, now(), off)?.ok_or(UiError::NotFound)?;
     Ok(pdf(&format!("{}-inc-{id}.pdf", p.slug), body))
 }
 
@@ -95,8 +93,8 @@ async fn schedules(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    Ok(data(super::schedules(&state.db, p.id).await?))
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    Ok(data(super::schedules(&state.db, p.id)?))
 }
 
 #[derive(Deserialize, Default)]
@@ -115,7 +113,7 @@ async fn save_schedule(
     Path((slug, cadence)): Path<(String, String)>,
     Body(f): Body<ScheduleForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let cadence = Cadence::parse(&cadence).ok_or(UiError::NotFound)?;
     match super::save_schedule(&state.db, p.id, cadence, f.enabled, &f.emails, now()).await {
         Ok(()) => Ok(axum::http::StatusCode::NO_CONTENT.into_response()),

@@ -55,10 +55,7 @@ async fn pinging_this_machine_passes_or_names_the_sysctl_that_allows_it() {
             .status(),
         201
     );
-    let m = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     let r = checks::run_check(&app.state.db, &app.state.http, &m)
         .await
         .unwrap();
@@ -82,10 +79,8 @@ async fn the_rebuilt_monitors_table_keeps_its_rows_and_its_id_counter() {
             201
         );
     }
-    let c = app.state.db.read().await.unwrap();
-    let n = query_i64(&c, "SELECT count(*) FROM monitors WHERE kind = 'ping'", ())
-        .await
-        .unwrap();
+    let c = app.state.db.read().unwrap();
+    let n = query_i64(&c, "SELECT count(*) FROM monitors WHERE kind = 'ping'", ()).unwrap();
     assert_eq!(n, Some(2));
     // AUTOINCREMENT after the rebuild: a deleted id is never handed out again.
     drop(c);
@@ -104,11 +99,9 @@ async fn the_rebuilt_monitors_table_keeps_its_rows_and_its_id_counter() {
             .status(),
         201
     );
-    let c = app.state.db.read().await.unwrap();
+    let c = app.state.db.read().unwrap();
     assert_eq!(
-        query_i64(&c, "SELECT max(id) FROM monitors", ())
-            .await
-            .unwrap(),
+        query_i64(&c, "SELECT max(id) FROM monitors", ()).unwrap(),
         Some(3)
     );
 }

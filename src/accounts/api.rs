@@ -66,9 +66,9 @@ pub struct Me {
 }
 
 async fn me(State(state): State<AppState>, CurrentUser(user): CurrentUser) -> UiResult {
-    let utc_offset_min = crate::platform::settings::utc_offset(&state.db.read().await?).await?;
-    let two_factor = super::two_factor::status(&state.db, user.id).await?.on;
-    let avatar_at = super::settings::avatar_at(&state.db, user.id).await?;
+    let utc_offset_min = crate::platform::settings::utc_offset(&state.db.read()?)?;
+    let two_factor = super::two_factor::status(&state.db, user.id)?.on;
+    let avatar_at = super::settings::avatar_at(&state.db, user.id)?;
     Ok(data(Me {
         two_factor,
         avatar_at,
@@ -115,7 +115,7 @@ async fn logout(State(state): State<AppState>, headers: HeaderMap) -> UiResult {
 
 /// 200 while the link can set a password, 410 after.
 async fn invite(State(state): State<AppState>, Path(token): Path<String>) -> UiResult {
-    if super::invite_is_usable(&state.db, &token).await? {
+    if super::invite_is_usable(&state.db, &token)? {
         Ok(data(serde_json::json!({ "usable": true })))
     } else {
         Err(UiError::Gone(AccountError::InviteInvalid.to_string()))
@@ -134,7 +134,7 @@ async fn accept(
     Body(f): Body<InviteInput>,
 ) -> UiResult {
     // api-specs 02: a dead link is 410 before any other check.
-    if !super::invite_is_usable(&state.db, &token).await? {
+    if !super::invite_is_usable(&state.db, &token)? {
         return Err(UiError::Gone(AccountError::InviteInvalid.to_string()));
     }
     if f.password != f.password_confirm {

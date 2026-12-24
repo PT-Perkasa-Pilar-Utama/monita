@@ -222,7 +222,7 @@ async fn a_connect_link_fills_the_chat_and_alerts_carry_no_token() {
         .await;
     assert_eq!(tested.status(), 200);
     let rows = monita::platform::db::query_all(
-        &app.state.db.read().await.unwrap(),
+        &app.state.db.read().unwrap(),
         "SELECT channel, recipient, body FROM outbox WHERE channel = 'telegram'",
         (),
         |r| {
@@ -233,7 +233,6 @@ async fn a_connect_link_fills_the_chat_and_alerts_carry_no_token() {
             ))
         },
     )
-    .await
     .unwrap();
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].1, "4242");

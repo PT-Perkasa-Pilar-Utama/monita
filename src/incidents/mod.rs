@@ -160,23 +160,23 @@ pub enum ItemState {
 
 /// Down while an automatic incident is open, Issue while a manual one names the item,
 /// Maintenance while an active window covers it, else Up.
-pub async fn states_for(
+pub fn states_for(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<HashMap<(SourceKind, i64), ItemState>> {
-    let c = db.read().await?;
-    let mut out = store::states_for(&c, project_id).await?;
-    add_maintenance(&c, project_id, &mut out).await?;
+    let c = db.read()?;
+    let mut out = store::states_for(&c, project_id)?;
+    add_maintenance(&c, project_id, &mut out)?;
     Ok(out)
 }
 
 /// An incident outranks a window: one that was open when the window began still shows.
-async fn add_maintenance(
+fn add_maintenance(
     c: &Connection,
     project_id: i64,
     out: &mut HashMap<(SourceKind, i64), ItemState>,
 ) -> anyhow::Result<()> {
-    for w in crate::maintenance::active(c, project_id, crate::platform::now()).await? {
+    for w in crate::maintenance::active(c, project_id, crate::platform::now())? {
         for r in w.items {
             out.entry((r.kind, r.id)).or_insert(ItemState::Maintenance);
         }
@@ -187,37 +187,36 @@ async fn add_maintenance(
 /// What the team's own pages show: `states_for`, plus Down for a source that is down with no
 /// incident because its auto-incident is off. The public status page keeps `states_for`, so only
 /// an incident someone opened reaches visitors.
-pub async fn team_states_for(
+pub fn team_states_for(
     db: &Db,
     project_id: i64,
 ) -> anyhow::Result<HashMap<(SourceKind, i64), ItemState>> {
-    let c = db.read().await?;
-    let mut out = store::states_for(&c, project_id).await?;
-    let refs: Vec<ItemRef> = item_names_on(&c, project_id)
-        .await?
+    let c = db.read()?;
+    let mut out = store::states_for(&c, project_id)?;
+    let refs: Vec<ItemRef> = item_names_on(&c, project_id)?
         .into_iter()
         .map(|(r, _)| r)
         .collect();
-    for r in store::down_without_incident(&c, &refs).await? {
+    for r in store::down_without_incident(&c, &refs)? {
         out.insert((r.kind, r.id), ItemState::Down);
     }
-    add_maintenance(&c, project_id, &mut out).await?;
+    add_maintenance(&c, project_id, &mut out)?;
     Ok(out)
 }
 
 /// The projects that are down and the projects with an issue, as their cards show them: down
 /// when a source has an open automatic incident or is down with its incident switch off; an issue
 /// when a source is in an open manual incident and none is down. For the project list's filter.
-pub async fn troubled_projects(db: &Db) -> anyhow::Result<(Vec<i64>, Vec<i64>)> {
-    let c = db.read().await?;
-    let open = store::open_item_projects(&c).await?;
-    let quiet = store::down_sources_without_incident(&c).await?;
+pub fn troubled_projects(db: &Db) -> anyhow::Result<(Vec<i64>, Vec<i64>)> {
+    let c = db.read()?;
+    let open = store::open_item_projects(&c)?;
+    let quiet = store::down_sources_without_incident(&c)?;
     let mut down: Vec<i64> = open
         .iter()
         .filter(|(_, auto)| *auto)
         .map(|(p, _)| *p)
         .collect();
-    down.extend(crate::checks::projects_of(&c, &quiet).await?);
+    down.extend(crate::checks::projects_of(&c, &quiet)?);
     down.sort_unstable();
     down.dedup();
     let issue = open
@@ -229,50 +228,50 @@ pub async fn troubled_projects(db: &Db) -> anyhow::Result<(Vec<i64>, Vec<i64>)> 
 }
 
 /// Open incidents of a project, for the project's tab bar.
-pub async fn open_count(db: &Db, project_id: i64) -> anyhow::Result<i64> {
-    store::open_count(&db.read().await?, project_id).await
+pub fn open_count(db: &Db, project_id: i64) -> anyhow::Result<i64> {
+    store::open_count(&db.read()?, project_id)
 }
 
 pub use store::AcrossFilter;
 
 /// One page of incidents across every project (`owner` None) or the projects `owner` owns, with
 /// the page's search, filters and sort; and how many match in all.
-pub async fn across(
+pub fn across(
     db: &Db,
     owner: Option<i64>,
     f: &AcrossFilter<'_>,
     page: i64,
 ) -> anyhow::Result<(Vec<(i64, IncidentRow)>, i64)> {
-    let c = db.read().await?;
+    let c = db.read()?;
     let offset = (page.max(1) - 1).saturating_mul(crate::platform::caps::ACROSS_PAGE);
     Ok((
-        store::across(&c, owner, f, crate::platform::caps::ACROSS_PAGE, offset).await?,
-        store::count_across(&c, owner, f).await?,
+        store::across(&c, owner, f, crate::platform::caps::ACROSS_PAGE, offset)?,
+        store::count_across(&c, owner, f)?,
     ))
 }
 
 /// `open`: Some(true) open only, Some(false) resolved only, None both.
 /// The project's newest `caps::PROJECT_INCIDENTS` incidents: open, resolved or both, and open at some time in `range`.
-pub async fn list(
+pub fn list(
     db: &Db,
     project_id: i64,
     open: Option<bool>,
     range: (Option<i64>, Option<i64>),
 ) -> anyhow::Result<Vec<IncidentRow>> {
-    store::list(&db.read().await?, project_id, open, range).await
+    store::list(&db.read()?, project_id, open, range)
 }
 
-pub async fn find(
+pub fn find(
     db: &Db,
     project_id: i64,
     id: i64,
 ) -> anyhow::Result<Option<(IncidentRow, Vec<ItemRef>, Vec<UpdateRow>)>> {
-    let conn = db.read().await?;
-    let Some(incident) = store::find(&conn, project_id, id).await? else {
+    let conn = db.read()?;
+    let Some(incident) = store::find(&conn, project_id, id)? else {
         return Ok(None);
     };
-    let items = store::items(&conn, id).await?;
-    let updates = store::updates(&conn, id).await?;
+    let items = store::items(&conn, id)?;
+    let updates = store::updates(&conn, id)?;
     Ok(Some((incident, items, updates)))
 }
 
@@ -324,13 +323,12 @@ fn check_message(message: &str) -> Result<(), UpdateError> {
 
 /// Names of the project's monitors and heartbeats, for item lists and the manual form. Read
 /// through `checks`, so this module never reads its tables.
-pub async fn item_names(db: &Db, project_id: i64) -> anyhow::Result<Vec<(ItemRef, String)>> {
-    item_names_on(&db.read().await?, project_id).await
+pub fn item_names(db: &Db, project_id: i64) -> anyhow::Result<Vec<(ItemRef, String)>> {
+    item_names_on(&db.read()?, project_id)
 }
 
-async fn item_names_on(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(ItemRef, String)>> {
-    Ok(crate::checks::source_names(c, project_id)
-        .await?
+fn item_names_on(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(ItemRef, String)>> {
+    Ok(crate::checks::source_names(c, project_id)?
         .into_iter()
         .map(|(kind, id, name)| (ItemRef { kind, id }, name))
         .collect())
@@ -338,9 +336,9 @@ async fn item_names_on(c: &Connection, project_id: i64) -> anyhow::Result<Vec<(I
 
 /// Before a project is deleted, inside the same write: forgets its sources' fail streaks. Its
 /// incidents cascade with the project, so no alert goes out.
-pub async fn forget_sources(c: &Connection, sources: &[(SourceKind, i64)]) -> anyhow::Result<()> {
+pub fn forget_sources(c: &Connection, sources: &[(SourceKind, i64)]) -> anyhow::Result<()> {
     for (kind, id) in sources {
-        store::forget_source(c, *kind, *id).await?;
+        store::forget_source(c, *kind, *id)?;
     }
     Ok(())
 }

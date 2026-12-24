@@ -33,15 +33,15 @@ pub async fn read(
     off: i64,
 ) -> anyhow::Result<Overview> {
     let [monitors, heartbeats] = checks::summaries(db, project_id).await?;
-    let stages = tickets::stage_counts(db, project_id).await?;
+    let stages = tickets::stage_counts(db, project_id)?;
     let triage = stages
         .iter()
         .find(|(k, _)| k == "triage")
         .map_or(0, |(_, n)| *n);
-    let mut open = incidents::list(db, project_id, Some(true), (None, None)).await?;
+    let mut open = incidents::list(db, project_id, Some(true), (None, None))?;
     open.truncate(INCIDENTS);
-    let keys = super::list_keys(db, project_id).await?;
-    let chart = checks::series::project(db, project_id, viewer, now(), off).await?;
+    let keys = super::list_keys(db, project_id)?;
+    let chart = checks::series::project(db, project_id, viewer, now(), off)?;
     Ok(Overview {
         chart,
         monitors,

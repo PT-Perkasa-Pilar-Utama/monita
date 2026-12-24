@@ -76,14 +76,10 @@ async fn set(
     id: i64,
     on: bool,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, user, slug).await?;
+    let p = projects::find_for(&state.db, user, slug)?;
     let name = match kind {
-        SourceKind::Monitor => checks::find_monitor(&state.db, p.id, id)
-            .await?
-            .map(|m| m.name),
-        SourceKind::Heartbeat => checks::heartbeat::find(&state.db, p.id, id)
-            .await?
-            .map(|h| h.name),
+        SourceKind::Monitor => checks::find_monitor(&state.db, p.id, id)?.map(|m| m.name),
+        SourceKind::Heartbeat => checks::heartbeat::find(&state.db, p.id, id)?.map(|h| h.name),
     };
     let Some(name) = name else {
         return Err(UiError::NotFound);

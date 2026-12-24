@@ -70,12 +70,12 @@ fn answered(result: &anyhow::Result<()>) -> bool {
 /// Delivers due rows of both channels, `PARALLEL` at a time. Returns how many were sent.
 pub async fn deliver_due(state: &AppState) -> anyhow::Result<usize> {
     let t = now();
-    if !store::any_due(&state.db.read().await?, t).await? {
+    if !store::any_due(&state.db.read()?, t)? {
         return Ok(0);
     }
     let due = state
         .db
-        .write(async |c| store::claim_due(c, t, BATCH, t + LEASE_S).await)
+        .write(|c| store::claim_due(c, t, BATCH, t + LEASE_S))
         .await?;
     // A server that failed lately gets one row a pass, so dead servers cannot fill every slot
     // in front of other projects' alerts.
@@ -83,7 +83,7 @@ pub async fn deliver_due(state: &AppState) -> anyhow::Result<usize> {
     if !later.is_empty() {
         state
             .db
-            .write(async |c| store::defer(c, &later, t + DEFER_S).await)
+            .write(|c| store::defer(c, &later, t + DEFER_S))
             .await?;
     }
     let mut queue = due.into_iter();
@@ -178,9 +178,9 @@ fn hold_back_slow(
 /// Is `to` Monita's own sender address, which no user signs in with? Mail to it loops back to
 /// the mailbox that sent it, so it is dropped. A super admin who signs in with that address still
 /// gets their mail.
-async fn to_own_sender(state: &AppState, to: &str) -> anyhow::Result<bool> {
-    let c = state.db.read().await?;
-    let from = match crate::platform::settings::mail(&c).await? {
+fn to_own_sender(state: &AppState, to: &str) -> anyhow::Result<bool> {
+    let c = state.db.read()?;
+    let from = match crate::platform::settings::mail(&c)? {
         Some(m) => m.from,
         None => state.config.mail_from.clone(),
     };
@@ -190,20 +190,17 @@ async fn to_own_sender(state: &AppState, to: &str) -> anyhow::Result<bool> {
     if !from.email.to_string().eq_ignore_ascii_case(to.trim()) {
         return Ok(false);
     }
-    Ok(!crate::accounts::email_is_active_user(&c, to).await?)
+    Ok(!crate::accounts::email_is_active_user(&c, to)?)
 }
 
 /// Sends one row and records the outcome at once. Returns whether it was sent.
 async fn deliver_one(state: &AppState, row: store::OutboxRow) -> anyhow::Result<bool> {
-    if row.channel == "email" && to_own_sender(state, &row.recipient).await? {
+    if row.channel == "email" && to_own_sender(state, &row.recipient)? {
         tracing::info!(
             outbox_id = row.id,
             "email to Monita's own sender address dropped"
         );
-        state
-            .db
-            .write(async |c| store::delete(c, row.id).await)
-            .await?;
+        state.db.write(|c| store::delete(c, row.id)).await?;
         return Ok(false);
     }
     let send = async {
@@ -223,8 +220,7 @@ async fn deliver_one(state: &AppState, row: store::OutboxRow) -> anyhow::Result<
                     .await
             }
             "telegram" => {
-                let Some(url) =
-                    super::telegram::send_url(&state.db, &state.config.telegram_api).await?
+                let Some(url) = super::telegram::send_url(&state.db, &state.config.telegram_api)?
                 else {
                     anyhow::bail!("The global Telegram bot is not set");
                 };
@@ -251,7 +247,7 @@ async fn deliver_one(state: &AppState, row: store::OutboxRow) -> anyhow::Result<
     };
     state
         .db
-        .write(async |c| store::mark(c, row.id, &outcome, now()).await)
+        .write(|c| store::mark(c, row.id, &outcome, now()))
         .await?;
     Ok(result.is_ok())
 }

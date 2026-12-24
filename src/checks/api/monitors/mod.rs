@@ -75,12 +75,12 @@ async fn list(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let monitors = checks::list_monitors(&state.db, p.id).await?;
-    let states = incidents::team_states_for(&state.db, p.id).await?;
-    let mut days: HashMap<i64, Day> = overview::last_day(&state.db, p.id, now()).await?;
-    let pinned = checks::pins::ids(&state.db, user.pin_owner(), p.id, SourceKind::Monitor).await?;
-    let covered = crate::maintenance::covered(&state.db, p.id, now()).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let monitors = checks::list_monitors(&state.db, p.id)?;
+    let states = incidents::team_states_for(&state.db, p.id)?;
+    let mut days: HashMap<i64, Day> = overview::last_day(&state.db, p.id, now())?;
+    let pinned = checks::pins::ids(&state.db, user.pin_owner(), p.id, SourceKind::Monitor)?;
+    let covered = crate::maintenance::covered(&state.db, p.id, now())?;
     let state_of = |m: &Monitor| {
         checks::item_state(
             m.last.is_some(),
@@ -116,7 +116,7 @@ async fn paused(
     Path((slug, id)): Path<(String, i64)>,
     crate::platform::ui::Body(f): crate::platform::ui::Body<super::super::api::PausedInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     if !checks::set_paused(&state.db, p.id, SourceKind::Monitor, id, f.paused).await? {
         return Err(UiError::NotFound);
     }
@@ -147,20 +147,17 @@ async fn detail(
     Query(paging): Query<Paging>,
     crate::platform::ui::ViewerOffset(off): crate::platform::ui::ViewerOffset,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let m = checks::find_monitor(&state.db, p.id, id)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    let rows = checks::recent_checks(&state.db, id, paging.cursor(), PAGE).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let m = checks::find_monitor(&state.db, p.id, id)?.ok_or(UiError::NotFound)?;
+    let rows = checks::recent_checks(&state.db, id, paging.cursor(), PAGE)?;
     let older = (rows.len() as i64 == PAGE)
         .then(|| rows.last().map(|c| format!("{}.{}", c.checked_at, c.id)))
         .flatten();
-    let incident = incidents::team_states_for(&state.db, p.id)
-        .await?
+    let incident = incidents::team_states_for(&state.db, p.id)?
         .get(&(SourceKind::Monitor, id))
         .copied();
     let s = checks::item_state(m.last.is_some(), m.paused_at.is_some(), incident).0;
-    let insight = Insight::monitor(&state.db, &m, paging.range(), now(), off).await?;
+    let insight = Insight::monitor(&state.db, &m, paging.range(), now(), off)?;
     let last = match &m.last {
         Some(c) => (
             "Last check",
@@ -186,12 +183,12 @@ async fn detail(
         ),
         insight.incidents_stat(),
     ]);
-    let (location_ids, places) = checks::locations::places(&state.db, id).await?;
+    let (location_ids, places) = checks::locations::places(&state.db, id)?;
     let secret_name = match m.auth_secret_id {
-        Some(sid) => projects::secrets::name_of(&state.db.read().await?, p.id, sid).await?,
+        Some(sid) => projects::secrets::name_of(&state.db.read()?, p.id, sid)?,
         None => None,
     };
-    let maintenance = views::maintenance_of(&state.db, p.id, SourceKind::Monitor, id).await?;
+    let maintenance = views::maintenance_of(&state.db, p.id, SourceKind::Monitor, id)?;
     Ok(data(DetailView {
         maintenance,
         monitor: MonitorView {
@@ -231,7 +228,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<MonitorForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let input = MonitorInput::from(f);
     let errors = input.validate();
     if !errors.is_empty() {
@@ -249,7 +246,7 @@ async fn update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<MonitorForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let input = MonitorInput::from(f);
     let errors = input.validate();
     if !errors.is_empty() {
@@ -267,7 +264,7 @@ async fn delete(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     checks::delete_monitor(&state.db, &state.config.base_url, p.id, id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

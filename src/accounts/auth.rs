@@ -56,7 +56,7 @@ impl FromRequestParts<AppState> for CurrentUser {
         let user = if crate::platform::request_path(parts).starts_with(crate::projects::KEY_API) {
             crate::projects::key_user(parts, state).await?
         } else {
-            signed_in(parts, state).await?
+            signed_in(parts, state)?
         };
         if user.is_read_only() && !parts.method.is_safe() {
             if user.key.is_some() {
@@ -85,13 +85,14 @@ impl FromRequestParts<AppState> for AccountUser {
         parts: &mut Parts,
         state: &AppState,
     ) -> Result<Self, Self::Rejection> {
-        Ok(AccountUser(signed_in(parts, state).await?))
+        Ok(AccountUser(signed_in(parts, state)?))
     }
 }
 
 /// The user of the session cookie. Without a valid session a page request goes to `/login`, and
 /// an `/api/` request gets 401 in the JSON envelope.
-async fn signed_in(parts: &Parts, state: &AppState) -> Result<User, Response> {
+#[allow(clippy::result_large_err)] // the rejection axum asks for
+fn signed_in(parts: &Parts, state: &AppState) -> Result<User, Response> {
     let api = crate::platform::request_path(parts).starts_with("/api/");
     let to_login = || {
         if api {
@@ -106,9 +107,8 @@ async fn signed_in(parts: &Parts, state: &AppState) -> Result<User, Response> {
     let conn = state
         .db
         .read()
-        .await
         .map_err(|e| PageError::from(e).into_response())?;
-    match store::find_session_user(&conn, &token::hash(&raw), now()).await {
+    match store::find_session_user(&conn, &token::hash(&raw), now()) {
         Ok(Some(u)) => match Role::parse(&u.role) {
             Some(role) => Ok(User {
                 id: u.id,

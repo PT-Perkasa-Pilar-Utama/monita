@@ -30,22 +30,19 @@ async fn a_failure_inside_a_window_draws_a_band_not_a_failure() {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "INSERT INTO maintenance_windows (id, project_id, title, message, starts_at, ends_at, created_at) VALUES (1, 1, 'DNS move', '', {s}, {e}, {s});
                  INSERT INTO maintenance_items VALUES (1, 'monitor', 1);",
                 s = t - 120,
                 e = t + 3600,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await
         .unwrap();
-    let m = checks::find_monitor(&app.state.db, 1, 1)
-        .await
-        .unwrap()
-        .unwrap();
+    let m = checks::find_monitor(&app.state.db, 1, 1).unwrap().unwrap();
     let failed = CheckResult {
         checked_at: now(),
         ok: false,
@@ -81,14 +78,14 @@ async fn a_deleted_monitor_leaves_the_project_chart_and_the_pulse() {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "INSERT INTO incidents (id, project_id, origin, title, severity, started_at, resolved_at) VALUES (1, 1, 'auto', 'Search is down', 'critical', {s}, {e});
                  INSERT INTO incident_items VALUES (1, 'monitor', 2);",
                 s = t - 1800,
                 e = t - 600,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await

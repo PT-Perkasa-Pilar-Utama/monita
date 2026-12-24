@@ -34,7 +34,7 @@ async fn a_tech_lead_sees_their_own_projects_and_a_super_admin_sees_all() {
     app.project(&budi, "Search", "search").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO incidents (id, project_id, origin, title, severity, started_at) VALUES
                    (1, 1, 'manual', 'Slow checkout', 'warning', 100),
@@ -47,7 +47,7 @@ async fn a_tech_lead_sees_their_own_projects_and_a_super_admin_sees_all() {
                    (1, 2, 2, 'backlog', 'Sorted already', 'd', 2, 2),
                    (2, 1, 3, 'triage', 'Typo search', 'd', 3, 3);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -134,14 +134,14 @@ async fn both_incident_lists_keep_the_incidents_open_on_the_picked_days() {
     // 1790848800 = 2026-10-01 10:00, 1790985600 = 2026-10-03 00:00, 1790553600 = 2026-09-28 00:00.
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO incidents (id, project_id, origin, title, severity, started_at, resolved_at) VALUES
                    (1, 1, 'manual', 'Short blip', 'warning', 1790848800, 1790852400),
                    (2, 1, 'manual', 'Still open', 'critical', 1790985600, NULL),
                    (3, 1, 'manual', 'Long outage', 'critical', 1790553600, 1790942400);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await

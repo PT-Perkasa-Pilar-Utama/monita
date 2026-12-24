@@ -13,8 +13,8 @@ async fn sql(app: &TestApp, sql: &str) {
     let sql = sql.to_string();
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(&sql).await?;
+        .write(|c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await
@@ -47,9 +47,7 @@ async fn availability_counts_automatic_incidents_inside_each_period() {
         kind: SourceKind::Monitor,
         id: 1,
     };
-    let r = availability::report(&app.state.db, item, t - 40 * 86_400, t, 0)
-        .await
-        .unwrap();
+    let r = availability::report(&app.state.db, item, t - 40 * 86_400, t, 0).unwrap();
     let week = &r.periods[1];
     assert_eq!(week.label, "Last 7 days");
     assert_eq!(
@@ -82,9 +80,7 @@ async fn an_open_incident_makes_the_streak_down_since_it_started() {
         kind: SourceKind::Monitor,
         id: 1,
     };
-    let r = availability::report(&app.state.db, item, t - 86_400, t, 0)
-        .await
-        .unwrap();
+    let r = availability::report(&app.state.db, item, t - 86_400, t, 0).unwrap();
     assert!(r.streak.down);
     assert_eq!(r.streak.since, t - 600);
     assert_eq!(r.periods[1].downtime_s, 600);
@@ -100,10 +96,8 @@ async fn the_month_chart_reads_the_rollup_and_todays_checks() {
          INSERT INTO check_results (monitor_id, checked_at, ok, latency_ms) VALUES (1, {t}, 1, 80), (1, {t}, 0, 80);"
     ))
     .await;
-    let m = the_monitor(&app).await;
-    let s = series::monitor(&app.state.db, &m, Range::Month, t, 0)
-        .await
-        .unwrap();
+    let m = the_monitor(&app);
+    let s = series::monitor(&app.state.db, &m, Range::Month, t, 0).unwrap();
     assert_eq!((s.total, s.ok), (1442, 1440));
     assert_eq!(
         s.chart.fails.len(),
@@ -113,9 +107,8 @@ async fn the_month_chart_reads_the_rollup_and_todays_checks() {
     assert!(!s.chart.empty);
 }
 
-async fn the_monitor(app: &TestApp) -> monita::checks::Monitor {
+fn the_monitor(app: &TestApp) -> monita::checks::Monitor {
     monita::checks::find_monitor(&app.state.db, 1, 1)
-        .await
         .unwrap()
         .unwrap()
 }

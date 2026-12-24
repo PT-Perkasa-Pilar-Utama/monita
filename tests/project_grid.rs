@@ -37,7 +37,7 @@ async fn the_compact_view_shows_each_projects_card_state_100_a_page() {
     }
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES
                    (1, 1, 'A', 'https://x.invalid', 9999999999), (2, 2, 'B', 'https://x.invalid', 9999999999),
@@ -46,7 +46,7 @@ async fn the_compact_view_shows_each_projects_card_state_100_a_page() {
                    (1, 1, 'auto', 'A is down', 'critical', 1), (2, 2, 'manual', 'B is slow', 'warning', 1);
                  INSERT INTO incident_items VALUES (1, 'monitor', 1), (2, 'monitor', 2);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await

@@ -168,38 +168,36 @@ const MIGRATIONS: &[(i64, &str)] = &[
 ];
 
 pub async fn run(db: &Db) -> anyhow::Result<()> {
-    db.write(async |c| {
+    db.write(|c| {
         c.execute(
             "CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
             (),
         )
-        .await?;
+        ?;
         Ok(())
     })
     .await?;
 
     let mut applied_any = false;
     for &(version, sql) in MIGRATIONS {
-        let conn = db.read().await?;
+        let conn = db.read()?;
         let applied = query_i64(
             &conn,
             "SELECT count(*) FROM schema_migrations WHERE version = ?1",
             [version],
-        )
-        .await?
+        )?
         .unwrap_or(0);
         drop(conn);
         if applied > 0 {
             continue;
         }
         // Foreign keys off: a table rebuild drops a parent table, which would cascade otherwise.
-        db.write_without_fk(async |c| {
-            c.execute_batch(sql).await?;
+        db.write_without_fk(|c| {
+            c.execute_batch(sql)?;
             c.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, unixepoch())",
                 [version],
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await?;
@@ -209,15 +207,15 @@ pub async fn run(db: &Db) -> anyhow::Result<()> {
     // A migration runs with foreign keys off, so a broken reference would pass unseen. Checked
     // only after a migration ran: a full check reads every row, which slows a big database.
     if applied_any {
-        check_references(db).await?;
+        check_references(db)?;
     }
     Ok(())
 }
 
 /// Refuses to go on when a row points at a row that does not exist, and names the first ones.
-pub(crate) async fn check_references(db: &Db) -> anyhow::Result<()> {
+pub(crate) fn check_references(db: &Db) -> anyhow::Result<()> {
     let broken = crate::platform::db::query_all(
-        &db.read().await?,
+        &db.read()?,
         "SELECT \"table\", rowid, parent FROM pragma_foreign_key_check LIMIT 20",
         (),
         |r| {
@@ -229,8 +227,7 @@ pub(crate) async fn check_references(db: &Db) -> anyhow::Result<()> {
                 r.get::<String>(2)?
             ))
         },
-    )
-    .await?;
+    )?;
     if broken.is_empty() {
         return Ok(());
     }

@@ -62,12 +62,12 @@ pub struct Status {
     pub codes_left: i64,
 }
 
-pub async fn status(db: &Db, user_id: i64) -> anyhow::Result<Status> {
-    let c = db.read().await?;
-    let on = matches!(store::secrets(&c, user_id).await?, Some((Some(_), _, _)));
+pub fn status(db: &Db, user_id: i64) -> anyhow::Result<Status> {
+    let c = db.read()?;
+    let on = matches!(store::secrets(&c, user_id)?, Some((Some(_), _, _)));
     Ok(Status {
         on,
-        codes_left: store::codes_left(&c, user_id).await?,
+        codes_left: store::codes_left(&c, user_id)?,
     })
 }
 
@@ -83,11 +83,11 @@ pub struct Setup {
 /// A new secret and its `otpauth://` link, waiting for `confirm`.
 pub async fn start(db: &Db, user_id: i64, email: &str, now: i64) -> Result<Setup, TwoFactorError> {
     let secret = totp::new_secret();
-    db.write(async |c| {
-        if matches!(store::secrets(c, user_id).await?, Some((Some(_), _, _))) {
+    db.write(|c| {
+        if matches!(store::secrets(c, user_id)?, Some((Some(_), _, _))) {
             return Ok(Err(TwoFactorError::AlreadyOn));
         }
-        store::set_pending(c, user_id, &secret, now + PENDING_TTL_S).await?;
+        store::set_pending(c, user_id, &secret, now + PENDING_TTL_S)?;
         Ok(Ok(()))
     })
     .await??;
@@ -124,17 +124,17 @@ pub async fn confirm(
         .iter()
         .map(|c| token::hash(&recovery_key(c).unwrap_or_default()))
         .collect();
-    db.write(async |c| {
-        if matches!(store::secrets(c, user_id).await?, Some((Some(_), _, _))) {
+    db.write(|c| {
+        if matches!(store::secrets(c, user_id)?, Some((Some(_), _, _))) {
             return Ok(Err(TwoFactorError::AlreadyOn));
         }
-        let Some(pending) = store::pending(c, user_id, now).await? else {
+        let Some(pending) = store::pending(c, user_id, now)? else {
             return Ok(Err(TwoFactorError::NotPending));
         };
         let Some(step) = totp::check(&pending, code, now, None) else {
             return Ok(Err(TwoFactorError::WrongCode));
         };
-        store::enable(c, user_id, step, &hashes).await?;
+        store::enable(c, user_id, step, &hashes)?;
         Ok(Ok(()))
     })
     .await??;
@@ -142,21 +142,16 @@ pub async fn confirm(
 }
 
 /// A right time code (used once) or an unused recovery code (used up), on the caller's write.
-async fn spend_code(
-    c: &Connection,
-    user_id: i64,
-    code: &str,
-    now: i64,
-) -> Result<bool, TwoFactorError> {
-    let Some((Some(secret), _, last)) = store::secrets(c, user_id).await? else {
+fn spend_code(c: &Connection, user_id: i64, code: &str, now: i64) -> Result<bool, TwoFactorError> {
+    let Some((Some(secret), _, last)) = store::secrets(c, user_id)? else {
         return Err(TwoFactorError::NotOn);
     };
     if let Some(step) = totp::check(&secret, code, now, last) {
-        store::set_step(c, user_id, step).await?;
+        store::set_step(c, user_id, step)?;
         return Ok(true);
     }
     match recovery_key(code) {
-        Some(key) => Ok(store::use_recovery(c, user_id, &token::hash(&key), now).await?),
+        Some(key) => Ok(store::use_recovery(c, user_id, &token::hash(&key), now)?),
         None => Ok(false),
     }
 }
@@ -193,13 +188,13 @@ pub async fn turn_off(
     now: i64,
 ) -> Result<(), TwoFactorError> {
     // Checked inside the single writer, so requests sent at once cannot all pass it first.
-    db.write(async |c| {
+    db.write(|c| {
         if let Some(e) = spent(limiter, user_id, now) {
             return Ok(Err(e));
         }
-        match spend_code(c, user_id, code, now).await {
+        match spend_code(c, user_id, code, now) {
             Ok(true) => {
-                store::clear(c, user_id).await?;
+                store::clear(c, user_id)?;
                 Ok(Ok(()))
             }
             Ok(false) => {
@@ -214,18 +209,15 @@ pub async fn turn_off(
 }
 
 /// Whether the user must give a code after the password.
-pub async fn is_on(c: &Connection, user_id: i64) -> anyhow::Result<bool> {
-    Ok(matches!(
-        store::secrets(c, user_id).await?,
-        Some((Some(_), _, _))
-    ))
+pub fn is_on(c: &Connection, user_id: i64) -> anyhow::Result<bool> {
+    Ok(matches!(store::secrets(c, user_id)?, Some((Some(_), _, _))))
 }
 
 /// After a right password: a challenge for the code step. Returns the raw token, sent once.
 pub async fn challenge(db: &Db, user_id: i64, now: i64) -> anyhow::Result<String> {
     let raw = token::random_token();
     let hash = token::hash(&raw);
-    db.write(async |c| store::insert_challenge(c, &hash, user_id, now + CHALLENGE_TTL_S).await)
+    db.write(|c| store::insert_challenge(c, &hash, user_id, now + CHALLENGE_TTL_S))
         .await?;
     Ok(raw)
 }
@@ -240,31 +232,31 @@ pub async fn finish(
     now: i64,
 ) -> Result<i64, TwoFactorError> {
     let hash = token::hash(raw_challenge);
-    db.write(async |c| {
-        let Some((user_id, attempts)) = store::find_challenge(c, &hash, now).await? else {
+    db.write(|c| {
+        let Some((user_id, attempts)) = store::find_challenge(c, &hash, now)? else {
             return Ok(Err(TwoFactorError::ChallengeGone));
         };
         if let Some(e) = spent(limiter, user_id, now) {
             return Ok(Err(e));
         }
-        match spend_code(c, user_id, code, now).await {
+        match spend_code(c, user_id, code, now) {
             Ok(true) => {
-                store::delete_challenge(c, &hash).await?;
+                store::delete_challenge(c, &hash)?;
                 Ok(Ok(user_id))
             }
             Ok(false) if attempts + 1 >= MAX_ATTEMPTS => {
                 count_wrong(limiter, user_id, now);
-                store::delete_challenge(c, &hash).await?;
+                store::delete_challenge(c, &hash)?;
                 Ok(Err(TwoFactorError::ChallengeGone))
             }
             Ok(false) => {
                 count_wrong(limiter, user_id, now);
-                store::count_attempt(c, &hash).await?;
+                store::count_attempt(c, &hash)?;
                 Ok(Err(TwoFactorError::WrongCode))
             }
             // Turned off since the password step: sign in again with the password alone.
             Err(TwoFactorError::NotOn) => {
-                store::delete_challenge(c, &hash).await?;
+                store::delete_challenge(c, &hash)?;
                 Ok(Err(TwoFactorError::ChallengeGone))
             }
             Err(e) => Ok(Err(e)),

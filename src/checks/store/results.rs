@@ -17,7 +17,7 @@ pub struct CheckRow {
 }
 
 /// `location_id` None: this server ran it. `in_window`: an active maintenance window covered it.
-pub async fn insert_check(
+pub fn insert_check(
     c: &Connection,
     monitor_id: i64,
     location_id: Option<i64>,
@@ -28,11 +28,11 @@ pub async fn insert_check(
         "INSERT INTO check_results (monitor_id, checked_at, ok, status_code, latency_ms, error, location_id, in_window) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
         (monitor_id, r.checked_at, r.ok, r.status_code.map(i64::from), r.latency_ms, r.error.clone(), location_id, in_window),
     )
-    .await?;
+    ?;
     Ok(())
 }
 
-pub async fn recent_checks(
+pub fn recent_checks(
     c: &Connection,
     monitor_id: i64,
     since: i64,
@@ -58,5 +58,4 @@ pub async fn recent_checks(
             })
         },
     )
-    .await
 }

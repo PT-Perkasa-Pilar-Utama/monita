@@ -65,31 +65,29 @@ fn input(name: &str, url: &str) -> MonitorInput {
 async fn make_due(app: &TestApp) {
     app.state
         .db
-        .write(async |c| {
-            c.execute("UPDATE monitors SET next_check_at = 0", ())
-                .await?;
+        .write(|c| {
+            c.execute("UPDATE monitors SET next_check_at = 0", ())?;
             Ok(())
         })
         .await
         .unwrap();
 }
 
-async fn count(app: &TestApp, sql: &str) -> i64 {
-    query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn count(app: &TestApp, sql: &str) -> i64 {
+    query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
 
 async fn wait_for(app: &TestApp, sql: &str, at_least: i64) -> i64 {
     for _ in 0..50 {
-        let n = count(app, sql).await;
+        let n = count(app, sql);
         if n >= at_least {
             return n;
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    count(app, sql).await
+    count(app, sql)
 }
 
 async fn tl_project(app: &TestApp) -> String {
@@ -245,7 +243,7 @@ async fn tl_creates_a_monitor_and_bad_input_is_refused() {
     for f in ["name", "interval_s", "expected_status"] {
         assert!(fields[f].is_string(), "missing {f}");
     }
-    assert_eq!(count(&app, "SELECT count(*) FROM monitors").await, 1);
+    assert_eq!(count(&app, "SELECT count(*) FROM monitors"), 1);
 }
 
 #[tokio::test]
@@ -345,7 +343,7 @@ async fn a_checked_monitor_moves_one_interval_ahead() {
         .unwrap();
     make_due(&app).await;
     wait_for(&app, "SELECT count(*) FROM check_results", 1).await;
-    let next = count(&app, "SELECT next_check_at FROM monitors").await;
+    let next = count(&app, "SELECT next_check_at FROM monitors");
     let now = monita::platform::now();
     assert!(
         next > now + 50 && next <= now + 60,
@@ -353,7 +351,7 @@ async fn a_checked_monitor_moves_one_interval_ahead() {
     );
     tokio::time::sleep(Duration::from_millis(1500)).await;
     assert_eq!(
-        count(&app, "SELECT count(*) FROM check_results").await,
+        count(&app, "SELECT count(*) FROM check_results"),
         1,
         "not checked twice"
     );
@@ -372,10 +370,10 @@ async fn new_monitors_start_at_random_offsets_inside_their_interval() {
         };
         checks::create_monitor(&app.state.db, 1, &m).await.unwrap();
     }
-    let distinct = count(&app, "SELECT count(DISTINCT next_check_at) FROM monitors").await;
+    let distinct = count(&app, "SELECT count(DISTINCT next_check_at) FROM monitors");
     assert!(distinct >= 10, "only {distinct} distinct start times");
-    let min = count(&app, "SELECT min(next_check_at) FROM monitors").await;
-    let max = count(&app, "SELECT max(next_check_at) FROM monitors").await;
+    let min = count(&app, "SELECT min(next_check_at) FROM monitors");
+    let max = count(&app, "SELECT max(next_check_at) FROM monitors");
     assert!(min >= before && max < before + 301);
 }
 
@@ -456,7 +454,7 @@ async fn limits_page_is_for_super_admins_and_rejects_bad_values() {
     let set = app
         .state
         .db
-        .write(async |c| monita::platform::settings::set(c, "check_concurrency", 501).await)
+        .write(|c| monita::platform::settings::set(c, "check_concurrency", 501))
         .await;
     assert!(set.is_err(), "check_concurrency stops at 500");
 }
@@ -493,10 +491,7 @@ async fn a_passing_check_on_a_healthy_monitor_writes_no_incident_state() {
         wait_for(&app, "SELECT count(*) FROM check_results", 1).await,
         1
     );
-    assert_eq!(
-        count(&app, "SELECT count(*) FROM incident_sources").await,
-        0
-    );
+    assert_eq!(count(&app, "SELECT count(*) FROM incident_sources"), 0);
 }
 
 #[tokio::test]
@@ -506,18 +501,18 @@ async fn older_checks_keep_rows_that_share_a_second() {
     let t = monita::platform::now() - 60;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES (1, 1, 'API', 'https://x.invalid/', 9999999999)",
                 (),
             )
-            .await?;
+            ?;
             for _ in 0..26 {
                 c.execute(
                     "INSERT INTO check_results (monitor_id, checked_at, ok, error) VALUES (1, ?1, 0, 'row')",
                     [t],
                 )
-                .await?;
+                ?;
             }
             Ok(())
         })
@@ -563,5 +558,5 @@ async fn another_project_cannot_open_a_monitor_by_id() {
         )
         .await;
     assert_eq!(res.status(), 204, "a delete of nothing is a no-op");
-    assert_eq!(count(&app, "SELECT count(*) FROM monitors").await, 1);
+    assert_eq!(count(&app, "SELECT count(*) FROM monitors"), 1);
 }

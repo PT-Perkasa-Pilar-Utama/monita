@@ -46,12 +46,12 @@ pub struct ListAt<'a> {
 /// `page` counts from 1; a lower value reads page 1. `q` matches name, slug, owner email or
 /// description, ignoring ASCII case. `owner` is an owner's email, or empty for any. `page_size`
 /// is a cap from `platform::caps`: the list's, or the compact view's.
-pub async fn page_for(db: &Db, user: &User, at: &ListAt<'_>) -> anyhow::Result<ProjectPage> {
+pub fn page_for(db: &Db, user: &User, at: &ListAt<'_>) -> anyhow::Result<ProjectPage> {
     let q: String = at.q.trim().to_lowercase().chars().take(100).collect();
     let ids = match at.state {
         StateFilter::All => None,
         _ => {
-            let (down, issue) = crate::incidents::troubled_projects(db).await?;
+            let (down, issue) = crate::incidents::troubled_projects(db)?;
             Some(match at.state {
                 StateFilter::Down => store::Ids::Only(down),
                 StateFilter::Issue => store::Ids::Only(issue),
@@ -69,15 +69,15 @@ pub async fn page_for(db: &Db, user: &User, at: &ListAt<'_>) -> anyhow::Result<P
     };
     let page = at.page.max(1);
     let offset = (page - 1).saturating_mul(at.page_size);
-    let conn = db.read().await?;
+    let conn = db.read()?;
     Ok(ProjectPage {
-        total: store::count_matching(&conn, &f).await?,
-        projects: store::page_matching(&conn, &f, at.page_size, offset).await?,
+        total: store::count_matching(&conn, &f)?,
+        projects: store::page_matching(&conn, &f, at.page_size, offset)?,
         page,
     })
 }
 
 /// Emails that own a project, for a super admin's owner filter.
-pub async fn owner_emails(db: &Db) -> anyhow::Result<Vec<String>> {
-    store::owner_emails(&db.read().await?).await
+pub fn owner_emails(db: &Db) -> anyhow::Result<Vec<String>> {
+    store::owner_emails(&db.read()?)
 }

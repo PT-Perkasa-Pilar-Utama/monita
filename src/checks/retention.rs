@@ -20,9 +20,7 @@ const LAST_DAY: &str = "rollup_through";
 pub async fn run(db: &Db, now: i64) -> anyhow::Result<()> {
     let today = crate::platform::time::day_start(now);
     let yesterday = today - 86_400;
-    let last = settings::get_raw(&db.read().await?, LAST_DAY)
-        .await?
-        .and_then(|v| v.parse::<i64>().ok());
+    let last = settings::get_raw(&db.read()?, LAST_DAY)?.and_then(|v| v.parse::<i64>().ok());
     let first = last
         .map_or(yesterday, |l| l + 86_400)
         .max(yesterday - (BACKFILL_DAYS - 1) * 86_400);
@@ -30,22 +28,17 @@ pub async fn run(db: &Db, now: i64) -> anyhow::Result<()> {
     while day <= yesterday {
         rollup_day(db, day, now).await?;
         let d = day.to_string();
-        db.write(async |c| settings::set_raw(c, LAST_DAY, &d).await)
-            .await?;
+        db.write(|c| settings::set_raw(c, LAST_DAY, &d)).await?;
         day += 86_400;
     }
     let raw_cutoff = now - RAW_KEEP_S;
     let outbox_cutoff = now - OUTBOX_KEEP_S;
     // Small transactions: checks and pings queue on the one writer while each runs.
+    while db.write(|c| store::sweep_chunk(c, raw_cutoff)).await? > 0 {}
     while db
-        .write(async |c| store::sweep_chunk(c, raw_cutoff).await)
-        .await?
-        > 0
-    {}
-    while db
-        .write(async |c| {
-            let outbox = crate::notify::purge_delivered(c, outbox_cutoff, caps::JOB_BATCH).await?;
-            Ok(outbox + crate::accounts::purge_expired(c, now, caps::JOB_BATCH).await?)
+        .write(|c| {
+            let outbox = crate::notify::purge_delivered(c, outbox_cutoff, caps::JOB_BATCH)?;
+            Ok(outbox + crate::accounts::purge_expired(c, now, caps::JOB_BATCH)?)
         })
         .await?
         > 0
@@ -59,24 +52,23 @@ async fn rollup_day(db: &Db, day: i64, now: i64) -> anyhow::Result<()> {
     for kind in [SourceKind::Monitor, SourceKind::Heartbeat] {
         let mut after = 0;
         loop {
-            let conn = db.read().await?;
-            let ids = store::source_ids(&conn, kind, after, caps::JOB_BATCH).await?;
+            let conn = db.read()?;
+            let ids = store::source_ids(&conn, kind, after, caps::JOB_BATCH)?;
             let mut rows = Vec::with_capacity(ids.len());
             for &id in &ids {
                 let (total, ok, latency) = match kind {
-                    SourceKind::Monitor => store::check_counts(&conn, id, day).await?,
-                    SourceKind::Heartbeat => store::ping_counts(&conn, id, day).await?,
+                    SourceKind::Monitor => store::check_counts(&conn, id, day)?,
+                    SourceKind::Heartbeat => store::ping_counts(&conn, id, day)?,
                 };
                 let item = incidents::ItemRef { kind, id };
-                let spans = incidents::history::spans(&conn, item, day, day + 86_400, now).await?;
+                let spans = incidents::history::spans(&conn, item, day, day + 86_400, now)?;
                 let down = incidents::history::per_day(&spans, day, 1)[0];
                 rows.push((id, total, ok, down, latency));
             }
             drop(conn);
-            db.write(async |c| {
+            db.write(|c| {
                 for (id, total, ok, down, latency) in &rows {
-                    store::upsert_summary(c, kind, *id, &label, *total, *ok, *down, *latency)
-                        .await?;
+                    store::upsert_summary(c, kind, *id, &label, *total, *ok, *down, *latency)?;
                 }
                 Ok(())
             })

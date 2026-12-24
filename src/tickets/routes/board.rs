@@ -10,16 +10,16 @@ pub(super) async fn board(
     Path(slug): Path<String>,
     Query(q): Query<ColumnQuery>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     if let Some(stage) = q.stage()? {
         let page = q.page.unwrap_or(1);
-        let tickets = crate::tickets::column(&state.db, p.id, stage, page).await?;
-        let total = stage_total(&state, p.id, stage).await?;
+        let tickets = crate::tickets::column(&state.db, p.id, stage, page)?;
+        let total = stage_total(&state, p.id, stage)?;
         return Ok(data(
             serde_json::json!({ "tickets": tickets, "page": page, "total": total, "page_size": crate::platform::caps::TICKETS_PER_COLUMN }),
         ));
     }
-    let (tickets, rows) = crate::tickets::board(&state.db, p.id).await?;
+    let (tickets, rows) = crate::tickets::board(&state.db, p.id)?;
     Ok(data(
         serde_json::json!({ "tickets": tickets, "counts": counts(rows) }),
     ))
@@ -30,11 +30,9 @@ pub(super) async fn detail(
     CurrentUser(user): CurrentUser,
     Path((slug, number)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let ticket = crate::tickets::find(&state.db, p.id, number)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    let images = crate::tickets::images::list(&state.db.read().await?, p.id, number).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let ticket = crate::tickets::find(&state.db, p.id, number)?.ok_or(UiError::NotFound)?;
+    let images = crate::tickets::images::list(&state.db.read()?, p.id, number)?;
     Ok(data(TicketDetail { ticket, images }))
 }
 
@@ -52,7 +50,7 @@ pub(super) async fn image(
     CurrentUser(user): CurrentUser,
     Path((slug, number, id)): Path<(String, i64, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let (mime, image) = crate::tickets::images::open(&state, p.id, number, id)
         .await?
         .ok_or(UiError::NotFound)?;
@@ -100,7 +98,7 @@ pub(super) async fn move_stage(
     Path((slug, number)): Path<(String, i64)>,
     Body(f): Body<StageForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let reason = f.close_reason.as_deref().filter(|r| !r.is_empty());
     let base = &state.config.base_url;
     done(crate::tickets::move_stage(&state.db, base, p.id, number, &f.stage, reason).await?)
@@ -119,7 +117,7 @@ pub(super) async fn public_title(
     Path((slug, number)): Path<(String, i64)>,
     Body(f): Body<TitleForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     done(crate::tickets::set_public_title(&state.db, p.id, number, &f.public_title).await?)
 }
 
@@ -129,7 +127,7 @@ pub(super) async fn revoke_ref(
     CurrentUser(user): CurrentUser,
     Path((slug, number)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     done(crate::tickets::revoke_ref(&state.db, p.id, number).await?)
 }
 
@@ -147,7 +145,7 @@ pub(super) async fn issue_ref_id(
     Path(slug): Path<String>,
     Body(f): Body<RefIdForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let (ref_id, created_at) = crate::tickets::issue_ref_id(&state.db, p.id, f.single_use).await?;
     Ok(crate::platform::ui::created(serde_json::json!({
         "ref_id": ref_id,
@@ -163,7 +161,7 @@ pub(super) async fn file(
     Path(slug): Path<String>,
     req: Request,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let f = form::read(&state, Filing::Team, req).await?;
     // The team's form has no page address.
     let ticket = NewTicket {

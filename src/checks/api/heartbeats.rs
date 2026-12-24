@@ -104,10 +104,10 @@ async fn list(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let all = heartbeat::list(&state.db, p.id).await?;
-    let mut lasts = heartbeat::last_pings(&state.db, p.id).await?;
-    let states = incidents::team_states_for(&state.db, p.id).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let all = heartbeat::list(&state.db, p.id)?;
+    let mut lasts = heartbeat::last_pings(&state.db, p.id)?;
+    let states = incidents::team_states_for(&state.db, p.id)?;
     let state_of = |h: &Heartbeat| {
         h.state(states.get(&(SourceKind::Heartbeat, h.id)).copied())
             .0
@@ -115,9 +115,8 @@ async fn list(
     let kinds: Vec<&str> = all.iter().map(state_of).collect();
     let (kind, text) = overview::summary(&kinds, "heartbeat");
     let t = now();
-    let pinned =
-        super::super::pins::ids(&state.db, user.pin_owner(), p.id, SourceKind::Heartbeat).await?;
-    let covered = crate::maintenance::covered(&state.db, p.id, t).await?;
+    let pinned = super::super::pins::ids(&state.db, user.pin_owner(), p.id, SourceKind::Heartbeat)?;
+    let covered = crate::maintenance::covered(&state.db, p.id, t)?;
     Ok(data(ListView {
         heartbeats: all
             .into_iter()
@@ -156,21 +155,18 @@ async fn detail(
     Query(paging): Query<Paging>,
     crate::platform::ui::ViewerOffset(off): crate::platform::ui::ViewerOffset,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let hb = heartbeat::find(&state.db, p.id, id)
-        .await?
-        .ok_or(UiError::NotFound)?;
-    let pings = heartbeat::recent_pings(&state.db, id, paging.cursor()).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let hb = heartbeat::find(&state.db, p.id, id)?.ok_or(UiError::NotFound)?;
+    let pings = heartbeat::recent_pings(&state.db, id, paging.cursor())?;
     let older = (pings.len() as i64 == caps::PINGS_PAGE)
         .then(|| pings.last().map(|r| format!("{}.{}", r.received_at, r.id)))
         .flatten();
-    let incident = incidents::team_states_for(&state.db, p.id)
-        .await?
+    let incident = incidents::team_states_for(&state.db, p.id)?
         .get(&(SourceKind::Heartbeat, id))
         .copied();
     let s = hb.state(incident).0;
-    let insight = Insight::heartbeat(&state.db, &hb, paging.range(), now(), off).await?;
-    let newest = heartbeat::last_pings(&state.db, p.id).await?.remove(&id);
+    let insight = Insight::heartbeat(&state.db, &hb, paging.range(), now(), off)?;
+    let newest = heartbeat::last_pings(&state.db, p.id)?.remove(&id);
     let last = match &newest {
         Some(l) if l.ok => (
             "Last ping",
@@ -197,7 +193,7 @@ async fn detail(
         last,
         insight.incidents_stat(),
     ]);
-    let maintenance = views::maintenance_of(&state.db, p.id, SourceKind::Heartbeat, id).await?;
+    let maintenance = views::maintenance_of(&state.db, p.id, SourceKind::Heartbeat, id)?;
     Ok(data(DetailView {
         maintenance,
         ping_url: (!user.is_read_only())
@@ -245,7 +241,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<HeartbeatForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let input = HeartbeatInput::from(f);
     let errors = input.validate();
     if !errors.is_empty() {
@@ -263,7 +259,7 @@ async fn update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<HeartbeatForm>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let input = HeartbeatInput::from(f);
     let errors = input.validate();
     if !errors.is_empty() {
@@ -282,7 +278,7 @@ async fn paused(
     Path((slug, id)): Path<(String, i64)>,
     crate::platform::ui::Body(f): crate::platform::ui::Body<super::PausedInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     if !crate::checks::set_paused(&state.db, p.id, SourceKind::Heartbeat, id, f.paused).await? {
         return Err(crate::platform::ui::UiError::NotFound);
     }
@@ -294,7 +290,7 @@ async fn delete(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     heartbeat::delete(&state.db, &state.config.base_url, p.id, id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }

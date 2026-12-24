@@ -92,12 +92,11 @@ async fn supervisor(app: &TestApp) -> String {
     let cookie = app.tl("sari@x.co").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "UPDATE users SET role = 'supervisor' WHERE email = 'sari@x.co'",
                 (),
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await
@@ -113,10 +112,9 @@ async fn images_of(app: &TestApp, number: i64, cookie: &str) -> Vec<Value> {
         .clone()
 }
 
-async fn count(app: &TestApp, table: &str) -> i64 {
-    let c = app.state.db.read().await.unwrap();
+fn count(app: &TestApp, table: &str) -> i64 {
+    let c = app.state.db.read().unwrap();
     query_i64(&c, &format!("SELECT count(*) FROM {table}"), ())
-        .await
         .unwrap()
         .unwrap()
 }
@@ -263,7 +261,7 @@ async fn a_refused_image_names_its_reason_and_files_no_ticket() {
     let api = send(&app, API, &report_fields(&ref_id), &[b"GIF89a"], None).await;
     assert_eq!(api.status(), 400);
     assert_eq!(json_of(api).await["error"]["code"], "invalid_request");
-    assert_eq!(count(&app, "tickets").await, 0);
+    assert_eq!(count(&app, "tickets"), 0);
 }
 
 #[tokio::test]
@@ -288,7 +286,7 @@ async fn the_ref_id_and_the_fields_are_checked_before_an_image_is_kept() {
     assert!(json_of(untitled).await["error"]["fields"]["title"].is_string());
     let signed_out = send(&app, TEAM, &team_fields(), &[SHOT], None).await;
     assert_eq!(signed_out.status(), 401);
-    assert_eq!((count(&app, "ticket_images").await, files(&app)), (0, 0));
+    assert_eq!((count(&app, "ticket_images"), files(&app)), (0, 0));
 }
 
 /// The fields after an `images` part were not there when the ref ID was checked, and blank parts
@@ -324,7 +322,7 @@ async fn nothing_follows_the_images_and_blank_ones_count_too() {
         let said = json_of(res).await["error"]["message"].to_string();
         assert!(said.contains(reason), "{said}");
     }
-    assert_eq!(count(&app, "tickets").await, 0);
+    assert_eq!(count(&app, "tickets"), 0);
 }
 
 #[tokio::test]
@@ -342,7 +340,7 @@ async fn a_store_that_fails_files_no_ticket_and_says_so() {
     let api = send(&app, API, &report_fields(&ref_id), &[SHOT], None).await;
     assert_eq!(api.status(), 503);
     assert_eq!(json_of(api).await["error"]["code"], "storage_unavailable");
-    assert_eq!(count(&app, "tickets").await, 0);
+    assert_eq!(count(&app, "tickets"), 0);
 }
 
 #[tokio::test]
@@ -352,7 +350,7 @@ async fn images_leave_with_their_project_and_so_do_those_no_ticket_took() {
     send(&app, TEAM, &team_fields(), &[SHOT, PHOTO], Some(&tl)).await;
     // The second image is refused, so the first one waits for a ticket that never comes.
     send(&app, TEAM, &team_fields(), &[SHOT, b"GIF89a"], Some(&tl)).await;
-    assert_eq!((count(&app, "ticket_images").await, files(&app)), (3, 3));
+    assert_eq!((count(&app, "ticket_images"), files(&app)), (3, 3));
 
     let sweep = async |at: i64| {
         monita::tickets::images::sweep(&app.state, at)
@@ -362,18 +360,18 @@ async fn images_leave_with_their_project_and_so_do_those_no_ticket_took() {
     sweep(now()).await;
     assert_eq!(files(&app), 3, "a form may still be on its way");
     sweep(now() + 3_601).await;
-    assert_eq!((count(&app, "ticket_images").await, files(&app)), (2, 2));
+    assert_eq!((count(&app, "ticket_images"), files(&app)), (2, 2));
 
     app.state
         .db
-        .write(async |c| {
-            c.execute("DELETE FROM projects", ()).await?;
+        .write(|c| {
+            c.execute("DELETE FROM projects", ())?;
             Ok(())
         })
         .await
         .unwrap();
     sweep(now() + 3_601).await;
-    assert_eq!((count(&app, "ticket_images").await, files(&app)), (0, 0));
+    assert_eq!((count(&app, "ticket_images"), files(&app)), (0, 0));
 }
 
 #[tokio::test]
@@ -386,7 +384,7 @@ async fn images_count_toward_the_daily_cap_even_when_no_ticket_takes_them() {
         let res = send(&app, PUBLIC, &fields, &[WEBP; 5], None).await;
         assert!(refusal(res).await.contains("up to 4 images"));
     }
-    assert_eq!(count(&app, "ticket_images").await, 20);
+    assert_eq!(count(&app, "ticket_images"), 20);
     let over = send(&app, API, &fields, &[WEBP], None).await;
     assert_eq!(over.status(), 429);
     assert_eq!(json_of(over).await["error"]["code"], "daily_cap_reached");
@@ -602,8 +600,8 @@ async fn an_admin_sends_images_to_a_bucket_and_old_ones_still_open_after_a_chang
     // The clean-up reaches every place.
     app.state
         .db
-        .write(async |c| {
-            c.execute("DELETE FROM projects", ()).await?;
+        .write(|c| {
+            c.execute("DELETE FROM projects", ())?;
             Ok(())
         })
         .await

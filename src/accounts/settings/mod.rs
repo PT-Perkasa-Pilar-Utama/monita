@@ -53,7 +53,7 @@ pub async fn change_password(
     })?;
     let keep = token::hash(session_raw);
     let changed = db
-        .write(async |c| store::replace_password(c, user_id, &stored, &hash, &keep, at).await)
+        .write(|c| store::replace_password(c, user_id, &stored, &hash, &keep, at))
         .await?;
     // A change from another session landed between the check and this write.
     if !changed {
@@ -81,7 +81,7 @@ pub(crate) async fn check_current(
     {
         return Err(SettingsError::TooMany(retry));
     }
-    let stored = store::password_hash(&db.read().await?, user_id).await?;
+    let stored = store::password_hash(&db.read()?, user_id)?;
     let Some(stored) = stored else {
         return Err(SettingsError::WrongPassword);
     };
@@ -94,20 +94,20 @@ pub(crate) async fn check_current(
 /// Stores the picture from the form field, or removes it for an empty field.
 pub async fn set_avatar(db: &Db, user_id: i64, field: &str, at: i64) -> Result<(), SettingsError> {
     let picture = image::parse(field).map_err(SettingsError::BadPicture)?;
-    db.write(async |c| match picture {
-        Some(p) => store::set_avatar(c, user_id, p.mime, p.data, at).await,
-        None => store::remove_avatar(c, user_id, at).await,
+    db.write(|c| match picture {
+        Some(p) => store::set_avatar(c, user_id, p.mime, p.data, at),
+        None => store::remove_avatar(c, user_id, at),
     })
     .await?;
     Ok(())
 }
 
 /// The picture's type and bytes, for its own route.
-pub async fn avatar(db: &Db, user_id: i64) -> anyhow::Result<Option<(String, Vec<u8>)>> {
-    store::avatar(&db.read().await?, user_id).await
+pub fn avatar(db: &Db, user_id: i64) -> anyhow::Result<Option<(String, Vec<u8>)>> {
+    store::avatar(&db.read()?, user_id)
 }
 
 /// When the picture last changed, for its URL; `None` without one.
-pub async fn avatar_at(db: &Db, user_id: i64) -> anyhow::Result<Option<i64>> {
-    store::avatar_at(&db.read().await?, user_id).await
+pub fn avatar_at(db: &Db, user_id: i64) -> anyhow::Result<Option<i64>> {
+    store::avatar_at(&db.read()?, user_id)
 }

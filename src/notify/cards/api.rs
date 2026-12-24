@@ -69,8 +69,8 @@ async fn list(
     CurrentUser(user): CurrentUser,
     Path(slug): Path<String>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
-    let mut cards = super::list(&state.db, p.id).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
+    let mut cards = super::list(&state.db, p.id)?;
     if user.is_read_only() {
         for c in &mut cards {
             c.url = hidden(c.url.take());
@@ -121,7 +121,7 @@ async fn create(
     Path(slug): Path<String>,
     Body(f): Body<CardInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     let id = super::create(&state.db, p.id, &f.form()).await?;
     Ok(created(json!({ "id": id })))
 }
@@ -132,7 +132,7 @@ async fn update(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<CardInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::update(&state.db, p.id, id, &f.form()).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -142,7 +142,7 @@ async fn remove(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::delete(&state.db, p.id, id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -158,7 +158,7 @@ async fn set_enabled(
     Path((slug, id)): Path<(String, i64)>,
     Body(f): Body<EnabledInput>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     super::set_enabled(&state.db, p.id, id, f.enabled).await?;
     Ok(StatusCode::NO_CONTENT.into_response())
 }
@@ -172,7 +172,7 @@ async fn test(
     CurrentUser(user): CurrentUser,
     Path((slug, id)): Path<(String, i64)>,
 ) -> UiResult {
-    let p = projects::find_for(&state.db, &user, &slug).await?;
+    let p = projects::find_for(&state.db, &user, &slug)?;
     // Every press queues real sends that share the one outbox with every project's alerts.
     if let crate::platform::rate_limit::Verdict::Deny(retry) = state.limiter.hit(
         &format!("cardtest:{}", p.id),

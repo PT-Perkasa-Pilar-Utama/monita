@@ -36,24 +36,20 @@ fn is_due(at_s: i64, t: i64, last_day: Option<&str>, last_attempt: Option<i64>) 
         && last_attempt.is_none_or(|a| t - a >= RETRY_S)
 }
 
-async fn due(state: &AppState, job: &Job, t: i64) -> anyhow::Result<bool> {
-    let conn = state.db.read().await?;
-    let last_day = settings::get_raw(&conn, &format!("last_{}_day", job.name)).await?;
-    let last_attempt = settings::get_raw(&conn, &format!("last_{}_attempt_at", job.name))
-        .await?
+fn due(state: &AppState, job: &Job, t: i64) -> anyhow::Result<bool> {
+    let conn = state.db.read()?;
+    let last_day = settings::get_raw(&conn, &format!("last_{}_day", job.name))?;
+    let last_attempt = settings::get_raw(&conn, &format!("last_{}_attempt_at", job.name))?
         .and_then(|v| v.parse().ok());
     Ok(is_due(job.at_s, t, last_day.as_deref(), last_attempt))
 }
 
 async fn record(state: &AppState, key: String, value: String) -> anyhow::Result<()> {
-    state
-        .db
-        .write(async |c| settings::set_raw(c, &key, &value).await)
-        .await
+    state.db.write(|c| settings::set_raw(c, &key, &value)).await
 }
 
 async fn run_one(state: &AppState, job: &Job, t: i64) -> anyhow::Result<()> {
-    if !due(state, job, t).await? {
+    if !due(state, job, t)? {
         return Ok(());
     }
     match job.kind {

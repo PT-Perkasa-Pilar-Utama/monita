@@ -19,17 +19,17 @@ pub struct IncidentReport {
 }
 
 /// `None` when the project has no incident with this number.
-pub async fn gather(
+pub fn gather(
     db: &Db,
     project: &Project,
     id: i64,
     now: i64,
     off: i64,
 ) -> anyhow::Result<Option<IncidentReport>> {
-    let Some((incident, refs, updates)) = crate::incidents::find(db, project.id, id).await? else {
+    let Some((incident, refs, updates)) = crate::incidents::find(db, project.id, id)? else {
         return Ok(None);
     };
-    let names = crate::incidents::item_names(db, project.id).await?;
+    let names = crate::incidents::item_names(db, project.id)?;
     let items = refs
         .iter()
         .map(|r| {

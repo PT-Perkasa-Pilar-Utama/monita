@@ -28,20 +28,18 @@ fn title_and_cause(source: &Source, sig: &Signal) -> (String, String) {
 /// Applies one signal for a source. Idempotent for a repeated failure while down. A source with
 /// `auto_incident` off goes down and up without an incident; one with `alert` off returns no event,
 /// so nobody is told.
-pub async fn observe(
+pub fn observe(
     c: &Connection,
     source: &Source,
     sig: &Signal,
     now: i64,
 ) -> anyhow::Result<Option<Event>> {
-    let (state, open_id, down_since) = store::load_source(c, source.kind, source.id).await?;
+    let (state, open_id, down_since) = store::load_source(c, source.kind, source.id)?;
     let (mut next, mut effect) = engine::step(state, sig, source.fails_to_open);
     // Q18: an active maintenance window holds back the open and its alert. A monitor keeps its
     // streak, so its first failed check after the window opens the incident.
     if effect == Some(Effect::Open)
-        && crate::maintenance::covers(c, source.kind, source.id, now)
-            .await?
-            .is_some()
+        && crate::maintenance::covers(c, source.kind, source.id, now)?.is_some()
     {
         next.open = false;
         effect = None;
@@ -54,7 +52,7 @@ pub async fn observe(
             since = Some(now);
             let (title, cause) = title_and_cause(source, sig);
             if source.auto_incident {
-                let id = store::open_auto(c, source, &title, &cause, now).await?;
+                let id = store::open_auto(c, source, &title, &cause, now)?;
                 opened = Some(id);
                 Some(Event::Opened {
                     incident_id: id,
@@ -82,7 +80,7 @@ pub async fn observe(
             match (open_id, down_since) {
                 (Some(id), _) => {
                     // The opened alert went to the incident's severity; the source's may have changed since.
-                    let (started, severity) = store::resolve_auto(c, id, None, now).await?;
+                    let (started, severity) = store::resolve_auto(c, id, None, now)?;
                     Some(Event::Resolved {
                         incident_id: id,
                         project_id: source.project_id,
@@ -108,33 +106,29 @@ pub async fn observe(
     let next_since = if next.open { since } else { None };
     // A passing check on a healthy source changes nothing; skip the write.
     if (next, next_open_id, next_since) != (state, open_id, down_since) {
-        store::save_source(c, source.kind, source.id, next, next_open_id, next_since).await?;
+        store::save_source(c, source.kind, source.id, next, next_open_id, next_since)?;
     }
     Ok(event.filter(|_| source.alert))
 }
 
 /// A paused monitor or heartbeat closes its open automatic incident without an alert, and its
 /// streak starts over when it resumes (v1.1 Q38).
-pub async fn source_paused(c: &Connection, source: &Source, now: i64) -> anyhow::Result<()> {
-    let (_, open_id, _) = store::load_source(c, source.kind, source.id).await?;
+pub fn source_paused(c: &Connection, source: &Source, now: i64) -> anyhow::Result<()> {
+    let (_, open_id, _) = store::load_source(c, source.kind, source.id)?;
     if let Some(id) = open_id {
-        store::resolve_auto(c, id, Some("Paused by a tech lead."), now).await?;
+        store::resolve_auto(c, id, Some("Paused by a tech lead."), now)?;
     }
-    store::forget_source(c, source.kind, source.id).await
+    store::forget_source(c, source.kind, source.id)
 }
 
 /// A deleted monitor or heartbeat closes its open automatic incident, so nothing stays open forever.
 /// Returns the resolved event for the open incident, so whoever got "opened" also hears the end.
-pub async fn source_deleted(
-    c: &Connection,
-    source: &Source,
-    now: i64,
-) -> anyhow::Result<Option<Event>> {
-    let (_, open_id, _) = store::load_source(c, source.kind, source.id).await?;
+pub fn source_deleted(c: &Connection, source: &Source, now: i64) -> anyhow::Result<Option<Event>> {
+    let (_, open_id, _) = store::load_source(c, source.kind, source.id)?;
     let event = match open_id {
         Some(id) => {
             let message = "The monitor or heartbeat was deleted.";
-            let (started, severity) = store::resolve_auto(c, id, Some(message), now).await?;
+            let (started, severity) = store::resolve_auto(c, id, Some(message), now)?;
             Some(Event::Resolved {
                 incident_id: id,
                 project_id: source.project_id,
@@ -146,6 +140,6 @@ pub async fn source_deleted(
         }
         None => None,
     };
-    store::forget_source(c, source.kind, source.id).await?;
+    store::forget_source(c, source.kind, source.id)?;
     Ok(event.filter(|_| source.alert))
 }

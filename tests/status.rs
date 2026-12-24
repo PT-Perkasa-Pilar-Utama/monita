@@ -46,7 +46,7 @@ async fn setup(app: &TestApp) -> String {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "UPDATE monitors SET created_at = {old}, next_check_at = 9999999999;
                  INSERT INTO check_results (monitor_id, checked_at, ok) VALUES (1, {t}, 0), (2, {t}, 1);
@@ -61,7 +61,7 @@ async fn setup(app: &TestApp) -> String {
                 old = t - 200 * 86_400,
                 start = t - 600,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -194,16 +194,16 @@ async fn hidden_incidents_do_not_push_public_ones_off_the_page() {
     let t = now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             for i in 0..200 {
                 c.execute(
                     "INSERT INTO incidents (project_id, origin, title, severity, started_at) VALUES (1, 'manual', 'Hidden', 'warning', ?1)",
                     [t - i],
                 )
-                .await?;
+                ?;
                 let id = c.last_insert_rowid();
                 c.execute("INSERT INTO incident_items VALUES (?1, 'monitor', 2)", [id])
-                    .await?;
+                    ?;
             }
             Ok(())
         })
@@ -248,8 +248,8 @@ async fn sql(app: &TestApp, sql: &str) {
     let sql = sql.to_string();
     app.state
         .db
-        .write(async |c| {
-            c.execute_batch(&sql).await?;
+        .write(|c| {
+            c.execute_batch(&sql)?;
             Ok(())
         })
         .await
@@ -419,7 +419,7 @@ async fn public_incidents_come_three_months_at_a_time_each_in_the_month_it_start
     let month_start = monita::platform::time::month_start_at(now(), 0);
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "INSERT INTO incidents (id, project_id, origin, title, severity, started_at, resolved_at) VALUES
                    (3, 1, 'auto', 'Started on the first', 'warning', {month_start}, {end}),
@@ -429,7 +429,7 @@ async fn public_incidents_come_three_months_at_a_time_each_in_the_month_it_start
                 before = month_start - 1,
                 before_end = month_start + 30,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await

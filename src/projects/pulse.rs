@@ -82,10 +82,9 @@ pub async fn pulse(db: &Db, project_id: i64, off: i64) -> anyhow::Result<Pulse> 
     let t = now();
     let [monitors, heartbeats] = crate::checks::summaries(db, project_id).await?;
     // A deleted monitor's or heartbeat's incidents stay in the list but leave the bars.
-    let live = crate::checks::series::source_keys(db, project_id).await?;
+    let live = crate::checks::series::source_keys(db, project_id)?;
     let spans: Vec<(i64, i64)> =
-        crate::incidents::history::intervals(db, project_id, t - HOURS * 3600, t)
-            .await?
+        crate::incidents::history::intervals(db, project_id, t - HOURS * 3600, t)?
             .into_iter()
             .filter(|(k, _)| live.contains(k))
             .flat_map(|(_, s)| s)
@@ -98,8 +97,8 @@ pub async fn pulse(db: &Db, project_id: i64, off: i64) -> anyhow::Result<Pulse> 
             t,
             off,
         ),
-        incidents: crate::incidents::open_count(db, project_id).await?,
-        tickets: crate::tickets::open_count(db, project_id).await?,
+        incidents: crate::incidents::open_count(db, project_id)?,
+        tickets: crate::tickets::open_count(db, project_id)?,
         monitors,
         heartbeats,
     })

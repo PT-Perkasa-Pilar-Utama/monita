@@ -5,37 +5,33 @@ use super::*;
 #[tokio::test]
 async fn migrations_apply_once_and_rerun_cleanly() {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
     run(&db).await.unwrap();
     run(&db).await.unwrap();
-    let conn = db.read().await.unwrap();
-    let n = query_i64(&conn, "SELECT count(*) FROM schema_migrations", ())
-        .await
-        .unwrap();
+    let conn = db.read().unwrap();
+    let n = query_i64(&conn, "SELECT count(*) FROM schema_migrations", ()).unwrap();
     assert_eq!(n, Some(MIGRATIONS.len() as i64));
-    let settings = query_i64(&conn, "SELECT count(*) FROM settings", ())
-        .await
-        .unwrap();
+    let settings = query_i64(&conn, "SELECT count(*) FROM settings", ()).unwrap();
     assert_eq!(settings, Some(crate::platform::settings::KEYS.len() as i64));
 }
 
 #[tokio::test]
 async fn the_id_rebuild_keeps_rows_and_cascades_and_never_reuses_an_id() {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
-    db.write(async |c| {
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
+    db.write(|c| {
         c.execute(
             "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
             (),
         )
-        .await?;
+        ?;
         for &(version, sql) in &MIGRATIONS[..2] {
-            c.execute_batch(sql).await?;
+            c.execute_batch(sql)?;
             c.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, 0)",
                 [version],
             )
-            .await?;
+            ?;
         }
         c.execute_batch(
             "INSERT INTO users (id, email, role) VALUES (1, 'a@x.co', 'tl');
@@ -46,25 +42,25 @@ async fn the_id_rebuild_keeps_rows_and_cascades_and_never_reuses_an_id() {
              DELETE FROM monitors WHERE id = 2;
              INSERT INTO check_results (monitor_id, checked_at, ok) VALUES (1, 1, 1);",
         )
-        .await?;
+        ?;
         Ok(())
     })
     .await
     .unwrap();
     run(&db).await.unwrap();
-    let count = async |sql: &str| query_i64(&db.read().await.unwrap(), sql, ()).await.unwrap();
+    let count = async |sql: &str| query_i64(&db.read().unwrap(), sql, ()).unwrap();
     assert_eq!(
         count("SELECT count(*) FROM check_results").await,
         Some(1),
         "rows survive"
     );
-    db.write(async |c| {
+    db.write(|c| {
         c.execute(
             "INSERT INTO monitors (project_id, name, url, next_check_at) VALUES (1, 'C', 'https://c', 0)",
             (),
         )
-        .await?;
-        c.execute("DELETE FROM monitors WHERE id = 1", ()).await?;
+        ?;
+        c.execute("DELETE FROM monitors WHERE id = 1", ())?;
         Ok(())
     })
     .await
@@ -80,23 +76,23 @@ async fn the_id_rebuild_keeps_rows_and_cascades_and_never_reuses_an_id() {
         "delete still cascades"
     );
     let four = db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO monitors (project_id, name, url, next_check_at, fails_to_open) VALUES (1, 'D', 'https://d', 0, 4)",
                 (),
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await;
     assert!(four.is_ok(), "any count from 1 to 99: {four:?}");
     let hundred = db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO monitors (project_id, name, url, next_check_at, fails_to_open) VALUES (1, 'E', 'https://e', 0, 100)",
                 (),
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await;
@@ -106,27 +102,26 @@ async fn the_id_rebuild_keeps_rows_and_cascades_and_never_reuses_an_id() {
 #[tokio::test]
 async fn ticket_stage_and_close_reason_must_agree() {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
     run(&db).await.unwrap();
     let setup = db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO users (id, email, role) VALUES (1, 'a@x', 'tl');
                  INSERT INTO projects (id, owner_id, name, slug) VALUES (1, 1, 'P', 'p');
                  INSERT INTO ref_ids (id, project_id, token_hash) VALUES (1, 1, 'h');",
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await;
     assert!(setup.is_ok(), "{setup:?}");
     let bad = db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO tickets (project_id, number, ref_id, title, description, stage) VALUES (1, 1, 1, 't', 'd', 'done')",
                 (),
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await;
@@ -136,20 +131,20 @@ async fn ticket_stage_and_close_reason_must_agree() {
 #[tokio::test]
 async fn ticket_alerts_keep_the_warning_webhook_a_project_had_on() {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
-    db.write_without_fk(async |c| {
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
+    db.write_without_fk(|c| {
         c.execute(
             "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
             (),
         )
-        .await?;
+        ?;
         for &(version, sql) in &MIGRATIONS[..6] {
-            c.execute_batch(sql).await?;
+            c.execute_batch(sql)?;
             c.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, 0)",
                 [version],
             )
-            .await?;
+            ?;
         }
         c.execute_batch(
             "INSERT INTO users (id, email, role) VALUES (1, 'a@x.co', 'tl');
@@ -157,7 +152,7 @@ async fn ticket_alerts_keep_the_warning_webhook_a_project_had_on() {
              INSERT INTO alert_routes (project_id, severity, webhook_url, use_webhook) VALUES
                (1, 'warning', 'https://hook/on', 1), (2, 'warning', 'https://hook/off', 0);",
         )
-        .await?;
+        ?;
         Ok(())
     })
     .await
@@ -165,12 +160,11 @@ async fn ticket_alerts_keep_the_warning_webhook_a_project_had_on() {
     // Migration 7 alone: migration 39 drops ticket_alerts.
     apply(&db, 6..7).await;
     let rows = crate::platform::db::query_all(
-        &db.read().await.unwrap(),
+        &db.read().unwrap(),
         "SELECT project_id, digest, coalesce(webhook_url, ''), use_webhook FROM ticket_alerts ORDER BY project_id",
         (),
         |r| Ok((r.get::<i64>(0)?, r.get::<i64>(1)?, r.get::<String>(2)?, r.get::<i64>(3)?)),
     )
-    .await
     .unwrap();
     assert_eq!(
         rows,
@@ -185,7 +179,7 @@ async fn ticket_alerts_keep_the_warning_webhook_a_project_had_on() {
 /// A database with the first `n` migrations, as an older Monita left it.
 async fn at(n: usize) -> (tempfile::TempDir, Db) {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
     exec(
         &db,
         "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, applied_at INTEGER NOT NULL)",
@@ -197,14 +191,13 @@ async fn at(n: usize) -> (tempfile::TempDir, Db) {
 
 /// Applies the migrations in `range` as `run` would.
 async fn apply(db: &Db, range: std::ops::Range<usize>) {
-    db.write_without_fk(async |c| {
+    db.write_without_fk(|c| {
         for &(version, sql) in &MIGRATIONS[range.clone()] {
-            c.execute_batch(sql).await?;
+            c.execute_batch(sql)?;
             c.execute(
                 "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, 0)",
                 [version],
-            )
-            .await?;
+            )?;
         }
         Ok(())
     })
@@ -213,18 +206,16 @@ async fn apply(db: &Db, range: std::ops::Range<usize>) {
 }
 
 async fn exec(db: &Db, sql: &str) {
-    db.write_without_fk(async |c| {
-        c.execute_batch(sql).await?;
+    db.write_without_fk(|c| {
+        c.execute_batch(sql)?;
         Ok(())
     })
     .await
     .unwrap();
 }
 
-async fn strings(db: &Db, sql: &str) -> Vec<String> {
-    crate::platform::db::query_all(&db.read().await.unwrap(), sql, (), |r| r.get::<String>(0))
-        .await
-        .unwrap()
+fn strings(db: &Db, sql: &str) -> Vec<String> {
+    crate::platform::db::query_all(&db.read().unwrap(), sql, (), |r| r.get::<String>(0)).unwrap()
 }
 
 /// Migration 23: a route that sent nothing gets the owner's email; a webhook-only route and a
@@ -247,8 +238,7 @@ async fn migration_23_gives_silent_routes_the_owners_email() {
         strings(
             &db,
             "SELECT emails FROM alert_routes ORDER BY project_id, severity"
-        )
-        .await,
+        ),
         [
             "rina@x.co",
             "rina@x.co",
@@ -277,8 +267,7 @@ async fn migration_33_unticks_webhooks_without_a_url() {
         strings(
             &db,
             "SELECT severity || ' ' || use_webhook FROM alert_routes ORDER BY severity"
-        )
-        .await,
+        ),
         ["critical 0", "warning 1"]
     );
 }
@@ -301,12 +290,11 @@ async fn migration_36_keeps_routes_and_outbox_rows_and_takes_the_bot() {
         strings(
             &db,
             "SELECT id || ' ' || emails || ' ' || use_webhook || ' ' || enabled || ' ' || webhook_format || ' ' || webhook_key FROM alert_routes"
-        )
-        .await,
+        ),
         ["7 a@x.co 1 0 telegram -100"]
     );
     assert_eq!(
-        strings(&db, "SELECT CAST(sent_at AS TEXT) FROM outbox WHERE id = 9").await,
+        strings(&db, "SELECT CAST(sent_at AS TEXT) FROM outbox WHERE id = 9"),
         ["6"]
     );
     exec(
@@ -344,7 +332,7 @@ async fn migration_37_turns_routes_into_cards() {
            || ' [' || replace(emails, char(10), ',') || '] ' || coalesce(url, '-') || ' ' || coalesce(key, '-')
          FROM alert_cards ORDER BY project_id, kind <> 'owner_email', id",
     )
-    .await;
+    ;
     assert_eq!(
         cards,
         [
@@ -370,7 +358,6 @@ async fn migration_37_turns_routes_into_cards() {
             &db,
             "SELECT name FROM sqlite_master WHERE name = 'alert_routes'"
         )
-        .await
         .is_empty()
     );
     exec(
@@ -407,7 +394,7 @@ async fn migration_39_turns_ticket_alerts_into_cards() {
            || ' n' || new_tickets || ' m' || ticket_moves || ' on' || enabled || ' ' || coalesce(key, '-')
          FROM alert_cards ORDER BY project_id, id",
     )
-    .await;
+    ;
     assert_eq!(
         cards,
         [
@@ -436,8 +423,7 @@ async fn migration_39_turns_ticket_alerts_into_cards() {
         strings(
             &db,
             "SELECT CAST(id AS TEXT) FROM alert_cards WHERE project_id = 1 AND kind = 'discord'"
-        )
-        .await,
+        ),
         ["42"]
     );
     assert!(
@@ -445,7 +431,6 @@ async fn migration_39_turns_ticket_alerts_into_cards() {
             &db,
             "SELECT name FROM sqlite_master WHERE name = 'ticket_alerts'"
         )
-        .await
         .is_empty()
     );
 }
@@ -472,8 +457,7 @@ async fn migration_49_proves_the_chats_cards_already_use() {
         strings(
             &db,
             "SELECT project_id || ' ' || chat_id FROM telegram_chats ORDER BY project_id, chat_id"
-        )
-        .await,
+        ),
         ["1 -100", "2 -200"],
         "one row a chat, for its own project, and none for a card with its own bot"
     );
@@ -482,21 +466,18 @@ async fn migration_49_proves_the_chats_cards_already_use() {
 #[tokio::test]
 async fn a_broken_reference_after_migrating_stops_the_start_and_is_named() {
     let dir = tempfile::tempdir().unwrap();
-    let db = Db::open(&dir.path().join("t.db")).await.unwrap();
+    let db = Db::open(&dir.path().join("t.db")).unwrap();
     run(&db).await.unwrap();
-    check_references(&db)
-        .await
-        .expect("a fresh database is whole");
-    db.write_without_fk(async |c| {
+    check_references(&db).expect("a fresh database is whole");
+    db.write_without_fk(|c| {
         c.execute(
             "INSERT INTO check_results (monitor_id, checked_at, ok) VALUES (999, 1, 1)",
             (),
-        )
-        .await?;
+        )?;
         Ok(())
     })
     .await
     .unwrap();
-    let err = check_references(&db).await.unwrap_err().to_string();
+    let err = check_references(&db).unwrap_err().to_string();
     assert!(err.contains("row 1 points at a missing monitors"), "{err}");
 }

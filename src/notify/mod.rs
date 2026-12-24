@@ -35,25 +35,25 @@ pub use tickets::{Moved, send_ticket, send_ticket_moved};
 
 /// AC-15.02: a new project's alerts: the owner's email cards (v1.1 Q34, Q37). Runs inside the
 /// caller's write.
-pub async fn create_alerts(c: &Connection, project_id: i64) -> anyhow::Result<()> {
-    cards::create_owner_cards(c, project_id).await
+pub fn create_alerts(c: &Connection, project_id: i64) -> anyhow::Result<()> {
+    cards::create_owner_cards(c, project_id)
 }
 
 /// Retention (US-32): finished rows older than `cutoff`. Runs inside the caller's write.
 /// Deletes up to `limit` rows; returns how many. The caller loops until it gets fewer.
-pub async fn purge_delivered(c: &Connection, cutoff: i64, limit: i64) -> anyhow::Result<u64> {
-    store::purge_delivered(c, cutoff, limit).await
+pub fn purge_delivered(c: &Connection, cutoff: i64, limit: i64) -> anyhow::Result<u64> {
+    store::purge_delivered(c, cutoff, limit)
 }
 
 /// Queues one email. Call it inside `Db::write` with the change that caused it.
-pub async fn queue_email(
+pub fn queue_email(
     c: &Connection,
     to: &str,
     subject: &str,
     body: &str,
     at: i64,
 ) -> anyhow::Result<()> {
-    store::queue(c, "email", to, Some(subject), body, at).await
+    store::queue(c, "email", to, Some(subject), body, at)
 }
 
 /// A PDF to attach to an email, and the file name the reader sees.
@@ -64,7 +64,7 @@ pub struct Pdf {
 }
 
 /// Queues one email with a PDF attached. Call it inside `Db::write` with the change that caused it.
-pub async fn queue_email_with_pdf(
+pub fn queue_email_with_pdf(
     c: &Connection,
     to: &str,
     subject: &str,
@@ -72,7 +72,7 @@ pub async fn queue_email_with_pdf(
     pdf: &Pdf,
     at: i64,
 ) -> anyhow::Result<()> {
-    store::queue_with_pdf(c, to, subject, body, pdf, at).await
+    store::queue_with_pdf(c, to, subject, body, pdf, at)
 }
 
 /// Why an alert card was refused.
@@ -120,7 +120,7 @@ pub enum AlertError {
 
 /// Queues one webhook call for an alert in `format`: to the URL, or, for the global Telegram bot,
 /// to the chat, which delivery sends with the token.
-async fn queue_webhook(
+fn queue_webhook(
     c: &Connection,
     format: &str,
     url: &str,
@@ -135,19 +135,19 @@ async fn queue_webhook(
     } else {
         "webhook"
     };
-    store::queue(c, channel, &target, None, &body.to_string(), at).await
+    store::queue(c, channel, &target, None, &body.to_string(), at)
 }
 
 /// US-16. Queues the alert to every card that is on and listens to the event's severity.
 /// Call it inside the same write transaction as `incidents::observe`.
-pub async fn send(c: &Connection, ev: &Event, base_url: &str) -> anyhow::Result<()> {
+pub fn send(c: &Connection, ev: &Event, base_url: &str) -> anyhow::Result<()> {
     let project_id = match ev {
         Event::Opened { project_id, .. }
         | Event::Resolved { project_id, .. }
         | Event::Down { project_id, .. }
         | Event::Up { project_id, .. } => *project_id,
     };
-    let Some(project) = crate::projects::name_slug(c, project_id).await? else {
+    let Some(project) = crate::projects::name_slug(c, project_id)? else {
         return Ok(());
     };
     let (severity, msg) = compose(ev, &project, base_url);
@@ -156,7 +156,7 @@ pub async fn send(c: &Connection, ev: &Event, base_url: &str) -> anyhow::Result<
     } else {
         Listen::Warning
     };
-    cards::queue_alert(c, project_id, &project.1, what, &msg).await?;
+    cards::queue_alert(c, project_id, &project.1, what, &msg)?;
     Ok(())
 }
 
@@ -170,16 +170,16 @@ pub struct CertWarning<'a> {
 
 /// Queues a certificate that expires soon to the cards that listen to warning. Opens no
 /// incident. False when nothing was queued: no project, or no card listens.
-pub async fn send_cert_warning(
+pub fn send_cert_warning(
     c: &Connection,
     w: &CertWarning<'_>,
     base_url: &str,
 ) -> anyhow::Result<bool> {
-    let Some(project) = crate::projects::name_slug(c, w.project_id).await? else {
+    let Some(project) = crate::projects::name_slug(c, w.project_id)? else {
         return Ok(false);
     };
     let msg = cert_warning(w, &project, base_url, now());
-    cards::queue_alert(c, w.project_id, &project.1, Listen::Warning, &msg).await
+    cards::queue_alert(c, w.project_id, &project.1, Listen::Warning, &msg)
 }
 
 /// How email delivery went since `since`, for the system page.
@@ -193,10 +193,10 @@ pub struct EmailHealth {
     pub last_error: Option<(String, i64)>,
 }
 
-pub async fn email_health(db: &Db, since: i64) -> anyhow::Result<EmailHealth> {
-    let c = db.read().await?;
-    let (sent, failed, waiting) = store::email_counts(&c, since).await?;
-    let (last_sent_at, last_error) = store::email_latest(&c).await?;
+pub fn email_health(db: &Db, since: i64) -> anyhow::Result<EmailHealth> {
+    let c = db.read()?;
+    let (sent, failed, waiting) = store::email_counts(&c, since)?;
+    let (last_sent_at, last_error) = store::email_latest(&c)?;
     Ok(EmailHealth {
         sent,
         failed,
@@ -207,11 +207,11 @@ pub async fn email_health(db: &Db, since: i64) -> anyhow::Result<EmailHealth> {
 }
 
 /// Outbox rows not yet sent or failed, retries included. `/healthz` shows it.
-pub async fn pending_count(c: &Connection) -> anyhow::Result<i64> {
-    store::pending_count(c).await
+pub fn pending_count(c: &Connection) -> anyhow::Result<i64> {
+    store::pending_count(c)
 }
 
 /// Read-only: is any outbox row due at `at`? The scheduler asks before it spawns a delivery pass.
-pub async fn any_due(c: &Connection, at: i64) -> anyhow::Result<bool> {
-    store::any_due(c, at).await
+pub fn any_due(c: &Connection, at: i64) -> anyhow::Result<bool> {
+    store::any_due(c, at)
 }

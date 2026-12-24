@@ -190,7 +190,7 @@ async fn a_project_goes_only_to_an_active_tl() {
     let rina = app.tl("rina@x.co").await;
     app.tl("budi@x.co").await;
     project(&app, &rina, "Payments", "payments").await;
-    let users = monita::accounts::list_users(&app.state.db).await.unwrap();
+    let users = monita::accounts::list_users(&app.state.db).unwrap();
     let id_of = |email: &str| users.iter().find(|u| u.email == email).unwrap().id;
     monita::accounts::disable(&app.state.db, id_of("admin@x.co"), id_of("budi@x.co"))
         .await
@@ -493,13 +493,12 @@ async fn the_project_list_filters_by_owner_and_sorts_by_age() {
 async fn sql_ages(app: &TestApp) {
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "UPDATE projects SET created_at = 100 WHERE name = 'Beta';
                  UPDATE projects SET created_at = 200 WHERE name = 'Alpha';
                  UPDATE projects SET created_at = 300 WHERE name = 'Gamma';",
-            )
-            .await?;
+            )?;
             Ok(())
         })
         .await
@@ -553,7 +552,7 @@ async fn a_key_is_shown_once_works_and_stops_when_revoked() {
         401
     );
 
-    let keys = monita::projects::list_keys(&app.state.db, 1).await.unwrap();
+    let keys = monita::projects::list_keys(&app.state.db, 1).unwrap();
     let res = app
         .api_post(
             &format!("/api/ui/projects/payments/keys/{}/revoke", keys[0].id),
@@ -597,9 +596,8 @@ async fn a_key_works_on_a_project_with_a_description_and_marks_only_itself_used(
 }
 
 /// Rows in `table` that belong to the deleted project's data.
-async fn rows(app: &TestApp, sql: &str) -> i64 {
-    monita::platform::db::query_i64(&app.state.db.read().await.unwrap(), sql, ())
-        .await
+fn rows(app: &TestApp, sql: &str) -> i64 {
+    monita::platform::db::query_i64(&app.state.db.read().unwrap(), sql, ())
         .unwrap()
         .unwrap_or(0)
 }
@@ -614,7 +612,7 @@ async fn a_super_admin_deletes_a_project_and_everything_in_it() {
     new_key(&app, &rina, &doomed).await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES (7, 1, 'm', 'https://x.co', 9999999999);
                  INSERT INTO heartbeats (id, project_id, name, token, period_s, grace_s) VALUES (8, 1, 'h', 'tok', 60, 0);
@@ -623,7 +621,7 @@ async fn a_super_admin_deletes_a_project_and_everything_in_it() {
                  INSERT INTO ref_ids (project_id, token_hash) VALUES (1, 'ref');
                  INSERT INTO tickets (project_id, number, ref_id, title, description) VALUES (1, 1, 1, 'bug', 'd');",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -649,7 +647,7 @@ async fn a_super_admin_deletes_a_project_and_everything_in_it() {
         .await;
     assert_eq!(wrong.status(), 422);
     assert!(json_of(wrong).await["error"]["fields"]["confirm"].is_string());
-    assert_eq!(rows(&app, "SELECT count(*) FROM projects").await, 2);
+    assert_eq!(rows(&app, "SELECT count(*) FROM projects"), 2);
 
     let ok = app
         .api_send(
@@ -682,8 +680,7 @@ async fn a_super_admin_deletes_a_project_and_everything_in_it() {
                     "1"
                 }
             ),
-        )
-        .await;
+        );
         assert_eq!(left, 0, "{table}");
     }
 }
@@ -761,7 +758,7 @@ async fn the_project_list_shows_each_projects_state_incidents_tickets_and_last_d
     let now = monita::platform::now();
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(&format!(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at, created_at) VALUES (1, 1, 'API', 'https://x.invalid', 9999999999, {old});
                  INSERT INTO incidents (id, project_id, origin, title, severity, started_at) VALUES (1, 1, 'auto', 'API is down', 'critical', {start});
@@ -770,7 +767,7 @@ async fn the_project_list_shows_each_projects_state_incidents_tickets_and_last_d
                 start = now - 7200,
                 old = now - 2 * 86_400,
             ))
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -788,12 +785,12 @@ async fn the_project_list_shows_each_projects_state_incidents_tickets_and_last_d
     project(&app, &tl, "Fresh", "fresh").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute(
                 "INSERT INTO monitors (project_id, name, url, next_check_at, created_at) VALUES (2, 'New', 'https://x.invalid', 9999999999, unixepoch() - 60)",
                 (),
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -840,7 +837,7 @@ async fn the_tab_numbers_flag_only_what_needs_a_look() {
     project(&app, &tl, "Payments", "payments").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES
                    (1, 1, 'API', 'https://a.invalid', 9999999999), (2, 1, 'Site', 'https://b.invalid', 9999999999);
@@ -850,7 +847,7 @@ async fn the_tab_numbers_flag_only_what_needs_a_look() {
                  INSERT INTO tickets (project_id, number, created_by, stage, title, description, created_at, updated_at) VALUES
                    (1, 1, (SELECT min(id) FROM users), 'triage', 'New one', 'd', 1, 1), (1, 2, (SELECT min(id) FROM users), 'backlog', 'Sorted', 'd', 2, 2);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -905,7 +902,7 @@ async fn the_project_list_filters_by_state_as_the_cards_show_it() {
     }
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES
                    (1, 1, 'A', 'https://x.invalid', 9999999999), (2, 2, 'B', 'https://x.invalid', 9999999999),
@@ -917,7 +914,7 @@ async fn the_project_list_filters_by_state_as_the_cards_show_it() {
                  INSERT INTO incident_sources (source_kind, source_id, fail_streak, open_incident_id, down_since)
                    VALUES ('monitor', 3, 3, NULL, 1);",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
@@ -978,7 +975,7 @@ async fn the_project_chart_draws_a_line_a_project_for_the_page_and_filter() {
     project(&app, &tl, "Blog", "blog").await;
     app.state
         .db
-        .write(async |c| {
+        .write(|c| {
             c.execute_batch(
                 "INSERT INTO monitors (id, project_id, name, url, next_check_at) VALUES
                    (1, 1, 'Cart', 'https://x.invalid', 9999999999), (2, 1, 'Pay', 'https://x.invalid', 9999999999);
@@ -991,7 +988,7 @@ async fn the_project_chart_draws_a_line_a_project_for_the_page_and_filter() {
                    (1, 2, 'Backup', 'tok-b', 3600, 300, unixepoch() - 60, unixepoch() + 3600);
                  INSERT INTO pings (heartbeat_id, received_at, kind) VALUES (1, unixepoch() - 60, 'ok');",
             )
-            .await?;
+            ?;
             Ok(())
         })
         .await
