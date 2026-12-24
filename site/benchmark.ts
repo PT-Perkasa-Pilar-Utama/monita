@@ -36,15 +36,15 @@ export function table(): string {
       return `<tr><th scope="row">${esc(r.name)}<span>${esc(r.about)}</span></th>${unit}${data.tools.map((t) => cell(t.key, r.cells[t.key] ?? null)).join("")}</tr>`;
     })
     .join("\n");
-  return `<table class="bench"><thead><tr><th scope="col">Benchmark</th><td class="bench__unit"></td>${heads}</tr></thead><tbody>\n${rows}\n</tbody></table>`;
+  return `<table class="bench" style="--tools:${data.tools.length}"><thead><tr><th scope="col">Benchmark</th><td class="bench__unit"></td>${heads}</tr></thead><tbody>\n${rows}\n</tbody></table>`;
 }
 
-/** Three squares whose areas are the numbers, with a button per measure (site/landing.js). */
+/** A square for each tool, whose area is its number, with a button per measure (site/landing.js). */
 export function scale(): string {
   const first = data.scale[0]!;
   const tools = data.tools.filter((t) => t.key in first.values);
   const side = (m: Measure, key: string): number => Math.sqrt(m.values[key]! / Math.max(...Object.values(m.values)));
-  const text = (m: Measure, key: string): string => `${m.values[key]!.toLocaleString("en")} ${m.unit}`;
+  const text = (m: Measure, key: string): string => `${m.values[key]!.toLocaleString("en", { minimumFractionDigits: m.values[key]! < 100 ? 1 : 0 })} ${m.unit}`;
   const buttons = data.scale
     .map((m, i) => `<button type="button" aria-pressed="${i === 0}" data-measure="${m.key}" data-measure-about="${esc(m.about)}">${esc(m.label)}</button>`)
     .join("");

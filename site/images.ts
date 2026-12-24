@@ -19,10 +19,10 @@ function sheet(theme: "light" | "dark"): string {
 <link rel="stylesheet" href="../assets/app.css"><link rel="stylesheet" href="../assets/landing.css">
 <style>
   body { margin: 0; background: var(--bg-2); }
-  .sheet { width: 1480px; padding: 36px 44px 34px; font-size: 17px; }
+  .sheet { width: 1640px; padding: 36px 44px 34px; font-size: 17px; }
   .sheet .bench th, .sheet .bench td { padding-block: 17px; }
   .sheet .bench { table-layout: fixed; }
-  .sheet .bench th:first-child { width: 316px; }
+  .sheet .bench th:first-child { width: 300px; }
   .sheet .bench .bench__unit { width: 204px; }
   .sheet .bench thead th { font-size: 21px; }
   .sheet .bench tbody th { font-size: 21px; }
@@ -41,7 +41,7 @@ async function benchmark(browser: Browser): Promise<void> {
   const dir = mkdtempSync(join(SITE, ".sheet-"));
   try {
     for (const theme of ["light", "dark"] as const) {
-      const page = await browser.newPage({ viewport: { width: 1568, height: 900 }, deviceScaleFactor: 2 });
+      const page = await browser.newPage({ viewport: { width: 1728, height: 900 }, deviceScaleFactor: 2 });
       const file = join(dir, `${theme}.html`);
       writeFileSync(file, sheet(theme));
       await page.goto(`file://${file}`);
