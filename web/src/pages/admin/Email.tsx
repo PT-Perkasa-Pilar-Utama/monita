@@ -7,7 +7,7 @@ import { StateBadge } from "@/components/app/Tone";
 import { PageHeader } from "@/components/layout/Page";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Send } from "@/components/icons";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -44,7 +44,6 @@ function TestSendSection(): ReactElement {
     <SettingsSection
       id="test-send"
       title="Send a test email"
-      description="Monita sends it now through the mail server in use, so you see the result here."
       onSubmit={() => void send()}
       footer={
         <Button type="submit" variant="secondary" disabled={busy}>
@@ -97,7 +96,7 @@ function DeliverySection({ d }: { d: SystemView }): ReactElement {
   return (
     <SettingsSection
       title="Email delivery"
-      description={d.mail.server ? "Alerts, digests and invites that went out in the last days." : "No mail server is set, so Monita writes each email to its log."}
+      description={d.mail.server ? undefined : "No mail server is set, so Monita writes each email to its log."}
       action={d.mail.server ? <StateBadge kind="up" label="Sending" /> : <StateBadge kind="issue" label="Log only" />}
     >
       <div className="flex flex-col gap-5">
@@ -134,7 +133,7 @@ export function Email(): ReactElement {
     <>
       <PageHeader title="Outgoing email" />
       {!d ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <div className="flex flex-col gap-6">
           <MailServerSection key={JSON.stringify(d.mail)} mail={d.mail} onSaved={res.reload} />

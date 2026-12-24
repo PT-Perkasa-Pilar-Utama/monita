@@ -8,7 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
 import type { StorageView } from "@/lib/types";
@@ -70,7 +70,7 @@ function StorageSection({ view, onSaved }: { view: StorageView; onSaved: () => v
     <SettingsSection
       id="image-storage"
       title="Ticket images"
-      description="A change applies to new images, and the images already saved stay where they are."
+      description="A change applies to new images only."
       onSubmit={() => void save()}
       footerNote={error && Object.keys(error.fields).length === 0 ? <span className="text-destructive">{error.message}</span> : undefined}
       footer={
@@ -129,7 +129,7 @@ export function ImageStorage(): ReactElement {
   return (
     <>
       <PageHeader title="Image storage" />
-      {res.data ? <StorageSection key={JSON.stringify(res.data)} view={res.data} onSaved={res.reload} /> : <Skeleton className="h-96 rounded-xl" />}
+      {res.data ? <StorageSection key={JSON.stringify(res.data)} view={res.data} onSaved={res.reload} /> : <CardSkeleton />}
     </>
   );
 }

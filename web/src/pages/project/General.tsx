@@ -59,7 +59,6 @@ function ProjectSection(): ReactElement {
     <SettingsSection
       id="project"
       title="Project"
-      description="The name and the slug stay as they are."
       onSubmit={() => void save()}
       footerNote={`Created ${stamp(p.created_at)}`}
       footer={
@@ -257,7 +256,6 @@ export function General(): ReactElement {
       <SettingsSection
         id="owner"
         title="Owner"
-        description="The owner manages this project, and its monitors, keys and tickets stay when it moves to another tech lead."
         footer={
           me.is_admin && (
             <Button variant="outline" onClick={() => setReassigning(true)}>
@@ -269,7 +267,7 @@ export function General(): ReactElement {
         <p className="text-sm font-medium">{p.owner_email}</p>
       </SettingsSection>
       {me.is_admin && (
-        <SettingsSection id="danger-zone" title="Danger zone" description="Only a super admin sees this section." danger>
+        <SettingsSection id="danger-zone" title="Danger zone" danger>
           <div className="grid items-center gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
             <div className="flex min-w-0 flex-col gap-1">
               <strong className="text-sm font-semibold">Delete this project</strong>

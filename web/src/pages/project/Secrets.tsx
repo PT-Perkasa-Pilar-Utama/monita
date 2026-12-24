@@ -10,7 +10,7 @@ import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -72,9 +72,9 @@ export function Secrets(): ReactElement {
           }
         >
           {!list.data ? (
-            <Skeleton className="m-5 h-20" />
+            <RowsSkeleton rows={2} />
           ) : rows.length === 0 ? (
-            <TableEmpty title="Keep tokens and passwords here" description="A monitor picks a secret under Authentication, and Monita sends the value with each check and never shows it again." />
+            <TableEmpty title="Keep tokens and passwords here" description="A monitor sends a secret with each check, and Monita never shows its value again." />
           ) : (
             <Table>
               <TableHeader>
@@ -107,7 +107,7 @@ export function Secrets(): ReactElement {
                             </Button>
                           }
                           title={`Delete the secret ${s.name}?`}
-                          description="Its value is gone for good, and no monitor uses it now."
+                          description="No monitor uses it, and you cannot undo this."
                           action="Delete"
                           onConfirm={async () => {
                             await api(`${base}/${s.id}`, "DELETE");
@@ -126,7 +126,7 @@ export function Secrets(): ReactElement {
       <FormSheet open={editing !== null} onClose={() => setEditing(null)}>
         <FormSheetBody
           title={editing === "new" || editing === null ? "New secret" : `Replace the value of ${editing.name}`}
-          description="Monita never shows the value again, but you can replace it or delete it."
+          description="Monita never shows the value again."
           onSubmit={(e) => void save(e)}
           footer={
             <div className="ml-auto flex gap-2">

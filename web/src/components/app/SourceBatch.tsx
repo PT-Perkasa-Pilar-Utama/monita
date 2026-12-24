@@ -28,8 +28,8 @@ export async function runBatch(slug: string, kind: SourceKind, action: "pause" |
 }
 
 const PAUSE_TEXT: Record<SourceKind, string> = {
-  monitor: "Monita stops checking them and sends no alerts until you resume them, closes any open incident without an alert, and hides them from the status page in the meantime.",
-  heartbeat: "Monita keeps their pings but stops watching their deadlines and sends no alerts until you resume them, closes any open incident without an alert, and hides them from the status page in the meantime.",
+  monitor: "Until you resume them, Monita does not check them or send alerts. Open incidents close without an alert, and the status page hides them.",
+  heartbeat: "Until you resume them, Monita keeps their pings but sends no alerts. Open incidents close without an alert, and the status page hides them.",
 };
 
 /** The ⋯ menu at the end of a row. Delete opens the page's dialog, so the row never holds it. */

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { FormSheet, FormSheetBody } from "@/components/app/FormSheet";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -95,11 +95,11 @@ export function Keys(): ReactElement {
         }
       >
         {!keys.data ? (
-          <Skeleton className="m-5 h-20" />
+          <RowsSkeleton rows={2} />
         ) : list.length === 0 ? (
           <TableEmpty
             title="Create a key for your backend"
-            description="Your backend sends the key with each call to the Monita API, to issue ref IDs or to manage this project's monitors and incidents, and Monita shows each key only once."
+            description="Your backend needs a key to call the Monita API."
           />
         ) : (
           <Table>
@@ -130,7 +130,7 @@ export function Keys(): ReactElement {
                           </Button>
                         }
                         title={`Revoke the key ${k.name}?`}
-                        description="Every call that sends this key gets 401 from now on, and you cannot undo this."
+                        description="Calls with this key stop working at once, and you cannot undo this."
                         action="Revoke"
                         onConfirm={async () => {
                           await api(`/projects/${p.slug}/keys/${k.id}/revoke`, "POST");
@@ -149,7 +149,7 @@ export function Keys(): ReactElement {
       <FormSheet open={open} onClose={() => setOpen(false)}>
         <FormSheetBody
           title="New API key"
-          description="Name the key after the program that uses it, because Monita shows the key once, right after you create it."
+          description="Monita shows the key once, right after you create it."
           onSubmit={(e) => void create(e)}
           footer={
             <div className="ml-auto flex gap-2">

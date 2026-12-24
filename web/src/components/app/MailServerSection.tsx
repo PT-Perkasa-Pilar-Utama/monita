@@ -21,10 +21,10 @@ const SECURITY: { value: string; label: string; port: string }[] = [
 
 type Form = { host: string; port: string; security: string; user: string; password: string; remove_password: boolean; from: string; skip_verify: boolean };
 
-const SOURCE: Record<MailView["source"], string> = {
-  saved: "Monita sends alerts, digests and invites through the server saved here.",
-  env: "Monita uses MONITA_SMTP_URL from the server's settings file until you save a server here to replace it.",
-  none: "No mail server is set, so Monita writes each email to its log until you save a server here to send them.",
+const SOURCE: Record<MailView["source"], string | undefined> = {
+  saved: undefined,
+  env: "In use now: MONITA_SMTP_URL from the settings file, until you save a server here.",
+  none: "Until you save a server, Monita writes each email to its log.",
 };
 
 /** The mail server form on the System page. The password never comes back from the server. */

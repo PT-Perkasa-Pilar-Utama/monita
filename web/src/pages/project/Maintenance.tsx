@@ -4,9 +4,10 @@ import type { ReactElement } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
 import { FormSheet } from "@/components/app/FormSheet";
+import { LinkRow, ROW_LINK } from "@/components/app/LinkRow";
 import { ListFilters, type Option } from "@/components/app/ListFilters";
 import { TableCard } from "@/components/app/TableCard";
-import { Pencil, Plus, Trash2 } from "@/components/icons";
+import { Plus, Trash2 } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
 import { DateRange } from "@/components/list/DateRange";
 import { Pager } from "@/components/list/Pager";
@@ -14,12 +15,12 @@ import { SortHead } from "@/components/list/SortHead";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api } from "@/lib/api";
 import { dateHead, nextDate } from "@/lib/dateSort";
 import { useProject } from "@/lib/project";
-import { Writable } from "@/lib/session";
+import { useCanEdit, Writable } from "@/lib/session";
 import { between } from "@/lib/status";
 import type { MaintenancePage, MaintenanceWindow, WindowState } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -60,7 +61,7 @@ function WindowAction({ w, base, onDone }: { w: MaintenanceWindow; base: string;
         </Button>
       }
       title={scheduled ? `Delete "${w.title}"?` : `End "${w.title}" now?`}
-      description={scheduled ? "The window will not start, and you cannot undo this." : "Failures open incidents and send alerts again from now on."}
+      description={scheduled ? "You cannot undo this." : "Failures open incidents and send alerts again from now on."}
       action={scheduled ? "Delete window" : "End now"}
       onConfirm={async () => {
         await (scheduled ? api(`${base}/${w.id}`, "DELETE") : api(`${base}/${w.id}/end`, "POST"));
@@ -77,6 +78,7 @@ export function Maintenance({ creating = false, editing = false }: { creating?: 
   const navigate = useNavigate();
   const { id = "" } = useParams();
   const { project: p } = useProject();
+  const canEdit = useCanEdit();
   const base = `/projects/${p.slug}/maintenance`;
   const q = useServerList(`monita:maintenance:${p.slug}`, !creating && !editing);
   const list = useApi<MaintenancePage>(`${base}${q.query}`);
@@ -123,13 +125,13 @@ export function Maintenance({ creating = false, editing = false }: { creating?: 
           }
         >
           {!d ? (
-            <Skeleton className="m-5 h-24" />
+            <RowsSkeleton />
           ) : d.windows.length === 0 && q.filtered ? (
             <TableEmpty title="" filtered noun="windows" onClear={q.clear} />
           ) : d.windows.length === 0 ? (
             <TableEmpty
               title="Plan maintenance before planned work"
-              description="During a window Monita still checks the items, but a failure opens no incident and sends no alert, and the status page shows them as Maintenance."
+              description="During a window, a failure opens no incident and sends no alert."
             />
           ) : (
             <Table>
@@ -144,10 +146,19 @@ export function Maintenance({ creating = false, editing = false }: { creating?: 
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {d.windows.map((w) => (
-                  <TableRow key={w.id} data-window={w.id}>
+                {d.windows.map((w) => {
+                  // An ended window is a record, and a supervisor changes nothing, so neither opens the form.
+                  const edit = canEdit && w.state !== "ended" ? `${base}/${w.id}/edit` : null;
+                  return (
+                    <LinkRow key={w.id} to={edit}>
                     <TableCell className="max-w-56 whitespace-normal sm:max-w-96">
-                      <div className="font-medium">{w.title}</div>
+                      {edit ? (
+                        <Link to={edit} className={ROW_LINK}>
+                          {w.title}
+                        </Link>
+                      ) : (
+                        <div className="font-medium">{w.title}</div>
+                      )}
                       <div className="text-xs text-muted-foreground">
                         {w.items.length === 0
                           ? "Its items were deleted."
@@ -169,20 +180,13 @@ export function Maintenance({ creating = false, editing = false }: { creating?: 
                     <TableCell className="text-right">
                       <Writable>
                         <span className="flex flex-wrap justify-end gap-2">
-                          {w.state !== "ended" && (
-                            <Button asChild variant="outline" size="sm">
-                              <Link to={`${base}/${w.id}/edit`}>
-                                <Pencil data-icon="inline-start" />
-                                Edit
-                              </Link>
-                            </Button>
-                          )}
                           <WindowAction w={w} base={base} onDone={list.reload} />
                         </span>
                       </Writable>
                     </TableCell>
-                  </TableRow>
-                ))}
+                    </LinkRow>
+                  );
+                })}
               </TableBody>
             </Table>
           )}

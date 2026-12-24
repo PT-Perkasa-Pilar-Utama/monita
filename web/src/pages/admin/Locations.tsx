@@ -3,15 +3,15 @@ import type { FormEvent, ReactElement } from "react";
 import { LocationsGuide } from "@/components/app/Guides";
 import { LocationMenu, LocationMonitors, LocationSetup, type Setup } from "@/components/app/LocationSetup";
 import { TableCard } from "@/components/app/TableCard";
+import { StateBadge } from "@/components/app/Tone";
 import { Plus } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError, errorText } from "@/lib/api";
@@ -42,9 +42,6 @@ export function Locations(): ReactElement {
           </>
         }
       />
-      <p className="mb-5 max-w-3xl text-sm text-muted-foreground">
-        A location is another machine, somewhere else, that runs your monitors' checks too, so a fault in this server's own network is not mistaken for an outage when the other places still get through.
-      </p>
       <LocationSetup
         setup={setup}
         server={me.base_url}
@@ -55,9 +52,9 @@ export function Locations(): ReactElement {
       />
       <TableCard title={res.data ? `${rows.length} of ${res.data.max} locations` : "Locations"}>
         {!res.data ? (
-          <Skeleton className="m-5 h-24" />
+          <RowsSkeleton />
         ) : rows.length === 0 ? (
-          <TableEmpty title="No locations yet" description="Every check runs from this server for now, so add a location on a machine in another network to check from there too." />
+          <TableEmpty title="No locations yet" description="Every check runs from this server for now. Add a machine in another network to check from there too." />
         ) : (
           <Table>
             <TableHeader>
@@ -76,7 +73,7 @@ export function Locations(): ReactElement {
                   <TableRow key={l.id}>
                     <TableCell className="font-medium">{l.name}</TableCell>
                     <TableCell>
-                      <Badge variant={state.running ? "up" : "down"}>{state.label}</Badge>
+                      <StateBadge kind={state.running ? "up" : "down"} label={state.label} />
                     </TableCell>
                     <TableCell>
                       <LocationMonitors id={l.id} count={l.monitors} />

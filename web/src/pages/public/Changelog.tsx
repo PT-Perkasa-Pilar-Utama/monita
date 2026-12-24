@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { useOutletContext, useParams } from "react-router-dom";
 import { Neighbour, ReleaseCard, VersionIndex } from "@/components/app/ReleaseCard";
 import { PageHeader } from "@/components/layout/Page";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import type { PublicRelease, PublicReleaseIndex, PublicSite, ReleaseHead } from "@/lib/types";
@@ -51,7 +51,7 @@ export function PublicChangelog(): ReactElement {
             {one.error?.status === 404 ? (
               <p className="text-muted-foreground">{t("This release does not exist.")}</p>
             ) : !r ? (
-              <Skeleton className="h-72 rounded-xl" />
+              <CardSkeleton />
             ) : (
               <>
                 <ReleaseCard release={r.release} />

@@ -97,7 +97,7 @@ export function TicketBoard<T extends { number: number; stage: Stage }>({
             )}
             {...target(s)}
           >
-            <div className="flex flex-col gap-1 px-4 pt-3.5 pb-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 pt-3.5 pb-3">
               <h2 id={`col-${s}`} className="flex items-center gap-2 text-sm font-semibold">
                 <StageRing stage={s} />
                 {stageLabel(s)}
@@ -106,7 +106,7 @@ export function TicketBoard<T extends { number: number; stage: Stage }>({
                 </span>
               </h2>
               {notes?.[s] && (
-                <p className="truncate text-[13px] text-muted-foreground" title={notes[s]}>
+                <p className="text-[13px] text-muted-foreground">
                   {notes[s]}
                 </p>
               )}

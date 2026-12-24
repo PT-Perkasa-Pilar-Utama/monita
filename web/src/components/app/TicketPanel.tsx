@@ -25,8 +25,6 @@ function RefIdLine({ t, path, onChanged }: { t: TicketRow; path: string; onChang
       {t.ref_revoked ? (
         <Badge variant="unknown">Revoked</Badge>
       ) : (
-        <>
-          <Badge variant="up">Active</Badge>
           <ConfirmDialog
             trigger={
               <Button variant="danger" size="sm" className="h-7">
@@ -34,14 +32,13 @@ function RefIdLine({ t, path, onChanged }: { t: TicketRow; path: string; onChang
               </Button>
             }
             title="Revoke this ref ID?"
-            description="The reporter can no longer file tickets with it, though their tickets stay, and you cannot undo this."
+            description="The reporter can file no more tickets with it. Their tickets stay, and you cannot undo this."
             action="Revoke"
             onConfirm={async () => {
               await api(`${path}/revoke-ref`, "POST");
               onChanged();
             }}
           />
-        </>
       )}
     </div>
   );

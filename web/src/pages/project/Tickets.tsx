@@ -10,7 +10,6 @@ import { TicketPanel } from "@/components/app/TicketPanel";
 import { ReasonBadge } from "@/components/app/Tone";
 import { PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -164,7 +163,7 @@ export function Tickets(): ReactElement {
                 meta={
                   <>
                     {t.close_reason && <ReasonBadge reason={t.close_reason} />}
-                    {t.public_title && <Badge variant="outline">Public title</Badge>}
+                    {t.public_title && <span className="text-xs text-muted-foreground">Public title</span>}
                   </>
                 }
                 aside={ago(t.updated_at)}

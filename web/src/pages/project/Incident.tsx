@@ -14,7 +14,7 @@ import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -150,7 +150,7 @@ export function Incident(): ReactElement {
         ]}
       />
       {!d || !i ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <>
           <PageHeader
@@ -200,7 +200,7 @@ export function Incident(): ReactElement {
               </h2>
               {d.updates.length === 0 ? (
                 <Card className="py-0">
-                  <TableEmpty title="No updates yet" description="Updates from you and from Monita appear here." />
+                  <TableEmpty title="No updates yet" />
                 </Card>
               ) : (
                 <ol className="relative flex flex-col gap-4 before:absolute before:top-4 before:bottom-4 before:left-4 before:w-px before:bg-border">
@@ -259,13 +259,13 @@ export function Incident(): ReactElement {
                   <dd>{duration((i.resolved_at ?? now) - i.started_at)}</dd>
                 </dl>
               </Side>
-              <Side title="How it closes">
-                <p className="text-sm text-muted-foreground">
-                  {i.origin === "auto"
-                    ? "Monita closes it on the next passing check or heartbeat ping, or you can resolve it yourself, such as when you retire the job."
-                    : "It stays open until you post an update labelled Resolved."}
-                </p>
-              </Side>
+              {!i.resolved_at && (
+                <Side title="How it closes">
+                  <p className="text-sm text-muted-foreground">
+                    {i.origin === "auto" ? "On the next passing check or ping, or when you resolve it." : "When you post an update labelled Resolved."}
+                  </p>
+                </Side>
+              )}
             </aside>
           </div>
         </>

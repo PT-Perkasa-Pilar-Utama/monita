@@ -5,7 +5,7 @@ import { FormSheetBody } from "@/components/app/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -21,7 +21,13 @@ import { toast } from "sonner";
 export function EditWindow({ base, id, onClose, onSaved }: { base: string; id: string; onClose: () => void; onSaved: () => void }): ReactElement {
   const w = useApi<MaintenanceWindow>(`${base}/${id}`);
   if (w.error) return <p className="p-6 text-sm text-destructive">{w.error.message}</p>;
-  if (!w.data) return <Skeleton className="m-6 h-[480px] rounded-xl" />;
+  if (!w.data) {
+    return (
+      <div className="p-6">
+        <CardSkeleton />
+      </div>
+    );
+  }
   return <WindowForm key={w.data.id} base={base} initial={w.data} onClose={onClose} onSaved={onSaved} />;
 }
 
@@ -82,7 +88,7 @@ export function WindowForm({ base, initial, onClose, onSaved }: { base: string; 
       }
     >
       {!choices.data ? (
-        <Skeleton className="h-[480px] rounded-xl" />
+        <CardSkeleton />
       ) : (
         <FieldGroup className="gap-5">
           {formError && (

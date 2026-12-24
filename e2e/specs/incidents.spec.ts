@@ -135,7 +135,8 @@ test("a maintenance window holds back the incident until the tech lead ends it",
   await expect(row.getByRole("link", { name: "nightly-settlement" })).toBeVisible();
 
   // An active window edits its title, message and end; its start and items stay (Q50).
-  await row.getByRole("link", { name: "Edit" }).click();
+  // The whole row opens the form.
+  await row.getByText("Settlement runs late tonight.").click();
   const form = page.getByRole("dialog");
   await expect(form.getByLabel("Starts")).toBeDisabled();
   await expect(form.getByText("An active window keeps its items", { exact: false })).toBeVisible();
@@ -261,9 +262,9 @@ test("a resolved incident takes a post-mortem that is saved as a draft and then 
   // The template states the facts, and its prompts stop a publish.
   await page.getByRole("button", { name: "Write post-mortem" }).click();
   await page.getByRole("button", { name: "See an example" }).click();
-  await expect(page.getByRole("dialog", { name: "An example post-mortem" })).toContainText("Release 3.8 opened a new database connection");
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: "An example post-mortem" })).toHaveCount(0);
+  await expect(page.getByText("Release 3.8 opened a new database connection", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: "Hide the example" }).click();
+  await expect(page.getByText("Release 3.8 opened a new database connection", { exact: false })).toHaveCount(0);
   await expect(page.getByLabel("Summary")).toHaveValue("");
   await page.getByRole("button", { name: "Fill in a template" }).click();
   await expect(page.getByLabel("Summary")).toHaveValue(/^INC-\d+: nightly-settlement reported a failure\./);
@@ -281,6 +282,12 @@ test("a resolved incident takes a post-mortem that is saved as a draft and then 
   await expect(page.locator("#postmortem").locator("..")).toContainText("Draft");
 
   await page.getByRole("button", { name: "Continue the draft" }).click();
+  await page.getByRole("button", { name: "Publish" }).click();
+  // The question sits in the form's own panel: Escape closes it alone, and the text stays.
+  await page.getByRole("alertdialog").waitFor();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByLabel("Summary")).toHaveValue("The settlement job crashed on a bad row.");
   await page.getByRole("button", { name: "Publish" }).click();
   await expect(page.getByRole("alertdialog")).toContainText("no email goes out");
   await page.getByRole("alertdialog").getByRole("button", { name: "Publish" }).click();

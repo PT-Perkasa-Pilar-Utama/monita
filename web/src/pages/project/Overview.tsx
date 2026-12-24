@@ -14,7 +14,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useProject } from "@/lib/project";
@@ -92,9 +92,9 @@ export function Overview(): ReactElement {
             }
           >
             {!d ? (
-              <Skeleton className="m-5 h-24" />
+              <RowsSkeleton />
             ) : d.incidents.length === 0 ? (
-              <TableEmpty title="Every system is up" description="Monita opens an incident when a monitor fails the checks in a row you set or a heartbeat misses." />
+              <TableEmpty title="Every system is up" />
             ) : (
               <>
                 <Table>

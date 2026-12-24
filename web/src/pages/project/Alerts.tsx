@@ -77,11 +77,11 @@ function CardTile({ slug, card, owner, onEdit, onToggle }: { slug: string; card:
   );
 }
 
-const SECTIONS: Record<CardSection, { title: string; description: string; add: string }> = {
-  incidents: { title: "Alert cards", description: "Each card sends alerts for the levels it listens to.", add: "Add alert card" },
+const SECTIONS: Record<CardSection, { title: string; description?: string; add: string }> = {
+  incidents: { title: "Alert cards", add: "Add alert card" },
   tickets: {
     title: "Ticket alerts",
-    description: "Each card sends new bug reports from your users, each move on the board, or both, and a ticket your team files sends no new-ticket alert.",
+    description: "A ticket your own team files sends no new-ticket alert.",
     add: "Add ticket card",
   },
 };

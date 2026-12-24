@@ -1,14 +1,14 @@
 import type { ReactElement } from "react";
 import { EmailListSection } from "@/components/app/EmailListSection";
 import { SettingsPage } from "@/components/app/SettingsSection";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { useProject } from "@/lib/project";
 import type { ReportSchedule } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
 const COPY: Record<ReportSchedule["cadence"], { title: string; description: string }> = {
-  weekly: { title: "Weekly report", description: "Monita emails the summary report of last week, Monday to Sunday, as a PDF after the week ends." },
-  monthly: { title: "Monthly report", description: "Monita emails the summary report of last month as a PDF after the month ends." },
+  weekly: { title: "Weekly report", description: "A PDF of the past week, Monday to Sunday." },
+  monthly: { title: "Monthly report", description: "A PDF of the past month." },
 };
 
 /** Settings, Reports: the weekly and the monthly summary report by email (v1.2 Q59), and who
@@ -21,7 +21,7 @@ export function ReportSettings(): ReactElement {
   return (
     <SettingsPage title="Reports">
       {!schedules.data || !pm.data ? (
-        <Skeleton className="h-48 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <>
           {schedules.data.map((s) => (
@@ -40,7 +40,7 @@ export function ReportSettings(): ReactElement {
             key={`pm-${String(pm.data.enabled)}-${pm.data.emails.join()}`}
             id="report-postmortem"
             title="Post-mortems"
-            description="Monita emails an incident's post-mortem as a PDF each time a tech lead publishes it."
+            description="A PDF of each post-mortem when it is published."
             path={`${base}/postmortem-recipients`}
             saved={pm.data}
             onSaved={pm.reload}

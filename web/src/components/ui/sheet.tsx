@@ -2,6 +2,8 @@ import * as React from "react";
 import type { ReactElement } from "react";
 import { Dialog as SheetPrimitive } from "radix-ui";
 import { XIcon } from "@/components/icons";
+import { PanelContext } from "@/components/ui/panel";
+import type { Panel } from "@/components/ui/panel";
 
 import { cn } from "@/lib/utils";
 
@@ -34,12 +36,21 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
 const SIZE = { wide: "sm:w-3/4 sm:max-w-none", half: "sm:w-1/2 sm:min-w-[36rem] sm:max-w-none" } as const;
 
 /** A panel that slides in from the right edge: `wide` for a record with a sidebar, `half` for a form or a guide. */
-function SheetContent({ className, children, size = "wide", ...props }: React.ComponentProps<typeof SheetPrimitive.Content> & { size?: keyof typeof SIZE }): ReactElement {
+function SheetContent({ className, children, size = "wide", onEscapeKeyDown, ...props }: React.ComponentProps<typeof SheetPrimitive.Content> & { size?: keyof typeof SIZE }): ReactElement {
+  const escape = React.useRef<(() => void) | null>(null);
+  const [panel, setPanel] = React.useState<Panel | null>(null);
+  const hold = React.useCallback((el: HTMLElement | null) => setPanel(el && { el, escape }), []);
   return (
     <SheetPrimitive.Portal>
       <SheetOverlay />
       <SheetPrimitive.Content
+        ref={hold}
         data-slot="sheet-content"
+        onEscapeKeyDown={(e) => {
+          if (!escape.current) return onEscapeKeyDown?.(e);
+          e.preventDefault();
+          escape.current();
+        }}
         className={cn(
           "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right fixed inset-y-0 right-0 z-50 flex h-full w-full flex-col border-l shadow-lg outline-none duration-200",
           SIZE[size],
@@ -47,7 +58,7 @@ function SheetContent({ className, children, size = "wide", ...props }: React.Co
         )}
         {...props}
       >
-        {children}
+        <PanelContext.Provider value={panel}>{children}</PanelContext.Provider>
         <SheetPrimitive.Close className="absolute top-4 right-4 inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none [&_svg]:size-4">
           <XIcon />
           <span className="sr-only">Close</span>

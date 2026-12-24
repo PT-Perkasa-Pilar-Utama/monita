@@ -16,19 +16,19 @@ import { BASE } from "@/lib/base";
 type TabKey = keyof PublicPages | "uptime";
 
 const TABS: CheckCard<TabKey>[] = [
-  { key: "uptime", title: "Uptime", description: "Shows how each public system has done over the last 90 days, and this tab is always on.", locked: true },
-  { key: "incidents", title: "Incidents", description: "Shows current problems and past incidents, with the updates your team posts." },
-  { key: "known_issues", title: "Issues", description: "Shows the bugs your team is working on, and visitors see only the title." },
-  { key: "report", title: "Ticket", description: "Lets people report a bug and follow its progress with their ref ID." },
-  { key: "changelog", title: "Changelog", description: "Shows what changed in each release, one version at a time." },
+  { key: "uptime", title: "Uptime", description: "The last 90 days, always on", locked: true },
+  { key: "incidents", title: "Incidents", description: "Problems and your updates" },
+  { key: "known_issues", title: "Issues", description: "Titles of the bugs you work on" },
+  { key: "report", title: "Ticket", description: "A form to report a bug" },
+  { key: "changelog", title: "Changelog", description: "What changed in each release" },
 ];
 const KEYS: (keyof PublicPages)[] = ["incidents", "known_issues", "report", "changelog"];
 
 type LangKey = "english" | "indonesian";
 
 const LANGUAGES: CheckCard<LangKey>[] = [
-  { key: "english", title: "English", description: "Every status page is in English unless the visitor picks another language.", locked: true },
-  { key: "indonesian", title: "Indonesian", description: "Adds an EN and ID switch to the page, and a link with lang=id opens it in Indonesian." },
+  { key: "english", title: "English", description: "Always on", locked: true },
+  { key: "indonesian", title: "Indonesian", description: "Adds a language switch" },
 ];
 
 /** The languages a visitor can pick. What the team writes is shown as it is written. */
@@ -52,7 +52,7 @@ export function StatusLanguageSection(): ReactElement {
     <SettingsSection
       id="languages"
       title="Languages"
-      description="Monita translates its own text, and what your team writes, such as incident updates, stays as it is."
+      description="What your team writes is shown as written."
       footer={
         <Button onClick={() => void save()} disabled={busy || indonesian === p.indonesian}>
           {busy && <Spinner data-icon="inline-start" />}
@@ -88,7 +88,7 @@ export function StatusPageSection(): ReactElement {
     <SettingsSection
       id="tabs"
       title="Public tabs"
-      description="Choose what people see on your status page, where only the monitors and heartbeats you mark as public appear."
+      description="Only monitors and heartbeats marked as public appear."
       footerNote={
         <a href={`${BASE}/status/${p.slug}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-mono break-all text-link underline-offset-4 hover:underline">
           {origin}/status/{p.slug}

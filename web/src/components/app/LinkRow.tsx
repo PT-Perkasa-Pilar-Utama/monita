@@ -9,10 +9,18 @@ const OWN_CLICK = "a, button, input, select, textarea, label, [role=checkbox], [
 
 /**
  * A table row that opens `to` from a click anywhere on it. The row's first cell still holds a
- * real link, for the keyboard and for a screen reader; Cmd or Ctrl opens a new tab.
+ * real link, for the keyboard and for a screen reader; Cmd or Ctrl opens a new tab. With no `to`
+ * it is a plain row.
  */
-export function LinkRow({ to, state, className, style, children }: { to: string; state?: unknown; className?: string; style?: CSSProperties | undefined; children: ReactNode }): ReactElement {
+export function LinkRow({ to, state, className, style, children }: { to: string | null; state?: unknown; className?: string; style?: CSSProperties | undefined; children: ReactNode }): ReactElement {
   const navigate = useNavigate();
+  if (to === null) {
+    return (
+      <TableRow className={className} style={style}>
+        {children}
+      </TableRow>
+    );
+  }
   const open = (e: MouseEvent<HTMLTableRowElement>): void => {
     if (e.target instanceof Element && e.target.closest(OWN_CLICK)) return;
     if (e.metaKey || e.ctrlKey) window.open(BASE + to, "_blank", "noopener");

@@ -12,7 +12,7 @@ import { NotFound } from "@/pages/NotFound";
 import { ProjectProvider } from "@/lib/project";
 import { forgetProject, rememberProject } from "@/lib/lastProject";
 import { useMe } from "@/lib/session";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton, Skeleton } from "@/components/ui/skeleton";
 import type { ProjectHead } from "@/lib/types";
 import { footerFor } from "@/lib/primitiveFooter";
 import { useApi } from "@/lib/useApi";
@@ -47,7 +47,7 @@ function ProjectChrome(): ReactElement | null {
           }
         />
         <PageFrame>
-          <Skeleton className="h-96 rounded-xl" />
+          <CardSkeleton />
         </PageFrame>
       </>
     );

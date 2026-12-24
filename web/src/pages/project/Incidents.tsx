@@ -12,7 +12,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { DateRange } from "@/components/list/DateRange";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/table";
 import { countLabel, keeps } from "@/lib/filter";
 import { useProject } from "@/lib/project";
@@ -87,16 +87,16 @@ export function Incidents({ creating = false }: { creating?: boolean }): ReactEl
         }
       >
         {!res.data ? (
-          <Skeleton className="m-5 h-24" />
+          <RowsSkeleton />
         ) : rows.length === 0 && ((searching && all.length > 0) || ranged) ? (
           <TableEmpty title="" filtered noun="incidents" onClear={clear} />
         ) : rows.length === 0 ? (
           resolved ? (
-            <TableEmpty title="Resolved incidents appear here" description="Each one keeps its timeline of updates." />
+            <TableEmpty title="Resolved incidents appear here" />
           ) : (
             <TableEmpty
               title="Every system is up"
-              description="Monita opens an incident when a monitor fails the checks in a row you set or a heartbeat misses, and you can also report one by hand."
+              description="Monita opens one when a monitor fails or a heartbeat misses, and you can report one by hand."
             />
           )
         ) : (

@@ -10,7 +10,7 @@ import { Pager } from "@/components/list/Pager";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { api, errorText } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { sortRows } from "@/lib/sort";
@@ -167,7 +167,7 @@ export function Users(): ReactElement {
           }
         >
           {!res.data ? (
-            <Skeleton className="m-5 h-40" />
+            <RowsSkeleton />
           ) : shown.length === 0 ? (
             <TableEmpty title="No users here." filtered noun="users" onClear={() => set({ q: "", role: "", status: "" })} />
           ) : (

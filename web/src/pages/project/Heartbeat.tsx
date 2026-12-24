@@ -14,10 +14,9 @@ import { SeverityBadge, StateBadge } from "@/components/app/Tone";
 import { Pencil, Terminal } from "@/components/icons";
 import { Crumbs, PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useProject } from "@/lib/project";
 import { stamp } from "@/lib/time";
@@ -44,7 +43,7 @@ export function Heartbeat({ editing = false }: { editing?: boolean }): ReactElem
     <>
       <Crumbs items={[{ label: "Heartbeats", to: base }, { label: h?.name ?? "Heartbeat" }]} />
       {!d || !h ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <>
           <PageHeader
@@ -56,7 +55,7 @@ export function Heartbeat({ editing = false }: { editing?: boolean }): ReactElem
                   Every {h.every}, can be late by {h.grace}
                 </span>
                 <SeverityBadge severity={h.severity} />
-                {h.is_public && <Badge variant="outline">On the status page</Badge>}
+                {h.is_public && <span className="text-sm">On the status page</span>}
               </>
             }
             actions={
@@ -81,7 +80,7 @@ export function Heartbeat({ editing = false }: { editing?: boolean }): ReactElem
               <Card>
                 <CardHeader>
                   <CardTitle>The job has not called yet</CardTitle>
-                  <CardDescription>Call this URL when the job succeeds, and see Details for commands to copy and a starter script.</CardDescription>
+                  <CardDescription>Call this URL when the job succeeds.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">

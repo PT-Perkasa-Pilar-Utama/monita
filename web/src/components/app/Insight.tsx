@@ -18,22 +18,14 @@ const RANGES: [Range, string][] = [
   ["month", "Month"],
 ];
 
-/** Four numbers under the title, each with a tone bar on its left. */
+/** Four numbers under the title. Only a bad one has a colour. */
 export function StatCards({ stats }: { stats: Stat[] }): ReactElement {
   return (
     <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
       {stats.map((s) => (
-        <Card
-          key={s.label}
-          className={cn(
-            "relative gap-1 overflow-hidden px-5 py-4 before:absolute before:inset-y-0 before:left-0 before:w-[3px]",
-            s.tone === "up" && "before:bg-up",
-            s.tone === "down" && "before:bg-down",
-            s.tone === "plain" && "before:bg-neutral-strong",
-          )}
-        >
+        <Card key={s.label} className="gap-1 px-5 py-4">
           <span className="text-[13px] text-muted-foreground">{s.label}</span>
-          <span className="text-2xl font-semibold tracking-tight">{s.value}</span>
+          <span className={cn("text-2xl font-semibold tracking-tight", s.tone === "down" && "text-down")}>{s.value}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">{s.sub}</span>
         </Card>
       ))}

@@ -31,38 +31,28 @@ pub fn router() -> Router<AppState> {
         .route("/api/ui/admin/time-zone", put(save_time_zone))
 }
 
-/// Each limit's group, what it does, and its value in `0001_init.sql`.
+/// Each limit's group, a hint its label does not give (or none), and its value in `0001_init.sql`.
 const META: &[(&str, &str, &str, i64)] = &[
     (
         "check_concurrency",
         "Monitoring",
-        "How many checks Monita runs at once. When every slot is busy the next check waits a moment, so raise it if you have many monitors and their checks run late.",
+        "Raise it if you have many monitors and their checks run late.",
         50,
     ),
-    (
-        "rl_key_per_min",
-        "Visitors and apps",
-        "How often one of your apps can call the Monita API with its key, each minute.",
-        120,
-    ),
+    ("rl_key_per_min", "Visitors and apps", "", 120),
     (
         "rl_ping_per_s",
         "Visitors and apps",
-        "How often one heartbeat can ping Monita each second. Extra pings in the same second are turned away, but the first one still keeps the heartbeat alive.",
+        "Extra pings are turned away, and the first one still keeps the heartbeat alive.",
         1,
     ),
     (
         "tickets_per_ref_per_day",
         "Bug reports",
-        "How many bug reports one user can send each day, counted by their ref ID.",
+        "Counted by ref ID.",
         5,
     ),
-    (
-        "tickets_per_project_per_day",
-        "Bug reports",
-        "How many bug reports one project accepts each day, from all its users together.",
-        100,
-    ),
+    ("tickets_per_project_per_day", "Bug reports", "", 100),
 ];
 
 /// The window the email counts cover.

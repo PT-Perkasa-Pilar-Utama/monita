@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 import { Facts } from "@/components/app/Facts";
 import { SettingsSection } from "@/components/app/SettingsSection";
 import { PageHeader } from "@/components/layout/Page";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import type { SystemView } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
 
@@ -14,7 +14,7 @@ export function System(): ReactElement {
     <>
       <PageHeader title="System information" />
       {!d ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <div className="flex flex-col gap-6">
           <SettingsSection

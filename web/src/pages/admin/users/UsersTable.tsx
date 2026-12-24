@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import { StateBadge } from "@/components/app/Tone";
 import { MoreHorizontal, Shield } from "@/components/icons";
 import { SortHead } from "@/components/list/SortHead";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -20,16 +19,7 @@ const STATUS = {
   disabled: ["unknown", "Disabled"],
 } as const;
 
-function RoleBadge({ role }: { role: AdminUserRow["role"] }): ReactElement {
-  return role === "super_admin" ? (
-    <Badge variant="neutral">
-      <Shield />
-      Super admin
-    </Badge>
-  ) : (
-    <Badge variant="outline">{role === "supervisor" ? "Supervisor" : "Tech lead"}</Badge>
-  );
-}
+const ROLE: Record<AdminUserRow["role"], string> = { super_admin: "Super admin", supervisor: "Supervisor", tl: "Tech lead" };
 
 /** One row's actions: the role change, a new invite, then disable or enable. */
 function RowMenu({ u, me, onAction }: { u: AdminUserRow; me: string; onAction: (a: UserAction, u: AdminUserRow) => void }): ReactElement | null {
@@ -118,12 +108,12 @@ export function UsersTable({
                 <div className="flex items-center gap-3">
                   <UserAvatar id={u.id} email={u.email} avatarAt={u.avatar_at} className="shrink-0" />
                   <span className="truncate font-medium">{u.email}</span>
-                  {self && <Badge variant="outline">You</Badge>}
-                  {u.two_factor && <Badge variant="outline">Two-factor</Badge>}
+                  {self && <span className="text-muted-foreground">You</span>}
+                  {u.two_factor && <span className="text-muted-foreground">Two-factor</span>}
                 </div>
               </TableCell>
               <TableCell>
-                <RoleBadge role={u.role} />
+                {ROLE[u.role]}
               </TableCell>
               <TableCell>
                 <StateBadge kind={STATUS[u.status][0]} label={STATUS[u.status][1]} />

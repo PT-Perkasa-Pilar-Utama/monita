@@ -15,7 +15,7 @@ export type SideNavSection = { label?: string; items: SideNavItem[] };
 
 /**
  * A page's left sidebar, only for areas with sub-pages (Settings, Admin). The open page is a
- * raised card with a brand bar on its left. On a phone it is one row that scrolls sideways.
+ * raised card. On a phone it is one row that scrolls sideways.
  */
 export function SideNav({ label, sections }: { label: string; sections: SideNavSection[] }): ReactElement {
   return (
@@ -30,9 +30,9 @@ export function SideNav({ label, sections }: { label: string; sections: SideNavS
                 to={i.to}
                 aria-current={i.active ? "page" : undefined}
                 className={cn(
-                  "relative flex h-9 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm",
+                  "flex h-9 items-center gap-3 whitespace-nowrap rounded-lg px-3 text-sm",
                   i.active
-                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border md:before:absolute md:before:inset-y-2 md:before:left-0 md:before:w-0.5 md:before:rounded-full md:before:bg-primary"
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border"
                     : "text-muted-foreground hover:bg-muted hover:text-foreground",
                 )}
               >

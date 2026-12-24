@@ -23,7 +23,7 @@ export function HeartbeatDetails({ h, pingUrl, trigger }: { h: HeartbeatView; pi
     writeLocal(LANG_KEY, l);
   };
   return (
-    <DetailsSheet title={h.name} description="How the job calls Monita, and how this heartbeat is set up." trigger={trigger}>
+    <DetailsSheet title={h.name} trigger={trigger}>
           <DetailPart title="Ping URL">
             <p className="text-muted-foreground">Call it with GET, HEAD or POST when the job succeeds, and Monita ignores that body. When it fails, add /fail to the end and send the reason as plain text in the body, and Monita keeps the first 1 KB as the cause.</p>
             <CopyField id="ping-url" value={pingUrl} />

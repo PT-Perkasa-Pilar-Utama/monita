@@ -9,7 +9,7 @@ import { Trash2 } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
 import { useProject } from "@/lib/project";
@@ -84,7 +84,7 @@ function HeartbeatFormBody({ id, onClose, onSaved }: { id: string | undefined; o
                       </Button>
                     }
                     title="Delete this heartbeat?"
-                    description="Monita deletes the heartbeat and every ping it got for good, and a job that still calls its URL gets 404."
+                    description="Its pings are deleted for good, and a job that still calls its URL gets 404."
                     action="Delete heartbeat"
                     onConfirm={async () => {
                       await api(`${base}/${id}`, "DELETE");
@@ -107,7 +107,7 @@ function HeartbeatFormBody({ id, onClose, onSaved }: { id: string | undefined; o
       {current.error?.status === 404 ? (
         <p className="text-sm text-muted-foreground">This heartbeat does not exist.</p>
       ) : !form || !options.data ? (
-        <Skeleton className="h-[420px] rounded-xl" />
+        <CardSkeleton />
       ) : (
                 <FieldGroup className="gap-5">
                   <Field data-invalid={err("name") ? true : undefined}>

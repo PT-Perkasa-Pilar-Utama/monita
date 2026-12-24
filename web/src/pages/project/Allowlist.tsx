@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { SettingsPage, SettingsSection } from "@/components/app/SettingsSection";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
@@ -34,8 +33,7 @@ export function Allowlist(): ReactElement {
     <SettingsPage title="Allowlist">
       <SettingsSection
         title="Allowed IP addresses"
-        description="Only these addresses may use this project's API keys, and an empty list allows any address."
-        action={<Badge variant={p.ip_allowlist ? "up" : "unknown"}>{p.ip_allowlist ? "On" : "Off"}</Badge>}
+        description="Only these addresses may use this project's API keys. An empty list allows any address."
         onSubmit={() => void save()}
         footer={
           <Button type="submit" disabled={busy || cidrs.trim() === saved}>

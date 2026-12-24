@@ -88,7 +88,7 @@ export function LocationSetup({ setup, server, onClose }: { setup: Setup | null;
                   </Button>
                 }
                 title={`Remove ${setup.name}?`}
-                description="Its token stops working, its monitors check only from the other places, and its check results are deleted for good."
+                description="Its token stops working and its check results are deleted for good."
                 action={`Remove ${setup.name}`}
                 onConfirm={async () => {
                   await api(`/admin/locations/${setup.id}`, "DELETE");
@@ -209,7 +209,7 @@ export function LocationMenu({
         open={confirm === "token"}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={`Give ${name} a new token?`}
-        description="The old token stops working at once, so the probe that uses it stops until you set it up again with the new one, which is how you move the probe or recover a lost token."
+        description="The probe that uses the old token stops until you set it up again with the new one."
         action="New token"
         onConfirm={newToken}
       />
@@ -217,7 +217,7 @@ export function LocationMenu({
         open={confirm === "delete"}
         onOpenChange={(o) => !o && setConfirm(null)}
         title={`Delete ${name}?`}
-        description="Its probe stops working, its monitors check only from the other places, and its check results are deleted for good."
+        description="Its probe stops working and its check results are deleted for good."
         action="Delete location"
         onConfirm={async () => {
           await api(`/admin/locations/${id}`, "DELETE");

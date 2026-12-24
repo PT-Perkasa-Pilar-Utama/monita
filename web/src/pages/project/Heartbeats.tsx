@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { countLabel, keeps } from "@/lib/filter";
 import { useProject } from "@/lib/project";
@@ -80,12 +80,12 @@ export function Heartbeats({ creating = false }: { creating?: boolean }): ReactE
         }
       />
       {!res.data ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <CardSkeleton />
       ) : all.length === 0 ? (
         <TableCard title="0 heartbeats">
           <TableEmpty
             title="Watch your first cron job"
-            description="A heartbeat tells you when a cron job stops running, so create one and add its URL to the end of the job."
+            description="Add its URL to the end of a cron job, and Monita tells you when the job stops running."
           />
         </TableCard>
       ) : (

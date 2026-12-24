@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -21,7 +21,7 @@ function LimitField({ l, value, error, onChange }: { l: LimitRow; value: string;
     <Field data-invalid={error ? true : undefined} className="grid gap-x-8 gap-y-2 px-6 py-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
       <div className="flex min-w-0 flex-col gap-0.5">
         <FieldLabel htmlFor={`limit-${l.key}`}>{l.label}</FieldLabel>
-        <p className="text-[13px] text-muted-foreground">{l.help}</p>
+        {l.help && <p className="text-[13px] text-muted-foreground">{l.help}</p>}
         {error && <FieldError>{error}</FieldError>}
       </div>
       <div className="flex items-center gap-3 sm:flex-col sm:items-end sm:gap-1">
@@ -105,14 +105,14 @@ export function RateLimits(): ReactElement {
     <>
       <PageHeader title="Rate limits" />
       <p className="-mt-2 mb-6 max-w-3xl text-sm text-muted-foreground">
-        Limits keep Monita fast and stop one visitor or app from overloading it. The defaults suit most teams, so change one only when something hits it.
+        The defaults suit most teams, so change one only when something hits it.
       </p>
       {!d ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <div className="flex flex-col gap-6">
           <LimitsForm key={d.limits.map((l) => l.value).join()} d={d} onSaved={res.reload} />
-          <SettingsSection title="Built-in maximums" description="Monita refuses to add past these numbers so it stays quick, and they cannot be changed here." flush>
+          <SettingsSection title="Built-in maximums" description="These cannot be changed." flush>
                 <Table>
                   <TableHeader>
                     <TableRow>

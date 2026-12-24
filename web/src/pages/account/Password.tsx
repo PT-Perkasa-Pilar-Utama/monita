@@ -67,7 +67,7 @@ export function Password(): ReactElement {
         <SettingsSection
           id="password"
           title="Change your password"
-          description="Your other sessions sign out when you save a new password of at least 8 characters."
+          description="Use at least 8 characters. Saving signs out your other sessions."
           footer={
             <Button type="submit" disabled={busy || !current || !next || !repeat}>
               {busy && <Spinner data-icon="inline-start" />}

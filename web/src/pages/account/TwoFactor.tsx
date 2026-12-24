@@ -2,11 +2,10 @@ import { useState } from "react";
 import type { FormEvent, ReactElement } from "react";
 import { CopyButton, CopyField } from "@/components/app/CopyField";
 import { SettingsPage, SettingsSection } from "@/components/app/SettingsSection";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError, errorText } from "@/lib/api";
 import type { TwoFactorSetup, TwoFactorStatus } from "@/lib/types";
@@ -113,13 +112,10 @@ export function TwoFactor(): ReactElement {
   return (
     <SettingsPage title="Two-factor sign-in">
       {!s ? (
-        <Skeleton className="h-56 rounded-xl" />
+        <CardSkeleton />
       ) : codes ? (
-        <SettingsSection id="codes" title="Save your recovery codes" description="Each code signs you in once when your phone is not at hand, and Monita shows them only now.">
+        <SettingsSection id="codes" title="Save your recovery codes" description="Each code signs you in once without your phone. Monita shows them only now, so store them in your password manager.">
           <div className="flex flex-col gap-5">
-            <Alert>
-              <AlertDescription>Store them in your password manager before you leave this page.</AlertDescription>
-            </Alert>
             <ol id="recovery-codes" className="grid grid-cols-2 gap-2 font-mono text-sm sm:grid-cols-5">
               {codes.map((c) => (
                 <li key={c} className="rounded-md border bg-paper px-2 py-1.5 text-center">
@@ -143,10 +139,10 @@ export function TwoFactor(): ReactElement {
           </FieldGroup>
         </SettingsSection>
       ) : setup ? (
-        <SettingsSection id="setup" title="Add Monita to your authenticator app" description="Scan the code with your phone, then enter the 6 digits the app shows before this key expires in 10 minutes.">
+        <SettingsSection id="setup" title="Add Monita to your authenticator app" description="Scan the code, then enter the 6 digits the app shows within 10 minutes.">
           <FieldGroup className="gap-4">
             <img id="totp-qr" src={`data:image/svg+xml;utf8,${encodeURIComponent(setup.qr)}`} alt="QR code for your authenticator app" className="w-fit rounded-md border" />
-            <p className="text-sm text-muted-foreground">If you cannot scan it, type this key into the app or open the link on the phone itself.</p>
+            <p className="text-sm text-muted-foreground">If you cannot scan it, type this key into the app.</p>
             <CopyField id="totp-secret" value={setup.secret} />
             <Button asChild variant="outline" className="w-fit">
               <a href={setup.link}>Open in authenticator app</a>
@@ -155,9 +151,8 @@ export function TwoFactor(): ReactElement {
           </FieldGroup>
         </SettingsSection>
       ) : (
-        <SettingsSection id="off" title="Two-factor sign-in is off" description="With it on, Monita asks for a 6-digit code from an authenticator app after your password.">
+        <SettingsSection id="off" title="Two-factor sign-in is off" description="After your password, Monita asks for a code from an app such as 1Password, Google Authenticator or Authy.">
           <FieldGroup className="gap-3">
-            <p className="text-sm text-muted-foreground">Any app that reads time-based codes works, such as 1Password, Google Authenticator or Authy, and Monita asks for your password before it shows the key.</p>
             <StartForm onStart={start} />
           </FieldGroup>
         </SettingsSection>

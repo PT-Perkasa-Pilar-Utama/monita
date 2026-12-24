@@ -34,15 +34,15 @@ function OnThisPage({ items }: { items: TocItem[] }): ReactElement {
   return (
     <nav aria-label="On this page" className="sticky top-[calc(var(--bar-h)+24px)] max-xl:hidden">
       <h2 className="mb-3 text-[15px] font-semibold">On this page</h2>
-      <ul className="border-l">
+      <ul>
         {items.map((i) => (
           <li key={i.id}>
             <a
               href={`#${i.id}`}
               aria-current={active === i.id ? "location" : undefined}
               className={cn(
-                "-ml-px block border-l-2 border-transparent px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground",
-                active === i.id && "border-primary text-link",
+                "block py-1.5 text-sm text-muted-foreground hover:text-foreground",
+                active === i.id && "font-medium text-foreground",
               )}
             >
               {i.label}
@@ -107,7 +107,7 @@ export function SettingsSection({
   const shownFooter = canEdit ? footer : undefined;
   const body = (
     <>
-      <CardHeader className="border-b py-5 [.border-b]:pb-5">
+      <CardHeader className={cn("border-b py-5 [.border-b]:pb-5", !description && "grid-rows-[auto] items-center")}>
         <CardTitle className={cn(danger && "text-destructive")}>{title}</CardTitle>
         {description && <CardDescription>{description}</CardDescription>}
         {action && (

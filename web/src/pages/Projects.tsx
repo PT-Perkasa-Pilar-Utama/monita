@@ -190,7 +190,6 @@ export function Projects(): ReactElement {
           <Card className="gap-4 p-5">
             <div className="flex flex-col gap-0.5">
               <h2 className="font-semibold">Last 24 hours</h2>
-              <p className="text-[13px] text-muted-foreground">Response times of each project's monitors over the last 24 hours, with its heartbeat check-ins underneath and any downtime shaded in red.</p>
             </div>
             {!chart.data ? (
               <Skeleton className="h-72 rounded-lg" />

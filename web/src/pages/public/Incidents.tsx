@@ -4,7 +4,7 @@ import { IncidentMonthList } from "@/components/app/IncidentMonths";
 import { IncidentList } from "@/components/app/PublicStatus";
 import { WindowNav } from "@/components/app/WindowNav";
 import { PageHeader } from "@/components/layout/Page";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/i18n";
 import type { PublicMonths, PublicSite, PublicStatus } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -37,7 +37,7 @@ export function Incidents(): ReactElement {
           </h2>
           {d && <WindowNav months={d.months.map((m) => m.month)} prev={d.prev_to} next={d.next_to} onMove={(t) => setParams({ to: String(t) })} />}
         </div>
-        {!d ? <Skeleton className="h-96 rounded-xl" /> : d.months.map((m) => <IncidentMonthList key={m.month} month={m} slug={project.slug} />)}
+        {!d ? <CardSkeleton /> : d.months.map((m) => <IncidentMonthList key={m.month} month={m} slug={project.slug} />)}
       </section>
     </div>
   );

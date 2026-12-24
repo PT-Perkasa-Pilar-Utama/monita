@@ -15,6 +15,7 @@ Order of choice: a shadcn component in `web/src/components/ui/`, then a Monita c
 | Sheet | `ui/sheet.tsx` | A panel from the right edge. `size="wide"` (75 % of the screen) for a record with a sidebar, such as a ticket. `size="half"` (50 %, at least 36 rem) for a form, a guide or a Details panel. `SheetHeader`, `SheetTitle`, `SheetDescription`. A close button sits top right. |
 | Dialog | `ui/dialog.tsx` | A small question that needs one answer: the close reason on a drop to Done, issuing a ref ID, deleting a project. A form with fields goes in a sheet. |
 | AlertDialog | `ui/alert-dialog.tsx` | Only through `ConfirmDialog`. |
+| PanelStep | `ui/panel.tsx` | A second step inside a sheet: a question at its foot, or a guide over it. A dialog or sheet never opens on top of a sheet. The rest of the sheet is inert until the step closes, Escape closes the step alone, and the focus goes back. `ConfirmDialog` and `GuideSheet` use it by themselves when they are in a sheet. |
 | Alert | `ui/alert.tsx` | `default` and `destructive`. A page-level result or error, such as a key shown once. |
 | Empty | `ui/empty.tsx` | Only through `TableEmpty`. |
 | Switch | `ui/switch.tsx` | An on or off setting that saves at once. On is `--foreground`, never the brand color. Use it through `AlertSwitch` for alert cards and ticket cards. |
@@ -35,7 +36,7 @@ Button rules:
 
 ## 2.2 Tone badges
 
-File: `components/app/Tone.tsx`. A badge is the only place a state gets color.
+File: `components/app/Tone.tsx`. A badge is the only place a state gets color. The normal state (Up, Active, Running, Resolved, Fixed) is plain green text at the badge's size, and only an exception is a tinted pill, so a list shows at a glance what needs a look.
 
 | Component | Input | Output |
 | --- | --- | --- |
@@ -45,7 +46,7 @@ File: `components/app/Tone.tsx`. A badge is the only place a state gets color.
 | `StageBadge` | `stage`, optional `ring` | Triage (`unknown`), Backlog (`neutral`), In progress (`issue`), Done (`up`) |
 | `ReasonBadge` | `reason` | Fixed (`up`), Won't fix (`neutral`), Duplicate (`unknown`) |
 
-Use `Badge variant="outline"` for a neutral fact, such as "On the status page". Use `Badge variant="neutral"` for a release's change kind (Added, Changed, Fixed, Removed) and for the Filtered badge in a page title. Use `Badge variant="up"` and `variant="unknown"` for a ref ID that is Active or Revoked.
+A neutral fact, such as "On the status page", a role or "You", is plain muted text, not a badge. Use `Badge variant="neutral"` for a release's change kind (Added, Changed, Fixed, Removed) and for the Filtered badge in a page title. A ref ID shows a badge only when it is Revoked (`variant="unknown"`).
 
 ## 2.3 Lists and tables
 
@@ -58,11 +59,11 @@ Use `Badge variant="outline"` for a neutral fact, such as "On the status page". 
 | `FilterMenu` | `list/FilterMenu.tsx` | One quiet filter or sort in a band: a ghost button that names the filter (Owner, Sort) and a menu of radio choices. A set filter shows its choice on the button. |
 | `SortHead` | `list/SortHead.tsx` | A column heading that sorts. It is a button with an arrow for the order, and the head carries `aria-sort`. Pure rules in `lib/sort.ts`. Monitors, heartbeats, incidents and keys sort in the browser, with `?sort=&dir=`. The project list view, the cross-project Incidents and Tickets lists and the Changelog list sort on the server. |
 | `PinButton` | `app/PinButton.tsx` | Pins a project, monitor or heartbeat for the signed-in user (Q48). A ghost icon button on every row and card: faint until pointed at, a filled pin in `--foreground` once pinned, never the accent. `aria-pressed`, "Pin X" or "Unpin X". A click flips it at once, and the toast offers Undo; at the cap the server's message says which to unpin. Not behind `Writable`: supervisors pin too. Rows order with `pinnedFirst` from `lib/pins.ts`. |
-| `LinkRow` | `app/LinkRow.tsx` | A table row that opens its page from a click anywhere on it. The first cell still holds a real link (`ROW_LINK`) for the keyboard. A click on a control inside the row keeps its own action. Cmd or Ctrl opens a new tab. |
+| `LinkRow` | `app/LinkRow.tsx` | A table row that opens its page from a click anywhere on it. The first cell still holds a real link (`ROW_LINK`) for the keyboard. With `to={null}` it is a plain row. A click on a control inside the row keeps its own action. Cmd or Ctrl opens a new tab. |
 | `useListFilter`, `keeps`, `countLabel` | `lib/useListFilter.ts`, `lib/filter.ts` | Filter state, row test and the band count text, for a list the browser filters. |
 | `useServerList` | `lib/useServerList.ts` | A list the server filters and pages: search, state, severity, sort and page live in the URL and are remembered per browser. The search waits for a pause in typing. |
 | `TableEmpty` | `list/TableEmpty.tsx` | The empty state, always inside the card. See 3.5. |
-| `Overall` | `app/Overall.tsx` | One sentence above a list, with a tone bar on its left: "1 of 4 monitors is down." Takes a `ListSummary`. |
+| `Overall` | `app/Overall.tsx` | One sentence above a list: "1 of 4 monitors is down." The box takes a tint only when something is down or has an issue. Takes a `ListSummary`. |
 | `PageSearch` | `list/PageSearch.tsx` | Search beside a page title, for a page of cards rather than one table. |
 | `ViewToggle` | `list/ViewToggle.tsx` | Chart (with `chart`), card or list view of one page, as an icon `ToggleGroup`. A click on the open view keeps it. `useViewMode(key, fallback)` remembers the choice per browser; the project list falls back to the chart. |
 | `ProjectCard`, `ProjectTable` | `app/ProjectTile.tsx` | A project as a card or a table row. The card shows the icon, name, owner, a state badge, a bar per hour of the last day with the mean uptime, four counts (Monitors, Heartbeats, Incidents, Tickets) and a foot with the description and a Status page link. Down and Issue counts take red or yellow, and open incidents take red. The whole card opens the project. Cards lift on hover. `ProjectCardSkeletons` hold the place while loading. |
@@ -76,7 +77,7 @@ Use `Badge variant="outline"` for a neutral fact, such as "On the status page". 
 | `RefreshButton` | `app/RefreshButton.tsx` | An outline button that reads the page again now, with a spinner while it runs and no skeleton flash. Live pages (the project list, monitor and heartbeat lists and details) also read again every 30 seconds and skip it while the browser tab is hidden. |
 | `Sparkline` | `app/Sparkline.tsx` | Monitors list: 24 hourly mean response times, failed hours shaded red. The line is the brand color. |
 | `DueBar` | `app/DueBar.tsx` | Heartbeats list: the share of the wait before the deadline that has passed. Red when late. |
-| `Skeleton` | `ui/skeleton.tsx` | The loading placeholder for a card or table. Every page load shows one. |
+| `RowsSkeleton`, `CardSkeleton`, `Skeleton` | `ui/skeleton.tsx` | The one loading shape: rows as tall as a table's, in a `TableCard` (`RowsSkeleton`) or as a card of their own (`CardSkeleton`). Every page load shows one. `Skeleton` alone stands for a chart, a board or a line of text. |
 
 A table row's first cell holds the item's link and a mono second line. Secondary columns hide at small widths with `max-sm:hidden`, `max-md:hidden` or `max-lg:hidden`.
 
@@ -84,7 +85,7 @@ A table row's first cell holds the item's link and a mono second line. Secondary
 
 | Component | File | Use |
 | --- | --- | --- |
-| `StatCards` | `app/Insight.tsx` | Four numbers under the title. A 3 px bar on the left shows the tone: `up`, `down` or `plain` (`--neutral-strong`). |
+| `StatCards` | `app/Insight.tsx` | Four numbers under the title. A number with the tone `down` is red, and every other one is plain. |
 | `ChartCard` | `app/Insight.tsx` | Totals, a range `ToggleGroup` (Hour, Day, Week, Month) kept in `?range=`, the SVG chart and its legend. Hover shows a guide line and a label with the bucket's time, its count and Up or Down for how long. There are no native tooltips. |
 | `OverviewChart` | `app/OverviewChart.tsx` | Takes `links` (where a line, a lane and the rest go, the noun for the rest, the empty text), so the project list draws projects with it. The Overview's one chart (v1.1 Q39): 5 coloured response-time lines on a log scale, the other monitors faint, red down shading, and heartbeat lanes of ping dots with a last "N more" lane. A crosshair readout lists every line and lane in the 15-minute slot (`columnAt` in `lib/chart.ts`). Lines, faint lines, lane names and legend entries open their page. |
 | `AvailabilityCard` | `app/Insight.tsx` | Period table with an availability bar. Bar color follows `grade()`: good `--up`, fair `--issue`, poor `--down`. |
@@ -103,7 +104,7 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 
 | Component | File | Use |
 | --- | --- | --- |
-| `SettingsPage` | `app/SettingsSection.tsx` | A settings page: `PageHeader` (`title`, `actions`), then its sections in one column. `toc` adds On this page, a sticky list of the sections at the right (from `xl`), with the section in view marked by a brand bar. |
+| `SettingsPage` | `app/SettingsSection.tsx` | A settings page: `PageHeader` (`title`, `actions`), then its sections in one column. `toc` adds On this page, a sticky list of the sections at the right (from `xl`), with the section in view in the text colour. |
 | `SettingsSection` | `app/SettingsSection.tsx` | One section card, the same on every settings and admin page: a title and one sentence, an optional `action` at the right of the header, the fields, and a `--paper` footer with `footerNote` at the left and `footer` actions at the right. `id` is the anchor On this page links to. `onSubmit` makes it a form. `danger` marks the section that destroys data (red title and border). `flush` runs the content edge to edge, for a table or rows. |
 | `SettingsSection reference` | same | A section that explains or hands out something and changes nothing, such as Custom status page. A supervisor still uses it. Without `reference`, a supervisor sees the fields disabled and no `footer` and no `action`. |
 | `SeverityField` | `app/CheckForm.tsx` | Critical and Warning as two `ChoiceCards`. |
@@ -113,7 +114,7 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 | `CheckCards` | `app/ChoiceCards.tsx` | Options that turn on and off alone, as cards in a grid that wraps. A ticked card takes the same dark border. `locked` shows an option that is always on. Used for the public tabs. |
 | `AlertSwitch` | `app/AlertSwitch.tsx` | An On or Off label and a `Switch` in the header of an alert section. It saves at once, shows a toast and goes back if the save fails. Off keeps the recipients. |
 | `FormSheet`, `FormSheetBody` | `app/FormSheet.tsx` | The half sheet a create or edit form opens in, over its page. `FormSheetBody` takes a `title`, an optional one-line `description`, an optional `guide` button, the fields in a column that scrolls, and a footer that stays in view. Delete sits at the left of the footer. Cancel and the primary button sit at the right. The first field takes the focus. It never opens for a supervisor, even from a typed URL. |
-| `GuideSheet` | `app/Guides.tsx` | A secondary button with a book icon that opens a half sheet of numbered sentences and a note. `MonitorGuide`, `HeartbeatGuide` and `IncidentGuide` use it in the page header and the form header. |
+| `GuideSheet` | `app/Guides.tsx` | A secondary button with a book icon that opens a half sheet of numbered sentences and a note, or covers the form when it is in one. `MonitorGuide`, `HeartbeatGuide` and `IncidentGuide` use it in the page header and the form header. |
 | `AlertsGuide` | `app/AlertsGuide.tsx` | A half sheet on the Alerts page: how alerts work, payload samples and delivery. |
 | `ConfirmDialog` | `app/ConfirmDialog.tsx` | An `AlertDialog` for a risky action. Props: `trigger`, `title`, `description`, `action`, `onConfirm`. Cancel takes the focus. The confirm button repeats the action's label. A failed action shows a toast. |
 | `NewProjectSheet` | `app/NewProjectSheet.tsx` | New project in a `FormSheet`: name, owner (super admin), homepage (required), description, icon. |
@@ -144,7 +145,7 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 | `DestinationFields` | `app/DestinationFields.tsx` | Where an alert card or ticket card sends. With the global Telegram bot set up, a Global Telegram or Custom `Tabs` switch comes first. Global Telegram shows `TelegramConnect` at once. When the chat is heard, it shows Connected to the chat's title with a Change button. There is no manual chat ID: the server takes only a chat that a link found. Custom shows Sends by and the kind's fields from `webhookFields`. |
 | `TelegramConnect` | `app/TelegramConnect.tsx` | Makes a connect link at once and shows it inline: a private chat link, a group link and a QR code. It checks every 3 seconds. An expired link offers Get a new link. |
 | `PageTabs` | `layout/PageTabs.tsx` | The tab bar. The URL is the open tab. The open tab has a brand underline. A count shows beside a tab when above zero. `alarm` makes the count red, for something broken. A count without `alarm` is neutral. `center` puts the tabs in the middle, as on the public pages. `end` holds a link that leaves the area. It scrolls sideways on a phone. |
-| `SideNav`, `SidebarFrame` | `layout/SideNav.tsx` | Left navigation for Settings and Admin. The open item is a raised card with a 2 px brand bar. A scrolling row on a phone. |
+| `SideNav`, `SidebarFrame` | `layout/SideNav.tsx` | Left navigation for Settings and Admin. The open item is a raised card. A scrolling row on a phone. |
 | `PageFrame`, `Crumbs`, `PageHeader` | `layout/Page.tsx` | Content column, breadcrumbs, and the title row (`lead`, `title`, `filtered`, `meta`, `actions`). |
 | `ThemeProvider`, `ThemeToggle` | `layout/` | Theme state and the toggle button. |
 
@@ -157,7 +158,7 @@ Charts are SVG. The server lays out the geometry in `checks::chart`. React draws
 | `ImageMark` | `app/ImageMark.tsx` | A small picture icon and a number on a ticket that has images, in grey, and nothing on one that has none. On the board's cards, the Done list and the cross-project Tickets list. |
 | `StageRing` | `app/TicketBoard.tsx` | A ring in front of a column name: dashed grey for Triage, empty `--neutral-strong` for Backlog, half `--issue` for In progress, full `--up` for Done. |
 | `ShowMore` | `app/TicketBoard.tsx` | A ghost button at the foot of a column that loads the next page of that column. Done also links to `/tickets/done`, a paged table. |
-| `TicketPanel` | `app/TicketPanel.tsx` | A ticket over the board, in a wide `Sheet` at `tickets/:number`. The header has the title and number, the `StageBadge` and `ReasonBadge`, who filed it and when, the ref ID line (`rf_…` plus its last 4, Active or Revoked, Revoke) and the public title in a raised box with a pencil to edit in place. The body has the report as a comment card (the description, then the images whole in a grid, each a link to its full size), then a sidebar with the Column picker, the public preview and the dates. |
+| `TicketPanel` | `app/TicketPanel.tsx` | A ticket over the board, in a wide `Sheet` at `tickets/:number`. The header has the title and number, the `StageBadge` and `ReasonBadge`, who filed it and when, the ref ID line (`rf_…` plus its last 4, a Revoked badge or the Revoke button) and the public title in a raised box with a pencil to edit in place. The body has the report as a comment card (the description, then the images whole in a grid, each a link to its full size), then a sidebar with the Column picker, the public preview and the dates. |
 | `ColumnPicker`, `PublicPreview`, `PublicTitle` | `app/TicketSide.tsx` | The panel's sidebar parts. Column is a `Select` that saves at once. Done adds a required Close reason `Select`. |
 | `NewTicketSheet` | `app/NewTicketSheet.tsx` | The team files a ticket: title, description, images (`ImagesField`) and a column (not Done). No reporter, no ref ID. |
 | `ImagesField` | `app/ImagesField.tsx` | The images of a ticket form, in a dashed box: a preview of each with a button that takes it out, Add images, and the limit in one sentence. A file dropped anywhere on the page or a pasted screenshot lands in it. It names a file it refuses and keeps the others. Used by `NewTicketSheet` and `ReportForm`. |

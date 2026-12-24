@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -131,7 +131,7 @@ function IncidentFormBody({ onClose }: { onClose: () => void }): ReactElement {
           </div>
         </>}>
       {!choices.data ? (
-        <Skeleton className="h-[480px] rounded-xl" />
+        <CardSkeleton />
       ) : (
                 <FieldGroup className="gap-5">
                   {formError && (

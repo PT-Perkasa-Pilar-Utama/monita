@@ -10,7 +10,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { Pager } from "@/components/list/Pager";
 import { SortHead } from "@/components/list/SortHead";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { nextTicketsSort, ticketsHead } from "@/lib/listSort";
 import { ago } from "@/lib/time";
@@ -38,7 +38,7 @@ export function AllTickets(): ReactElement {
           tools={<ListFilters noun="tickets" filter={{ q: list.draft, state: "", severity: "" }} onChange={(p) => p.q !== undefined && list.setDraft(p.q)} selects={false} />}
         >
           {!d ? (
-            <Skeleton className="m-5 h-24" />
+            <RowsSkeleton />
           ) : d.tickets.length === 0 && list.filtered ? (
             <TableEmpty title="" filtered noun="tickets" onClear={list.clear} />
           ) : d.tickets.length === 0 ? (

@@ -13,7 +13,7 @@ import { Pager } from "@/components/list/Pager";
 import { SortHead } from "@/components/list/SortHead";
 import { DateRange } from "@/components/list/DateRange";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { incidentsHead, nextIncidentsSort } from "@/lib/listSort";
 import { duration, nowSecs, stamp } from "@/lib/time";
@@ -58,11 +58,11 @@ export function AllIncidents(): ReactElement {
           }
         >
           {!d ? (
-            <Skeleton className="m-5 h-24" />
+            <RowsSkeleton />
           ) : d.incidents.length === 0 && list.filtered ? (
             <TableEmpty title="" filtered noun="incidents" onClear={list.clear} />
           ) : d.incidents.length === 0 ? (
-            <TableEmpty title="Every system is up" description="When a monitor or heartbeat fails in any of your projects, its incident shows here." />
+            <TableEmpty title="Every system is up" />
           ) : (
             <Table>
               <TableHeader>

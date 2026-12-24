@@ -15,7 +15,7 @@ import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
@@ -99,11 +99,11 @@ export function Changelog(): ReactElement {
           tools={<ListFilters noun="releases" filter={{ q: q.draft, state: "", severity: "" }} onChange={(c) => c.q !== undefined && q.setDraft(c.q)} selects={false} />}
         >
           {!d ? (
-            <Skeleton className="m-5 h-24" />
+            <RowsSkeleton />
           ) : d.releases.length === 0 && q.filtered ? (
             <TableEmpty title="" filtered noun="releases" onClear={q.clear} />
           ) : d.releases.length === 0 ? (
-            <TableEmpty title="Write your first release" description="Each release lists what was added, changed, fixed or removed, and you show it by turning on the Changelog tab in Status page settings." />
+            <TableEmpty title="Write your first release" description="Visitors read them once you turn on the Changelog tab in Status page settings." />
           ) : (
             <Table>
               <TableHeader>

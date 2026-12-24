@@ -3,7 +3,7 @@ import { Link, useOutletContext, useSearchParams } from "react-router-dom";
 import { HistoryPager } from "@/components/app/History";
 import { IncidentList } from "@/components/app/PublicStatus";
 import { PageHeader } from "@/components/layout/Page";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/i18n";
 import { byMonth } from "@/lib/status";
 import type { PublicHistory, PublicProject } from "@/lib/types";
@@ -27,7 +27,7 @@ export function History(): ReactElement {
         }
       />
       {!d ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <div className="flex flex-col gap-6">
           {d.incidents.length === 0 && <p className="text-muted-foreground">{t("This project has had no incidents.")}</p>}

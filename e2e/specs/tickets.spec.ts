@@ -152,7 +152,6 @@ test("a reported ticket names the end of its ref ID, which the tech lead can rev
   await page.goto(`/projects/${slug}/tickets`);
   await page.getByRole("link", { name: /Export hangs/ }).click();
   await expect(page.getByText(`rf_…${refId.slice(-4)}`)).toBeVisible();
-  await expect(page.getByText("Active", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: /Revoke/ }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: /Revoke/ }).click();
   await expect(page.getByText("Revoked", { exact: true })).toBeVisible();

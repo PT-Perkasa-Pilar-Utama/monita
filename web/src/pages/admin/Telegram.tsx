@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError, errorText } from "@/lib/api";
 import { Writable } from "@/lib/session";
@@ -83,12 +83,11 @@ export function Telegram(): ReactElement {
     <>
       <PageHeader title="Telegram" />
       {!res.data ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <CardSkeleton />
       ) : bot ? (
         <SettingsSection
           id="bot"
           title="Global Telegram bot"
-          description="Every project can pick Global Telegram on its alert cards and connect a chat with a link."
           action={<StateBadge kind="up" label="Set up" />}
         >
           <div className="flex flex-col gap-5">
@@ -128,7 +127,7 @@ export function Telegram(): ReactElement {
         <SettingsSection
           id="bot"
           title="Global Telegram bot"
-          description="One bot that every project can send alerts through, which projects can pick as Global Telegram once its token is saved here."
+          description="One bot that every project can send its alerts through."
           action={<StateBadge kind="unknown" label="Not set" />}
         >
           <div className="flex flex-col gap-5">

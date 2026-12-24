@@ -41,8 +41,8 @@ export function SourceActions({ kind, path, paused, onChange }: { kind: "monitor
           title={`Pause this ${kind}?`}
           description={
             kind === "monitor"
-              ? "Monita stops checking it and sends no alerts until you resume it, closes any open incident, and hides it from the status page in the meantime."
-              : "Monita keeps its pings but stops watching its deadline and sends no alerts until you resume it, closes any open incident, and hides it from the status page in the meantime."
+              ? "Until you resume it, Monita does not check it or send alerts. An open incident closes, and the status page hides it."
+              : "Until you resume it, Monita keeps its pings but sends no alerts. An open incident closes, and the status page hides it."
           }
           action="Pause"
           onConfirm={() => set(true)}

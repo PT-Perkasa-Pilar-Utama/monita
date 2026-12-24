@@ -5,7 +5,7 @@ import { WindowNav } from "@/components/app/WindowNav";
 import { ArrowRight } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/i18n";
 import type { PublicCalendar, PublicSite } from "@/lib/types";
 import { useApi } from "@/lib/useApi";
@@ -43,7 +43,7 @@ export function PastUptime(): ReactElement {
       {res.error?.status === 404 ? (
         <p className="text-muted-foreground">{t("This system is not on the status page.")}</p>
       ) : !d ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : !d.system ? (
         <p className="text-muted-foreground">{t("This project has no public systems yet.")}</p>
       ) : (

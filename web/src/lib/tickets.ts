@@ -27,11 +27,8 @@ export const reasonLabel = (r: CloseReason): string => {
 };
 
 /** What a column says under its name on the team's board. */
-export const STAGE_NOTES: Record<Stage, string> = {
-  triage: "New reports, which only your team sees.",
-  backlog: "Accepted and shown on the public board.",
-  in_progress: "Someone is working on it.",
-  done: "Fixed, won't fix or duplicate.",
+export const STAGE_NOTES: Partial<Record<Stage, string>> = {
+  triage: "Only your team sees these.",
 };
 
 /** What a column says under its name on the public board. */

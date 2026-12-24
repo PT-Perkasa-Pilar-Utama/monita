@@ -14,7 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSeparator, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
 import { headerText, parseHeaderLines, watchesCert } from "@/lib/checks";
@@ -120,7 +120,7 @@ function MonitorFormBody({ id, onClose, onSaved }: { id: string | undefined; onC
                       </Button>
                     }
                     title="Delete this monitor?"
-                    description="Monita deletes the monitor and every check it ran, and you cannot undo this."
+                    description="Its checks are deleted for good."
                     action="Delete monitor"
                     onConfirm={async () => {
                       await api(`${base}/${id}`, "DELETE");
@@ -143,7 +143,7 @@ function MonitorFormBody({ id, onClose, onSaved }: { id: string | undefined; onC
       {current.error?.status === 404 ? (
         <p className="text-sm text-muted-foreground">This monitor does not exist.</p>
       ) : !form || !options.data || !parts ? (
-        <Skeleton className="h-[420px] rounded-xl" />
+        <CardSkeleton />
       ) : (
                 <FieldGroup className="gap-5">
                   <Field data-invalid={err("name") ? true : undefined}>

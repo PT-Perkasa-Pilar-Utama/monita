@@ -7,7 +7,7 @@ import { ReasonBadge } from "@/components/app/Tone";
 import { Crumbs, PageHeader } from "@/components/layout/Page";
 import { Pager } from "@/components/list/Pager";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { pageParam } from "@/lib/page";
 import { useProject } from "@/lib/project";
@@ -30,9 +30,9 @@ export function DoneTickets(): ReactElement {
       <div className="flex flex-col gap-4">
         <TableCard title={d ? `${d.total.toLocaleString()} done ${d.total === 1 ? "ticket" : "tickets"}` : "Done tickets"}>
           {!d ? (
-            <Skeleton className="m-5 h-48" />
+            <RowsSkeleton />
           ) : d.tickets.length === 0 ? (
-            <TableEmpty title="No ticket is done yet" description="A ticket moved to Done with a close reason shows here." />
+            <TableEmpty title="No ticket is done yet" />
           ) : (
             <Table>
               <TableHeader>

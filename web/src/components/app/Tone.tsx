@@ -8,10 +8,14 @@ import type { CloseReason, Severity, Stage, StateKind, UpdateLabel } from "@/lib
 
 const STATE: Record<StateKind, Text> = { up: "Up", down: "Down", issue: "Issue", maintenance: "Maintenance", paused: "Paused", unknown: "No data yet" };
 
+// The normal state is plain green text and only an exception is a pill, so a list shows at a glance
+// what needs a look. It keeps the pill's height and place, so nothing moves when a state changes.
+const PLAIN = "bg-transparent px-0";
+
 /** A monitor's or heartbeat's state: Up, Down, Issue, Maintenance, or No data yet before its first check or ping. */
 export function StateBadge({ kind, label, id }: { kind: StateKind; label?: string; id?: string }): ReactElement {
   return (
-    <Badge id={id} variant={kind === "paused" ? "unknown" : kind}>
+    <Badge id={id} variant={kind === "paused" ? "unknown" : kind} className={kind === "up" ? PLAIN : undefined}>
       {label ?? t(STATE[kind])}
     </Badge>
   );
@@ -43,7 +47,11 @@ export const labelTitle = (l: UpdateLabel): string => LABEL[l][0];
 /** A status update's label, as the status page shows it. */
 export function LabelBadge({ label }: { label: UpdateLabel }): ReactElement {
   const [text, variant] = LABEL[label];
-  return <Badge variant={variant}>{t(text)}</Badge>;
+  return (
+    <Badge variant={variant} className={label === "resolved" ? PLAIN : undefined}>
+      {t(text)}
+    </Badge>
+  );
 }
 
 type Tone = "up" | "issue" | "neutral" | "unknown";
@@ -63,7 +71,11 @@ export function StageBadge({ stage, ring }: { stage: Stage; ring?: ReactElement 
   );
 }
 
-/** Why a Done ticket closed: Fixed in green, Won't fix and Duplicate in grey. */
+/** Why a Done ticket closed: Fixed as plain green text, Won't fix and Duplicate as grey pills. */
 export function ReasonBadge({ reason }: { reason: CloseReason }): ReactElement {
-  return <Badge variant={REASON_TONE[reason]}>{reasonLabel(reason)}</Badge>;
+  return (
+    <Badge variant={REASON_TONE[reason]} className={reason === "fixed" ? PLAIN : undefined}>
+      {reasonLabel(reason)}
+    </Badge>
+  );
 }

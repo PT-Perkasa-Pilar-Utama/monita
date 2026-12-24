@@ -16,7 +16,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { countLabel, keeps } from "@/lib/filter";
 import { useProject } from "@/lib/project";
@@ -80,12 +80,12 @@ export function Monitors({ creating = false }: { creating?: boolean }): ReactEle
         }
       />
       {!res.data ? (
-        <Skeleton className="h-64 rounded-xl" />
+        <CardSkeleton />
       ) : all.length === 0 ? (
         <TableCard title="0 monitors">
           <TableEmpty
             title="Add your first monitor"
-            description="A monitor checks a URL on an interval and tells you when it stops answering, so add the health endpoint of your service first."
+            description="A monitor tells you when a URL stops answering. Start with your service's health endpoint."
           />
         </TableCard>
       ) : (

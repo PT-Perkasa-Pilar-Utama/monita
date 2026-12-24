@@ -15,9 +15,8 @@ import { SeverityBadge, StateBadge } from "@/components/app/Tone";
 import { Pencil } from "@/components/icons";
 import { Crumbs, PageHeader } from "@/components/layout/Page";
 import { TableEmpty } from "@/components/list/TableEmpty";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useProject } from "@/lib/project";
 import { stamp } from "@/lib/time";
@@ -42,7 +41,7 @@ export function Monitor({ editing = false }: { editing?: boolean }): ReactElemen
     <>
       <Crumbs items={[{ label: "Monitors", to: base }, { label: m?.name ?? "Monitor" }]} />
       {!d || !m ? (
-        <Skeleton className="h-96 rounded-xl" />
+        <CardSkeleton />
       ) : (
         <>
           <PageHeader
@@ -60,7 +59,7 @@ export function Monitor({ editing = false }: { editing?: boolean }): ReactElemen
                   </span>
                 )}
                 <SeverityBadge severity={m.severity} />
-                {m.is_public && <Badge variant="outline">On the status page</Badge>}
+                {m.is_public && <span className="text-sm">On the status page</span>}
               </>
             }
             actions={

@@ -1,13 +1,14 @@
 import { useState } from "react";
 import type { ReactElement } from "react";
 import { Link } from "react-router-dom";
+import { LinkRow, ROW_LINK } from "@/components/app/LinkRow";
 import { runBatch } from "@/components/app/SourceBatch";
 import { rowTape } from "@/components/app/StateStamp";
 import { TableCard } from "@/components/app/TableCard";
 import { Play } from "@/components/icons";
 import { TableEmpty } from "@/components/list/TableEmpty";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { RowsSkeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorText } from "@/lib/api";
@@ -46,9 +47,9 @@ export function PausedNow({ slug }: { slug: string }): ReactElement {
   return (
     <TableCard title={ready ? `${rows.length} paused` : "Paused now"}>
       {!ready ? (
-        <Skeleton className="m-5 h-16" />
+        <RowsSkeleton rows={2} />
       ) : rows.length === 0 ? (
-        <TableEmpty title="Nothing is paused" description="A paused monitor or heartbeat shows here until you resume it, so you can see at a glance what Monita is not watching." />
+        <TableEmpty title="Nothing is paused" />
       ) : (
         <Table>
           <TableHeader>
@@ -63,9 +64,9 @@ export function PausedNow({ slug }: { slug: string }): ReactElement {
           </TableHeader>
           <TableBody>
             {rows.map((r) => (
-              <TableRow key={`${r.kind}:${r.id}`} style={rowTape("paused")}>
+              <LinkRow key={`${r.kind}:${r.id}`} to={`/projects/${slug}/${r.kind}s/${r.id}`} style={rowTape("paused")}>
                 <TableCell className="font-medium">
-                  <Link to={`/projects/${slug}/${r.kind}s/${r.id}`} className="hover:underline">
+                  <Link to={`/projects/${slug}/${r.kind}s/${r.id}`} className={ROW_LINK}>
                     {r.name}
                   </Link>
                 </TableCell>
@@ -79,7 +80,7 @@ export function PausedNow({ slug }: { slug: string }): ReactElement {
                     </Button>
                   </Writable>
                 </TableCell>
-              </TableRow>
+              </LinkRow>
             ))}
           </TableBody>
         </Table>

@@ -2,14 +2,13 @@ import { useState } from "react";
 import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/app/ConfirmDialog";
-import { PostmortemExample } from "@/components/app/PostmortemExample";
 import { FormSheet, FormSheetBody } from "@/components/app/FormSheet";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { api, ApiError, dropField, errorText } from "@/lib/api";
-import { fillEmpty, publishNote, SECTIONS, template, UNFILLED, unfilled } from "@/lib/postmortem";
+import { EXAMPLE, fillEmpty, publishNote, SECTIONS, template, UNFILLED, unfilled } from "@/lib/postmortem";
 import type { IncidentDetail, Postmortem, PostmortemText } from "@/lib/types";
 
 /** The post-mortem form (v1.2 Q63): Google's eight sections. Save keeps a draft; Publish asks
@@ -19,6 +18,7 @@ export function PostmortemSheet({ path, pm, incident, open, onClose, onSaved }: 
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [example, setExample] = useState(false);
   const anyEmpty = SECTIONS.some((s) => text[s.key].trim() === "");
 
   // A prompt left from the template stops the publish before the dialog asks.
@@ -50,7 +50,6 @@ export function PostmortemSheet({ path, pm, incident, open, onClose, onSaved }: 
     <FormSheet open={open} onClose={onClose}>
       <FormSheetBody
         title={pm.state === "none" ? "Write the post-mortem" : "Edit the post-mortem"}
-        description="Summary, root cause and resolution are needed to publish, and a draft can be saved at any time."
         onSubmit={() => void send("save")}
         footer={
           <>
@@ -97,7 +96,9 @@ export function PostmortemSheet({ path, pm, incident, open, onClose, onSaved }: 
             <Button type="button" variant="outline" size="sm" disabled={!anyEmpty} onClick={() => setText(fillEmpty(text, template(incident)))}>
               Fill in a template
             </Button>
-            <PostmortemExample />
+            <Button type="button" variant="outline" size="sm" aria-pressed={example} onClick={() => setExample(!example)}>
+              {example ? "Hide the example" : "See an example"}
+            </Button>
           </div>
           {SECTIONS.map((s) => {
             const message = error?.fields[s.key];
@@ -106,6 +107,7 @@ export function PostmortemSheet({ path, pm, incident, open, onClose, onSaved }: 
                 <FieldLabel htmlFor={`pm-${s.key}`} required={s.required}>
                   {s.label}
                 </FieldLabel>
+                {example && <p className="rounded-md bg-muted px-3 py-2 text-sm whitespace-pre-wrap break-words text-muted-foreground">{EXAMPLE[s.key]}</p>}
                 <Textarea
                   id={`pm-${s.key}`}
                   rows={3}

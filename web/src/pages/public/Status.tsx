@@ -4,7 +4,7 @@ import { MaintenanceNotes, SystemCard, uptimeText } from "@/components/app/Publi
 import { StateBadge } from "@/components/app/Tone";
 import { ArrowRight } from "@/components/icons";
 import { PageHeader } from "@/components/layout/Page";
-import { Skeleton } from "@/components/ui/skeleton";
+import { CardSkeleton } from "@/components/ui/skeleton";
 import { t } from "@/lib/i18n";
 import { headline, splitSystems } from "@/lib/status";
 import type { PublicSite, PublicStatus } from "@/lib/types";
@@ -20,7 +20,7 @@ export function Status(): ReactElement {
   const project = useOutletContext<PublicSite>();
   const res = useApi<PublicStatus>(`/public/${project.slug}/status`, STATUS_LIVE_MS);
   const d = res.data;
-  if (!d) return <Skeleton className="h-96 rounded-xl" />;
+  if (!d) return <CardSkeleton />;
   const { overall, items, incidents, maintenance } = d.status;
   const { barred, rest } = splitSystems(items);
   const up = items.filter((i) => i.state === "up").length;

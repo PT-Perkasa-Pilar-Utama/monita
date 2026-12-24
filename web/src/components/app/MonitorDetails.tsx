@@ -11,7 +11,7 @@ import type { MonitorView } from "@/lib/types";
 /** A monitor's request, what a pass means, what a failure does, and a command to try it. */
 export function MonitorDetails({ m }: { m: MonitorView }): ReactElement {
   return (
-    <DetailsSheet title={m.name} description="What Monita checks, what counts as a pass, and what a failure does.">
+    <DetailsSheet title={m.name}>
       {m.kind === "http" ? <HttpParts m={m} /> : <PlainParts m={m} />}
       <DetailPart title="When it fails">
         <Facts

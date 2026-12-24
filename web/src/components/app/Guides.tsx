@@ -1,36 +1,71 @@
+import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
-import { BookOpen } from "@/components/icons";
+import { ArrowLeft, BookOpen } from "@/components/icons";
 import { Button } from "@/components/ui/button";
+import { PanelStep, usePanel } from "@/components/ui/panel";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
-/** A secondary button that opens a half-width guide: what the thing does, in numbered sentences. */
+/** What a guide says, as numbered sentences and a note under them. */
+function GuideText({ steps, note }: { steps: ReactNode[]; note: string }): ReactElement {
+  return (
+    <div className="flex flex-col gap-6 overflow-y-auto px-6 py-6 text-sm">
+      <ol className="flex flex-col gap-4">
+        {steps.map((s, i) => (
+          <li key={i} className="flex gap-4">
+            <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-[13px] font-semibold tabular-nums">
+              {i + 1}
+            </span>
+            <span className="pt-1">{s}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-muted-foreground">{note}</p>
+    </div>
+  );
+}
+
+/**
+ * A secondary button that opens a guide: what the thing does, in numbered sentences. On a page it
+ * opens in a side panel. From a form, which is in a panel already, it opens in that panel, and the
+ * form waits behind it as it was.
+ */
 export function GuideSheet({ label, title, steps, note }: { label: string; title: string; steps: ReactNode[]; note: string }): ReactElement {
+  const panel = usePanel();
+  const [open, setOpen] = useState(false);
+  const button = (
+    <Button type="button" variant="secondary" onClick={panel ? () => setOpen(true) : undefined}>
+      <BookOpen data-icon="inline-start" />
+      {label}
+    </Button>
+  );
+  if (panel) {
+    return (
+      <>
+        {button}
+        {open && (
+          <PanelStep panel={panel} onClose={() => setOpen(false)} className="bg-background">
+            <SheetHeader className="flex-row items-center justify-between gap-4 pr-6">
+              <h2 className="text-xl font-semibold">{title}</h2>
+              <Button type="button" variant="outline" data-autofocus onClick={() => setOpen(false)}>
+                <ArrowLeft data-icon="inline-start" />
+                Back to the form
+              </Button>
+            </SheetHeader>
+            <GuideText steps={steps} note={note} />
+          </PanelStep>
+        )}
+      </>
+    );
+  }
   return (
     <Sheet>
-      <SheetTrigger asChild>
-        <Button type="button" variant="secondary">
-          <BookOpen data-icon="inline-start" />
-          {label}
-        </Button>
-      </SheetTrigger>
+      <SheetTrigger asChild>{button}</SheetTrigger>
       <SheetContent size="half" aria-describedby={undefined}>
         <SheetHeader>
           <SheetTitle>{title}</SheetTitle>
         </SheetHeader>
-        <div className="flex flex-col gap-6 overflow-y-auto px-6 py-6 text-sm">
-          <ol className="flex flex-col gap-4">
-            {steps.map((s, i) => (
-              <li key={i} className="flex gap-4">
-                <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center rounded-full border bg-card text-[13px] font-semibold tabular-nums">
-                  {i + 1}
-                </span>
-                <span className="pt-1">{s}</span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-muted-foreground">{note}</p>
-        </div>
+        <GuideText steps={steps} note={note} />
       </SheetContent>
     </Sheet>
   );

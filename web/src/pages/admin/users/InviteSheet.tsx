@@ -49,7 +49,7 @@ export function InviteSheet({ onInvited }: { onInvited: (i: Invited) => void }):
       <FormSheet open={open} onClose={close}>
         <FormSheetBody
           title="Invite new user"
-          description="Monita emails a sign-up link that works once and expires in 72 hours."
+          description="They get a sign-up link that works once and expires in 72 hours."
           onSubmit={(e) => void submit(e)}
           footer={
             <div className="ml-auto flex gap-2">
