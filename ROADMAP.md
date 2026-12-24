@@ -1,6 +1,6 @@
 # Roadmap
 
-Monita 1.3 is stable and in maintenance. This roadmap states the direction. It is a statement of intent, not a contract, and it carries no dates: a small team sets its pace by capacity.
+Monita 1.4 is stable and in maintenance. This roadmap states the direction. It is a statement of intent, not a contract, and it carries no dates: a small team sets its pace by capacity.
 
 For released work, see [CHANGELOG.md](CHANGELOG.md).
 
@@ -9,6 +9,11 @@ For released work, see [CHANGELOG.md](CHANGELOG.md).
 - Keep dependencies current and the supply chain checked: monthly Dependabot updates, actions pinned by commit SHA, `cargo deny` in CI, and an attestation on every release.
 - Fix reported bugs, and answer security reports within the times in [SECURITY.md](SECURITY.md).
 - Keep the footprint small: one binary, one SQLite file, and the memory and size targets in [spec 08](docs/technical-specs/08-non-functional-requirements.md).
+
+## Done in 1.4
+
+- A Linux program of 8.7 MB with the pages inside, down from 13.9 MB, at the same speed.
+- Pages that show only what needs a look: badges for exceptions, one panel at a time, and less text.
 
 ## Done in 1.3
 

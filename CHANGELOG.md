@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-24
+
+A smaller program and calmer pages. There are no migrations.
+
+**Before you upgrade:** HTTP checks now go out over HTTP/1.1. Web servers answer it even when they prefer HTTP/2. If you watch a server that speaks only HTTP/2, such as a bare gRPC service, make its monitor a TCP check, or it reads as down.
+
+### Changed
+
+- **Size**: the Linux x86-64 program is 8.7 MB, down from 13.9 MB, and answers every page as fast as before.
+- **Container image**: it holds the program, the CA certificates and nothing else, so it has no time zone files and no shell. It runs as the same non-root user, and your volumes work as they are.
+- **States**: only an exception is a badge. Up, Active, Running, Resolved and Fixed are plain green text, so Down and Issue stand out in a list. The coloured bars on the left of cards and menus are gone.
+- **Forms**: a question or a guide that you open from a side panel stays in that panel, and what you typed is kept. The post-mortem example shows under each heading of the form.
+- **Maintenance**: click anywhere on a window that has not ended to edit it, or on a paused monitor or heartbeat to open it.
+- **Text**: explanations that repeated their heading are gone or shorter, and every list loads with the same shape.
+- **`MONITA_LOG`** takes a level, or `target=level` pairs with commas between them, such as `info,monita=debug`. The span and field filters of `tracing` are refused at start.
+- Page files go out as gzip only. The brotli copies saved a first visit about 40 KB.
+
+### Fixed
+
+- **Checks keep their interval**: a check that started late moved every later one back by the same time, so a busy server or a slow disk ran slightly fewer checks than set. The next check now counts from when the last one was due.
+
 ## [1.3.0] - 2026-12-23
 
 Images on tickets, saved on the server or in a bucket, and status pages in Indonesian. Migrations 0052 and 0053 run on start; they only add a table and a column.
@@ -190,7 +211,8 @@ The first stable release. See the [release notes](https://github.com/PT-Perkasa-
 
 The first release: HTTP monitors, heartbeats, automatic and manual incidents, email and webhook alerts through an outbox, public status pages with a status JSON, bug tickets with ref IDs, and the `monita` command line for setup and the systemd service.
 
-[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/PT-Perkasa-Pilar-Utama/monita/compare/v1.0.1...v1.1.0

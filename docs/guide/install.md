@@ -17,7 +17,7 @@ Monita runs as one systemd service on a Linux VM. These steps assume Ubuntu or D
 - A ping check uses an ICMP socket first. On Linux that needs the sysctl `net.ipv4.ping_group_range` to cover Monita's group. Most systemd distributions and Docker set `0 2147483647` already. Check with `sysctl net.ipv4.ping_group_range`. Where the socket is refused, and on Windows, Monita runs the system `ping` command. The Docker image has no `ping` command, but Docker sets the sysctl, so it works.
 - Monita needs outbound access to the sites it checks, to the mail server, and to each webhook address. Users reach it through a reverse proxy that handles HTTPS.
 
-Measured load (2026-12-23): the 1.3.0 image checked 500 addresses every 60 seconds in a virtual machine with 2 processor cores, and used 3.8 MiB of memory and 0.7% of one core. `top` on a server shows more, about 10.8 MiB, because it counts the program's own file pages. Checks of real sites over HTTPS cost more of both. [Benchmark](benchmark.md) has the method. The design target for memory is under 100 MB at this load ([NFR-06](../technical-specs/08-non-functional-requirements.md)).
+Measured load (2026-12-24): the 1.4.0 image checked 500 addresses every 60 seconds on two processor threads of a laptop, and used 9.2 MiB of memory, as `top` shows it, and 0.7% of one core. Checks of real sites over HTTPS cost more of both. [Benchmark](benchmark.md) has the method. The design target for memory is under 100 MB at this load ([NFR-06](../technical-specs/08-non-functional-requirements.md)).
 
 ## Get the binary
 
@@ -143,7 +143,7 @@ To build the static Linux binary that a release ships, run these commands on 64-
 ```sh
 git clone https://github.com/PT-Perkasa-Pilar-Utama/monita.git
 cd monita
-git checkout v1.3.0                       # or stay on main for unreleased work
+git checkout v1.4.0                       # or stay on main for unreleased work
 sudo apt-get install -y musl-tools
 rustup target add x86_64-unknown-linux-musl
 make release

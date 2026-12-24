@@ -6,6 +6,15 @@ export type WhatsNew = { version: string; summary: string; highlights: { title: 
 /** Newest first. Add an entry with each release that changes what people see or do. */
 export const RELEASES: WhatsNew[] = [
   {
+    version: "1.4.0",
+    summary: "Monita 1.4 is a third smaller and its pages are calmer.",
+    highlights: [
+      { title: "What needs a look stands out", text: "Only an exception has a badge now, so Down and Issue are easy to spot in a list." },
+      { title: "One panel at a time", text: "A question or a guide opens in the form you are in, and what you typed stays." },
+      { title: "Checks use HTTP/1.1", text: "A server that speaks only HTTP/2, such as a bare gRPC service, needs a TCP check." },
+    ],
+  },
+  {
     version: "1.3.0",
     summary: "Monita 1.3 adds images on tickets and status pages in Indonesian.",
     highlights: [
