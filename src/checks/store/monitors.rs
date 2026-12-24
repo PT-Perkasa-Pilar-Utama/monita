@@ -277,13 +277,13 @@ pub fn claim_for_location(
             // CASE reads the old claimed_at: SQL evaluates every SET expression against the row
             // as it was (claims_a_probe_never_answered_do_not_credit_a_later_result checks it).
             &format!(
-                "UPDATE monitor_locations SET next_check_at = ?1, claimed_at = ?2,
-                   open_claims = CASE WHEN claimed_at IS NULL OR claimed_at < ?2 - {} THEN 1
+                "UPDATE monitor_locations SET next_check_at = {NEXT_TIME}, claimed_at = ?1,
+                   open_claims = CASE WHEN claimed_at IS NULL OR claimed_at < ?1 - {} THEN 1
                      ELSE min(open_claims + 1, 2) END
                  WHERE monitor_id = ?3 AND location_id = ?4",
                 super::locations::STALE_AFTER
             ),
-            (at + m.interval_s, at, m.id, location_id),
+            (at, m.interval_s, m.id, location_id),
         )?;
     }
     Ok(due)
@@ -335,12 +335,19 @@ pub fn due(c: &Connection, at: i64, limit: i64) -> anyhow::Result<Vec<Monitor>> 
     )
 }
 
+/// The next time of a check claimed at `?1` with the interval `?2`. It counts from when the check
+/// was due, so a late start is caught up and a check runs as often as its interval says. One that
+/// is half an interval behind or more, as after a stop, starts over from now, so two checks never
+/// run right after each other.
+const NEXT_TIME: &str =
+    "CASE WHEN (?1 - next_check_at) * 2 < ?2 THEN next_check_at ELSE ?1 END + ?2";
+
 /// Claims monitors by moving their `next_check_at` one interval ahead.
 pub fn claim(c: &Connection, at: i64, picked: &[Monitor]) -> anyhow::Result<()> {
     for m in picked {
         c.execute(
-            "UPDATE monitors SET next_check_at = ?1 WHERE id = ?2",
-            (at + m.interval_s, m.id),
+            &format!("UPDATE monitors SET next_check_at = {NEXT_TIME} WHERE id = ?3"),
+            (at, m.interval_s, m.id),
         )?;
     }
     Ok(())

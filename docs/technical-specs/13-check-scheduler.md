@@ -8,7 +8,7 @@ One loop drives every timed job in Monita: monitor checks, heartbeat deadlines, 
 | --- | --- | --- |
 | Driver | One tokio loop that ticks every 1 s and reads due work from the database | T3. Edits apply on the next tick. A restart resumes. |
 | Monitor due | `next_check_at <= now` and `paused_at IS NULL`. A location's claim skips a paused monitor too. Resume sets the monitor due at once. | Indexed column. Pause: v1.1 Q38. |
-| Claim | Set `next_check_at = now + interval_s` before the probe starts | A slow probe is never picked twice. |
+| Claim | Before the probe starts, set `next_check_at` one interval after the time the check was due. Half an interval behind or more: `now + interval_s`. | A slow probe is never picked twice. A late start is caught up, so 500 checks a minute stay 500 on a slow disk, and two checks never run right after each other. |
 | Concurrency | `tokio::sync::Semaphore` with `settings.check_concurrency` permits (50), re-read every tick | Q10 |
 | Batch size | Reads up to `check_concurrency` due monitors, each project's oldest first, then each project's second, and claims at most `available_permits` of them | The loop never queues more than it can run. |
 | Fair share | While another project has a due monitor, no project holds more than half of the slots (at least 1). A slot that no other project wants still goes to a project past its half. The rule is `pick` in `checks/scheduler.rs`; the count of held slots lives in memory. | Security audit 2026-10-27, v1.1 Q52: one project's silent servers held every slot and delayed other projects' checks. Ceiling: inside one project, more hung monitors than slots still delay that project's own healthy monitors. With `check_concurrency = 1` there is no share to keep. |

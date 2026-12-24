@@ -358,6 +358,36 @@ async fn a_checked_monitor_moves_one_interval_ahead() {
 }
 
 #[tokio::test]
+async fn a_check_that_starts_late_keeps_its_rhythm_unless_it_is_far_behind() {
+    let app = TestApp::spawn("test").await;
+    tl_project(&app).await;
+    let (base, _) = target().await;
+    checks::create_monitor(&app.state.db, 1, &input("OK", &format!("{base}/ok")))
+        .await
+        .unwrap();
+    let mut checked = 0;
+    for (late, caught_up) in [(12, true), (45, false)] {
+        let due = monita::platform::now() - late;
+        app.state
+            .db
+            .write(|c| Ok(c.execute("UPDATE monitors SET next_check_at = ?1", [due])?))
+            .await
+            .unwrap();
+        checked += 1;
+        wait_for(&app, "SELECT count(*) FROM check_results", checked).await;
+        let next = count(&app, "SELECT next_check_at FROM monitors");
+        if caught_up {
+            assert_eq!(next, due + 60, "one interval after it was due");
+        } else {
+            assert!(
+                next >= due + late + 60,
+                "over half an interval behind, so it starts over: {next}, due {due}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn new_monitors_start_at_random_offsets_inside_their_interval() {
     // AC-11.01
     let app = TestApp::spawn("test").await;

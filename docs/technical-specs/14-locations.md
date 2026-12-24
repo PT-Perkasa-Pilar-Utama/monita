@@ -61,7 +61,7 @@ Caps (`platform::caps`): 10 locations; 50 jobs in one work answer; 50 results in
 
 1. Authenticate the token (14.4).
 2. On a read connection: does this location have a due row (`next_check_at <= now`)? If not, go to step 4. Update `last_seen_at` only when it is 30 s or more old, so an idle probe does not take the writer each second.
-3. Otherwise, in one write: claim up to N due rows by setting `next_check_at = now + interval_s`, `claimed_at = now` and `open_claims = min(open_claims + 1, 2)` (migration 0031), set `last_seen_at = now`, and read the jobs.
+3. Otherwise, in one write: claim up to N due rows by moving `next_check_at` one interval ahead (the rule in [13](13-check-scheduler.md)), `claimed_at = now` and `open_claims = min(open_claims + 1, 2)` (migration 0031), set `last_seen_at = now`, and read the jobs.
 4. With no job and S above 0, hold the request: nap until the next due check, at least 1 s and at most 5 s (so a monitor newly given this location is seen within 5 s), never past S, then go back to step 2. Answer at once when shutdown starts (`AppState.stopping`). An idle probe so calls about twice a minute instead of 60 times. On the demo server (debug build, 2026-10-26), 8 idle probes cost 3.04 s of CPU a minute with 1 s polling and 0.55 s with long polling, and a shutdown with 8 polls held took 0.1 s.
 5. A job is everything one check needs:
 
