@@ -387,4 +387,37 @@ mod tests {
         assert!(parse_headers("Bad Name: x").is_err());
         assert!(parse_headers(&"A: 1\n".repeat(21)).is_err());
     }
+
+    /// Checks of one HTTPS server that share an HTTP/2 connection need no new one each time, and a
+    /// network that drops new connections then fails no check. 1.4.0 lost this with a Cargo feature.
+    #[tokio::test]
+    async fn an_https_check_offers_http_2() {
+        use tokio::io::AsyncReadExt;
+        let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("https://{}/", server.local_addr().unwrap());
+        let clients = Clients::new().unwrap();
+        let target = Target {
+            url: &url,
+            method: "GET",
+            headers: Vec::new(),
+            body: None,
+            timeout_ms: 5000,
+            expected_status: "2xx",
+            keyword: None,
+            skip_tls_verify: false,
+            auth: None,
+        };
+        // The first TLS message names the protocols in plain bytes; the server then hangs up.
+        let hello = async {
+            let (mut socket, _) = server.accept().await.unwrap();
+            let mut head = [0; 5];
+            socket.read_exact(&mut head).await.unwrap();
+            let mut body = vec![0; usize::from(u16::from_be_bytes([head[3], head[4]]))];
+            socket.read_exact(&mut body).await.unwrap();
+            body
+        };
+        let (_, hello) = tokio::join!(probe(&target, &clients), hello);
+        let offer = b"\x02h2\x08http/1.1";
+        assert!(hello.windows(offer.len()).any(|w| w == offer));
+    }
 }

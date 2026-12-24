@@ -21,8 +21,9 @@ axum = { version = "0.8", features = ["multipart"] }
 base64 = "0.23"
 # Without `color` and `suggestions`: plain help text is enough for a dozen commands.
 clap = { version = "4.6", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
-# HTTP/1.1 only: web servers speak it even when they prefer HTTP/2, whose client was 0.6 MB of the binary.
-reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+# `http2` lets the checks of one server share a connection. Without it (1.4.0) each one opened its own, and a
+# network that drops new connections failed healthy checks.
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2"] }
 getrandom = "0.4"
 # Already in the tree through axum: the gate on a ticket form's body implements its trait.
 http-body = "1.1"
