@@ -44,7 +44,7 @@ tracing = "0.1"
 # `MONITA_LOG` is read as `Targets`; `env-filter` would add a regex engine.
 tracing-subscriber = { version = "0.3", features = ["json"] }
 # SQLite itself, compiled in (`bundled`), so the binary needs no system library.
-rusqlite = { version = "0.43", default-features = false, features = ["bundled", "cache"] }
+rusqlite = { version = "0.44", default-features = false, features = ["bundled", "cache"] }
 # Compresses JSON answers (platform::compress).
 flate2 = "1.1"
 # Compresses the PNGs on a ticket without loss (platform::lossless). The default features are its command line
